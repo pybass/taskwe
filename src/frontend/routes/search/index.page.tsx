@@ -1,41 +1,29 @@
-import { Flex, Pagination, Select, Text } from "@mantine/core";
+import { Flex, Pagination, Text } from "@mantine/core";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, stripSearchParams, useNavigate } from "@tanstack/react-router";
-import { z } from "zod";
 import { SearchQuery } from "#shared/search.ts";
-import type { Space } from "#shared/space.ts";
 import { TASK_PAGE_SIZE } from "#shared/task.ts";
 import { api } from "@/api/index.ts";
 import { SearchInput } from "@/components/SearchInput.tsx";
 import { TabCount, TabLink } from "@/components/TabLink.tsx";
+import { TagMultiSelect } from "@/components/TagMultiSelect.tsx";
 import { TaskRow } from "@/components/TaskRow.tsx";
 import { SearchSnippet } from "./-local/SearchSnippet.tsx";
 // The tab bar is written here as `tab-*` classes.
 import "@/components/tab-link.css";
 
-// The URL names a space by its slug, as everywhere; the API takes its id.
-const SearchPageSearch = SearchQuery.omit({ spaceId: true }).extend({ space: z.string().optional() });
-type SearchPageSearch = z.infer<typeof SearchPageSearch>;
-
-/** The API query of the URL; a slug outside the user's spaces searches them all. */
-function toQuery({ space, ...search }: SearchPageSearch, spaces: Space[]): SearchQuery {
-	return { ...search, spaceId: spaces.find((candidate) => candidate.slug === space)?.id };
-}
-
 export const Route = createFileRoute("/_auth/search")({
-	validateSearch: SearchPageSearch,
+	validateSearch: SearchQuery,
 	// The defaults stay out of the URL: /search?q=pool is the first page of every match.
-	search: { middlewares: [stripSearchParams({ q: "", status: "all", page: 1 })] },
+	search: { middlewares: [stripSearchParams({ q: "", status: "all", tag: [], page: 1 })] },
 	loaderDeps: ({ search }) => search,
 	loader: async ({ context, deps }) => {
-		if (deps.q === "") return;
-		const spaces = await context.load(api.queries.listSpaces());
-		await context.load(api.queries.searchTasks(toQuery(deps, spaces)));
+		if (deps.q !== "") await context.load(api.queries.searchTasks(deps));
 	},
 	component: SearchPage,
 });
 
-const STATUS_TABS: { value: SearchPageSearch["status"]; label: string }[] = [
+const STATUS_TABS: { value: SearchQuery["status"]; label: string }[] = [
 	{ value: "all", label: "All" },
 	{ value: "open", label: "Open" },
 	{ value: "closed", label: "Closed" },
@@ -49,7 +37,7 @@ function SearchPage() {
 			<SearchInput value={search.q} autoFocus={search.q === ""} hiddenFrom="md" mb="md" />
 			{search.q === "" ? (
 				<Text c="dimmed" py="md">
-					Type a word to search the tasks of all your spaces.
+					Type a word to search all your tasks.
 				</Text>
 			) : (
 				<SearchResults search={search} />
@@ -59,17 +47,18 @@ function SearchPage() {
 }
 
 /**
- * The tabs by status with their counts and the space filter, then the results as task rows: a row found by its body or
+ * The tabs by status with their counts and the tag filter, then the results as task rows: a row found by its body or
  * a comment shows the excerpt, and one found by a comment links to it.
  */
-function SearchResults({ search }: { search: SearchPageSearch }) {
+function SearchResults({ search }: { search: SearchQuery }) {
 	const navigate = useNavigate();
-	const spaces = api.cache.useSpaces();
-	const page = useSuspenseQuery(api.queries.searchTasks(toQuery(search, spaces))).data;
+	// The tag list plus a name of the URL it lacks, so the filter shows it.
+	const tagNames = [...new Set([...api.cache.useTags().map((tag) => tag.name), ...search.tag])];
+	const page = useSuspenseQuery(api.queries.searchTasks(search)).data;
 	const counts = { all: page.open + page.closed, open: page.open, closed: page.closed };
 	return (
 		<>
-			{/* The space filter goes to its own line when the tabs leave no room, as on a phone. */}
+			{/* The tag filter goes to its own line when the tabs leave no room, as on a phone. */}
 			<Flex className="list-toolbar" wrap="wrap" rowGap="xs">
 				<nav className="tab-bar">
 					{STATUS_TABS.map(({ value, label }) => (
@@ -84,15 +73,17 @@ function SearchResults({ search }: { search: SearchPageSearch }) {
 						</TabLink>
 					))}
 				</nav>
-				<Select
-					placeholder="All spaces"
-					data={spaces.map((space) => ({ value: space.slug, label: space.name }))}
-					value={search.space ?? null}
-					onChange={(value) => navigate({ to: "/search", search: (prev) => ({ ...prev, page: 1, space: value ?? undefined }) })}
-					clearable
-					w="12em"
-					ml="auto"
-				/>
+				{tagNames.length > 0 && (
+					<TagMultiSelect
+						placeholder={search.tag.length === 0 ? "Any tags" : undefined}
+						names={tagNames}
+						value={search.tag}
+						onChange={(values) => navigate({ to: "/search", search: (prev) => ({ ...prev, page: 1, tag: values }) })}
+						clearable
+						w="12em"
+						ml="auto"
+					/>
+				)}
 			</Flex>
 			{page.results.length === 0 ? (
 				<Text c="dimmed" py="md">
@@ -100,22 +91,11 @@ function SearchResults({ search }: { search: SearchPageSearch }) {
 				</Text>
 			) : (
 				<div className="task-list">
-					{page.results.flatMap(({ task, found }) => {
-						// A task of a space the cached list lacks is skipped.
-						const space = spaces.find((space) => space.id === task.spaceId);
-						if (space === undefined) return [];
-						return [
-							<TaskRow
-								key={task.id}
-								task={task}
-								space={space}
-								showSpace
-								hash={found.in === "comment" ? `c${found.commentId}` : undefined}
-							>
-								{found.in === "title" ? undefined : <SearchSnippet found={found} />}
-							</TaskRow>,
-						];
-					})}
+					{page.results.map(({ task, found }) => (
+						<TaskRow key={task.id} task={task} hash={found.in === "comment" ? `c${found.commentId}` : undefined}>
+							{found.in === "title" ? undefined : <SearchSnippet found={found} />}
+						</TaskRow>
+					))}
 				</div>
 			)}
 			{/* The pager stays past the first page even when the total shrank under it, so an empty page has a way back. */}

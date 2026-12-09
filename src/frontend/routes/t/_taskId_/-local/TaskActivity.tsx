@@ -3,7 +3,6 @@ import { IconHistory } from "@tabler/icons-react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import type { TaskEvent } from "#shared/event.ts";
-import type { Space } from "#shared/space.ts";
 import type { Task } from "#shared/task.ts";
 import { api } from "@/api/index.ts";
 import { ActivityMenu, isComment, type Order } from "./ActivityMenu.tsx";
@@ -27,10 +26,9 @@ function toRuns(events: TaskEvent[]): Run[] {
 
 type Props = {
 	task: Task;
-	space: Space;
 	/** The update form, folded; it takes the line above the activity whatever the order, and gets the menu to place. */
 	composer?: (menu: ReactNode) => ReactNode;
-	/** Whether the current user edits the space. */
+	/** Whether the current user is an editor or a manager of the task. */
 	edits: boolean;
 	/** With it, a done that the task still holds gets a trash icon; without, the dones are read-only. */
 	onRemoveRepeatDone?: (eventId: number) => void;
@@ -49,21 +47,11 @@ type Props = {
  * default only the comments show, whole with what else their write changed, and the menu says how many changes that
  * hides.
  */
-export function TaskActivity({
-	task,
-	space,
-	composer,
-	edits,
-	onRemoveRepeatDone,
-	order,
-	onOrder,
-	showChanges,
-	onShowChanges,
-}: Props) {
+export function TaskActivity({ task, composer, edits, onRemoveRepeatDone, order, onOrder, showChanges, onShowChanges }: Props) {
 	const events = useSuspenseQuery(api.queries.listTaskEvents(task.id)).data;
 	const shown = showChanges ? [...events] : events.filter(isComment);
 	if (order === "newest") shown.reverse();
-	const entryProps = { task, space, events, onRemoveRepeatDone };
+	const entryProps = { task, events, onRemoveRepeatDone };
 	const menu = (
 		<ActivityMenu events={events} order={order} onOrder={onOrder} showChanges={showChanges} onShowChanges={onShowChanges} />
 	);

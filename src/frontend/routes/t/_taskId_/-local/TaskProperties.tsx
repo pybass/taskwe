@@ -1,10 +1,9 @@
-import { ActionIcon, Box, Button, Group, Stack, Text } from "@mantine/core";
+import { ActionIcon, Box, Group, Stack, Text } from "@mantine/core";
 import { IconChevronDown, IconChevronUp } from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
-import type { Space } from "#shared/space.ts";
 import type { Task } from "#shared/task.ts";
 import { DueDate } from "@/components/DueDate.tsx";
-import { TaskLabels } from "@/components/LabelBadge.tsx";
+import { TaskTags } from "@/components/TagBadge.tsx";
 import { Username } from "@/components/Username.tsx";
 import { dueUrgency, formatRepeat, formatShortDate } from "@/utils/format.ts";
 
@@ -21,15 +20,14 @@ function Property({ label, children }: { label: string; children: ReactNode }) {
 
 /**
  * The sidebar of a task, read-only: every change goes through the update form. Wider than a phone it is a column of
- * labelled rows. On a phone it comes above the body, so it starts as one line of the values that matter to act, each
- * telling what it is by its own mark; a chevron swaps the line for the full rows, which also name what each mark is.
+ * labelled rows, the members with their roles among them. On a phone it comes above the body, so it starts as one
+ * line of the values that matter to act, each telling what it is by its own mark; a chevron swaps the line for the
+ * full rows, which also name what each mark is.
  */
-export function TaskProperties({ task, space }: { task: Task; space: Space }) {
+export function TaskProperties({ task }: { task: Task }) {
 	const [expanded, setExpanded] = useState(false);
-	// A personal space's task is always the owner's, so the field is not shown.
-	const isPersonal = space.ownerId !== null;
 	// "Unassigned" is a state worth a glance, so it stays on the short line like a name.
-	const assignee = isPersonal ? undefined : <Username userId={task.assigneeId} assignee />;
+	const assignee = <Username userId={task.assigneeId} assignee />;
 	const dueDate =
 		task.dueDate === null && task.repeatDays === null ? undefined : (
 			<>
@@ -54,10 +52,10 @@ export function TaskProperties({ task, space }: { task: Task; space: Space }) {
 		);
 	const rows = (
 		<>
-			{assignee !== undefined && <Property label="Assignee">{assignee}</Property>}
-			{task.labels.length > 0 && (
-				<Property label="Labels">
-					<TaskLabels space={space} labels={task.labels} />
+			<Property label="Assignee">{assignee}</Property>
+			{task.tags.length > 0 && (
+				<Property label="Tags">
+					<TaskTags tags={task.tags} />
 				</Property>
 			)}
 			{dueDate !== undefined && <Property label="Due date">{dueDate}</Property>}
@@ -66,6 +64,19 @@ export function TaskProperties({ task, space }: { task: Task; space: Space }) {
 					{formatShortDate(task.repeatDones[0].doneAt)} by <Username userId={task.repeatDones[0].actorId} />
 				</Property>
 			)}
+			<Property label="Members">
+				<Stack gap={2}>
+					{task.members.map((member) => (
+						<span key={member.userId}>
+							<Username userId={member.userId} />
+							<Text span inherit c="dimmed">
+								{" "}
+								{member.role}
+							</Text>
+						</span>
+					))}
+				</Stack>
+			</Property>
 			<Property label="Author">
 				<Username userId={task.authorId} />
 			</Property>
@@ -81,41 +92,25 @@ export function TaskProperties({ task, space }: { task: Task; space: Space }) {
 			<Stack visibleFrom="sm" w={220} gap="xs">
 				{rows}
 			</Stack>
-			{/* The chevron keeps the right end of the first line in both states, so the toggle never moves. A short line
-			    with nothing on it, which a personal space allows, says "Details" instead, so the chevron has a subject. */}
-			{!expanded && assignee === undefined && dueDate === undefined && task.labels.length === 0 ? (
-				<Button
-					hiddenFrom="sm"
-					variant="subtle"
-					color="gray"
-					size="compact-xs"
-					fw={400}
-					c="dimmed"
-					rightSection={<IconChevronDown size={12} />}
-					onClick={() => setExpanded(true)}
-				>
-					Details
-				</Button>
-			) : (
-				<Group hiddenFrom="sm" gap="xs" wrap="nowrap" align="flex-start">
-					<Box flex={1} style={{ minWidth: 0 }}>
-						{expanded ? (
-							<Stack gap="xs">{rows}</Stack>
-						) : (
-							// One gap for all: tight enough that the label pills read as a group, and each other value carries
-							// its own mark, so they stay apart at that distance too.
-							<Group gap={8} fz="xs" align="center">
-								{assignee}
-								{dueDate !== undefined && <span>{dueDate}</span>}
-								<TaskLabels space={space} labels={task.labels} inline />
-							</Group>
-						)}
-					</Box>
-					<ActionIcon variant="subtle" color="gray" size="sm" onClick={() => setExpanded((value) => !value)}>
-						{expanded ? <IconChevronUp size={16} /> : <IconChevronDown size={16} />}
-					</ActionIcon>
-				</Group>
-			)}
+			{/* The chevron keeps the right end of the first line in both states, so the toggle never moves. */}
+			<Group hiddenFrom="sm" gap="xs" wrap="nowrap" align="flex-start">
+				<Box flex={1} style={{ minWidth: 0 }}>
+					{expanded ? (
+						<Stack gap="xs">{rows}</Stack>
+					) : (
+						// One gap for all: tight enough that the tag pills read as a group, and each other value carries its own
+						// mark, so they stay apart at that distance too.
+						<Group gap={8} fz="xs" align="center">
+							{assignee}
+							{dueDate !== undefined && <span>{dueDate}</span>}
+							<TaskTags tags={task.tags} inline />
+						</Group>
+					)}
+				</Box>
+				<ActionIcon variant="subtle" color="gray" size="sm" onClick={() => setExpanded((value) => !value)}>
+					{expanded ? <IconChevronUp size={16} /> : <IconChevronDown size={16} />}
+				</ActionIcon>
+			</Group>
 		</>
 	);
 }

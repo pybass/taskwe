@@ -1,4 +1,4 @@
-// Seed a development database: a fixed cast of users and spaces, then a timeline of tasks written through the
+// Seed a development database: a fixed cast of users and tags, then a timeline of tasks written through the
 // services, so every rule holds and every event shape is real. The clock is faked: `Date` answers with the seed's
 // time, which walks forward through the timeline, so the timestamps spread over the preset's range and end at the
 // real now. The same seed gives the same database on every run.
@@ -7,8 +7,7 @@ import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import type { Space, SpaceRole } from "#shared/space.ts";
-import type { NewTask, Task, TaskPatch } from "#shared/task.ts";
+import type { NewTask, Task, TaskMember, TaskPatch, TaskRole } from "#shared/task.ts";
 import { Core } from "../src/backend/core/core.ts";
 
 const PRESETS = {
@@ -81,7 +80,7 @@ const now = RealDate.now();
 const start = now - preset.rangeDays * DAY;
 const day = (ms: number): string => new RealDate(ms).toISOString().slice(0, 10);
 
-// Cast: users, spaces, labels. Every password is the username; admin stays admin/admin.
+// Cast: users, circles, tags. Every password is the username; admin stays admin/admin.
 
 const USERS = ["anna", "mark", "emma", "leo", "rose", "tom", "sam", "julia", "nick", "guest"] as const;
 type Username = (typeof USERS)[number] | "admin";
@@ -107,18 +106,12 @@ const PALETTE = [
 
 type Theme = "family" | "house" | "kids" | "trip" | "work" | "ops" | "personal";
 
-// The first member is the creator, so a manager. `weight` is the share of the generated tasks.
-const SHARED_SPACES: {
-	slug: string;
-	name: string;
-	theme: Theme;
-	weight: number;
-	members: [Username, SpaceRole][];
-	labels: string[];
-}[] = [
+// A circle: the people who share one kind of task. A task of the circle gets its members, the circle's tag, and some
+// of its other tags; its author becomes a manager. `weight` is the share of the generated tasks.
+type Circle = { tag: string; theme: Theme; weight: number; members: [Username, TaskRole][]; tags: string[] };
+const CIRCLES: Circle[] = [
 	{
-		slug: "family",
-		name: "Family",
+		tag: "family",
 		theme: "family",
 		weight: 30,
 		members: [
@@ -129,11 +122,10 @@ const SHARED_SPACES: {
 			["rose", "viewer"],
 			["admin", "editor"],
 		],
-		labels: ["shopping", "health", "school", "birthday", "car", "pets"],
+		tags: ["shopping", "health", "school", "birthday", "car", "pets"],
 	},
 	{
-		slug: "house",
-		name: "House & Garden",
+		tag: "house",
 		theme: "house",
 		weight: 20,
 		members: [
@@ -142,11 +134,10 @@ const SHARED_SPACES: {
 			["tom", "editor"],
 			["admin", "viewer"],
 		],
-		labels: ["repair", "garden", "cleaning", "buy", "electric", "plumbing"],
+		tags: ["repair", "garden", "cleaning", "buy", "electric", "plumbing"],
 	},
 	{
-		slug: "kids",
-		name: "Kids",
+		tag: "kids",
 		theme: "kids",
 		weight: 5,
 		members: [
@@ -155,11 +146,10 @@ const SHARED_SPACES: {
 			["emma", "viewer"],
 			["leo", "viewer"],
 		],
-		labels: ["homework", "sport", "music"],
+		tags: ["homework", "sport", "music"],
 	},
 	{
-		slug: "trip-2027",
-		name: "Trip 2027",
+		tag: "trip-2027",
 		theme: "trip",
 		weight: 7,
 		members: [
@@ -169,11 +159,10 @@ const SHARED_SPACES: {
 			["rose", "viewer"],
 			["guest", "viewer"],
 		],
-		labels: ["booking", "packing", "documents", "ideas"],
+		tags: ["booking", "packing", "documents", "ideas"],
 	},
 	{
-		slug: "crm",
-		name: "CRM project",
+		tag: "crm",
 		theme: "work",
 		weight: 20,
 		members: [
@@ -183,11 +172,10 @@ const SHARED_SPACES: {
 			["nick", "viewer"],
 			["mark", "editor"],
 		],
-		labels: ["bug", "feature", "backend", "frontend", "design", "review", "blocked", "release"],
+		tags: ["bug", "feature", "backend", "frontend", "design", "review", "blocked", "release"],
 	},
 	{
-		slug: "ops",
-		name: "Ops",
+		tag: "ops",
 		theme: "ops",
 		weight: 8,
 		members: [
@@ -195,34 +183,31 @@ const SHARED_SPACES: {
 			["nick", "manager"],
 			["sam", "editor"],
 		],
-		labels: ["incident", "monitoring", "backup", "deploy", "security"],
+		tags: ["incident", "monitoring", "backup", "deploy", "security"],
 	},
-	{
-		slug: "book-club",
-		name: "Book club",
-		theme: "personal",
-		weight: 0,
-		members: [
-			["julia", "manager"],
-			["anna", "editor"],
-			["rose", "editor"],
-		],
-		labels: [],
-	},
-];
-
-// The share of the generated tasks per personal space; guest never has any.
-const PERSONAL_WEIGHTS: [Username, number][] = [
-	["anna", 4],
-	["mark", 3],
-	["tom", 3],
-	["emma", 1],
-	["leo", 1],
-	["rose", 1],
-	["sam", 1],
-	["julia", 1],
-	["nick", 1],
-	["admin", 1],
+	// One circle of one per user, for their own tasks; guest never has any.
+	...(
+		[
+			["anna", 4, ["idea", "read"]],
+			["mark", 3, []],
+			["tom", 3, ["learn"]],
+			["emma", 1, []],
+			["leo", 1, []],
+			["rose", 1, []],
+			["sam", 1, []],
+			["julia", 1, []],
+			["nick", 1, []],
+			["admin", 1, []],
+		] as const
+	).map(
+		([username, weight, tags]): Circle => ({
+			tag: "personal",
+			theme: "personal",
+			weight,
+			members: [[username, "manager"]],
+			tags: [...tags],
+		}),
+	),
 ];
 
 // Content pools.
@@ -652,7 +637,7 @@ function pickBody(theme: Theme, taskCount: number): string {
 	}
 }
 
-// Database: the cast is written first, so the timeline finds every user, space, and label in place.
+// Database: the cast is written first, so the timeline finds every user and tag in place.
 
 clock = start;
 const core = new Core(DATA_PATH);
@@ -670,28 +655,11 @@ for (const username of USERS) {
 	userIds.set(username, core.services.user.createUser({ username, password: username, admin: false }).id);
 }
 
-core.services.label.createLabel(null, { name: "waiting", color: "#bfd4f2" });
-const spaceWeights: [{ space: Space; theme: Theme }, number][] = [];
-for (const spec of SHARED_SPACES) {
-	const [creator, ...members] = spec.members;
-	if (creator === undefined) throw new Error(`No members in ${spec.slug}`);
-	const space = core.services.space.createSpace(userId(creator[0]), {
-		name: spec.name,
-		slug: spec.slug,
-		members: members.map(([username, role]) => ({ userId: userId(username), role })),
-	});
-	for (const name of spec.labels) core.services.label.createLabel(space.id, { name, color: pick(PALETTE) });
-	spaceWeights.push([{ space, theme: spec.theme }, spec.weight]);
-}
-function personalSpace(username: Username): Space {
-	const space = core.services.space.findSpaceBySlug(username);
-	if (space === null) throw new Error(`No space ${username}`);
-	return space;
-}
-for (const [username, weight] of PERSONAL_WEIGHTS)
-	spaceWeights.push([{ space: personalSpace(username), theme: "personal" }, weight]);
-for (const name of ["idea", "read"]) core.services.label.createLabel(personalSpace("anna").id, { name, color: pick(PALETTE) });
-core.services.label.createLabel(personalSpace("tom").id, { name: "learn", color: pick(PALETTE) });
+const tagNames = new Set(["waiting", ...CIRCLES.flatMap((circle) => [circle.tag, ...circle.tags])]);
+for (const name of tagNames) core.services.tag.createTag({ name, color: name === "waiting" ? "#bfd4f2" : pick(PALETTE) });
+const membersOf = (circle: Circle): TaskMember[] =>
+	circle.members.map(([username, role]) => ({ userId: userId(username), role }));
+const circleWeights = CIRCLES.map((circle): [Circle, number] => [circle, circle.weight]);
 
 // Timeline: every write is planned with its time, then the plan runs in time order with the clock set to each.
 
@@ -701,51 +669,52 @@ type Planned = { actorId: number; patch: TaskPatch } | null;
 const plan: Write[] = [];
 const DUE_OFFSETS = [0, 0, 1, 1, 2, 3, 3, 5, 7, 7, 10, 14, 14, 21, 30, 45, 60, 90, 180, 365];
 
-const writersOf = (space: Space): number[] =>
-	space.members.filter((member) => member.role !== "viewer").map((member) => member.userId);
-const knownLabels = (space: Space): string[] => core.services.label.listSpaceLabels(space.id).map((label) => label.name);
+const writersOf = (members: TaskMember[]): number[] =>
+	members.filter((member) => member.role !== "viewer").map((member) => member.userId);
 
 /** Who to tell: only in the last three days, so the unread lists are full but not endless. */
-function recipients(space: Space, actorId: number, preferredId: number | null): number[] {
+function recipients(members: TaskMember[], actorId: number, preferredId: number | null): number[] {
 	if (clock < now - 3 * DAY) return [];
-	const others = space.members.map((member) => member.userId).filter((id) => id !== actorId);
+	const others = members.map((member) => member.userId).filter((id) => id !== actorId);
 	const ids = new Set<number>();
 	if (preferredId !== null && preferredId !== actorId) ids.add(preferredId);
 	if (others.length > 0 && chance(0.3)) ids.add(pick(others));
 	return [...ids];
 }
 
-function planCreate(space: Space, at: number, build: () => [number, NewTask]): Ref {
+function planCreate(at: number, build: () => [number, NewTask]): Ref {
 	const ref: Ref = { taskId: 0 };
 	plan.push({
 		at,
 		run: () => {
 			const [authorId, input] = build();
-			ref.taskId = core.services.task.createTask(authorId, space.id, input).id;
+			ref.taskId = core.services.task.createTask(authorId, input).id;
 		},
 	});
 	return ref;
 }
 
 /** A patch built against the task as it is at that time; null skips, so a write never changes nothing. */
-function planUpdate(ref: Ref, at: number, build: (task: Task, space: Space) => Planned): void {
+function planUpdate(ref: Ref, at: number, build: (task: Task) => Planned): void {
 	if (at >= now) return;
 	plan.push({
 		at,
 		run: () => {
-			const task = core.services.task.getTask(ref.taskId);
-			const planned = build(task, core.services.space.getSpace(task.spaceId));
+			const planned = build(core.services.task.getTask(ref.taskId));
 			if (planned !== null) core.services.task.updateTask(planned.actorId, ref.taskId, planned.patch);
 		},
 	});
 }
 
 function planComment(ref: Ref, at: number, body?: string): void {
-	planUpdate(ref, at, (task, space) => {
-		const actorId = pick(writersOf(space));
+	planUpdate(ref, at, (task) => {
+		const actorId = pick(writersOf(task.members));
 		return {
 			actorId,
-			patch: { comment: body ?? pickComment(), notifyUserIds: recipients(space, actorId, chance(0.5) ? task.assigneeId : null) },
+			patch: {
+				comment: body ?? pickComment(),
+				notifyUserIds: recipients(task.members, actorId, chance(0.5) ? task.assigneeId : null),
+			},
 		};
 	});
 	if (chance(0.05)) planCommentEdit(ref, at + exponential(DAY));
@@ -756,10 +725,12 @@ function planCommentEdit(ref: Ref, at: number): void {
 	plan.push({
 		at,
 		run: () => {
+			// The rule of Api.updateComment: the author, while still an editor of the task.
+			const writers = writersOf(core.services.task.getTask(ref.taskId).members);
 			const added = core.services.event
 				.listTaskEvents(ref.taskId)
 				.flatMap((event) =>
-					event.changes.action === "updated" && event.changes.commentAdded !== undefined
+					event.changes.action === "updated" && event.changes.commentAdded !== undefined && writers.includes(event.actorId)
 						? [{ actorId: event.actorId, commentId: event.changes.commentAdded.commentId }]
 						: [],
 				);
@@ -772,39 +743,33 @@ function planCommentEdit(ref: Ref, at: number): void {
 }
 
 function planClose(ref: Ref, at: number): void {
-	planUpdate(ref, at, (task, space) => {
+	planUpdate(ref, at, (task) => {
 		if (task.closedAt !== null) return null;
-		const actorId = pick(writersOf(space));
-		const patch: TaskPatch = { closed: true, notifyUserIds: recipients(space, actorId, task.assigneeId) };
-		if (chance(0.1) && !task.labels.includes("cancelled")) patch.labels = { added: ["cancelled"], removed: [] };
+		const actorId = pick(writersOf(task.members));
+		const patch: TaskPatch = { closed: true, notifyUserIds: recipients(task.members, actorId, task.assigneeId) };
+		if (chance(0.1) && !task.tags.includes("cancelled")) patch.tags = { added: ["cancelled"], removed: [] };
 		if (chance(0.25)) patch.comment = pick(CLOSING_COMMENTS);
 		return { actorId, patch };
 	});
 }
 
-function planMove(ref: Ref, at: number): void {
-	if (at >= now) return;
-	plan.push({
-		at,
-		run: () => {
-			const task = core.services.task.getTask(ref.taskId);
-			const source = core.services.space.getSpace(task.spaceId);
-			const moverId =
-				source.ownerId ?? pick(source.members.filter((member) => member.role === "manager").map((member) => member.userId));
-			// The rule of Api.moveTask: a manager of the source moves into a space where they edit, their own included.
-			const targets = core.services.space
-				.listSpaces()
-				.filter(
-					(space) =>
-						space.id !== source.id &&
-						(space.ownerId === moverId || space.members.some((member) => member.userId === moverId && member.role !== "viewer")),
-				);
-			if (targets.length === 0) return;
-			const target = pick(targets);
-			const assigneeId =
-				target.ownerId ?? (target.members.some((member) => member.userId === task.assigneeId) ? task.assigneeId : null);
-			core.services.task.moveTask(moverId, ref.taskId, target.id, recipients(target, moverId, assigneeId));
-		},
+/** A manager adds one more user to the task, or takes one off who is not a manager; the added user is told. */
+function planShare(ref: Ref, at: number): void {
+	planUpdate(ref, at, (task) => {
+		const managers = task.members.filter((member) => member.role === "manager").map((member) => member.userId);
+		const actorId = pick(managers);
+		const others = [...userIds.values()].filter((id) => !task.members.some((member) => member.userId === id));
+		const removable = task.members.filter((member) => member.role !== "manager");
+		if (removable.length > 0 && (others.length === 0 || chance(0.3))) {
+			const leaving = pick(removable).userId;
+			const members = task.members.filter((member) => member.userId !== leaving);
+			return { actorId, patch: { members, notifyUserIds: [] } };
+		}
+		if (others.length === 0) return null;
+		const joining = pick(others);
+		const role: TaskRole = chance(0.7) ? "editor" : "viewer";
+		const members = [...task.members, { userId: joining, role }];
+		return { actorId, patch: { members, notifyUserIds: clock < now - 3 * DAY ? [] : [joining] } };
 	});
 }
 
@@ -813,11 +778,11 @@ function planRepeatDones(ref: Ref, from: number, repeatDays: number, limit: numb
 	for (let i = 0; i < limit; i++) {
 		at += repeatDays * DAY * (0.7 + random() * 0.6);
 		if (at >= now) return;
-		planUpdate(ref, at, (task, space) => {
+		planUpdate(ref, at, (task) => {
 			if (task.closedAt !== null || task.repeatDays === null) return null;
 			const patch: TaskPatch = { recordRepeatDone: true, dueDate: day(clock + task.repeatDays * DAY), notifyUserIds: [] };
 			if (chance(0.2)) patch.comment = pick(DONE_COMMENTS);
-			return { actorId: pick(writersOf(space)), patch };
+			return { actorId: pick(writersOf(task.members)), patch };
 		});
 		if (chance(0.03)) planRemoveDone(ref, at + exponential(DAY));
 	}
@@ -831,20 +796,25 @@ function planRemoveDone(ref: Ref, at: number): void {
 			const task = core.services.task.getTask(ref.taskId);
 			const done = task.repeatDones[0];
 			if (task.closedAt !== null || done === undefined) return;
-			core.services.task.removeRepeatDone(done.actorId, ref.taskId, done.eventId);
+			// Any editor removes a done, the doer while still one.
+			const writers = writersOf(task.members);
+			const actorId = writers.includes(done.actorId) ? done.actorId : pick(writers);
+			core.services.task.removeRepeatDone(actorId, ref.taskId, done.eventId);
 		},
 	});
 }
 
-function planTask(space: Space, theme: Theme, createdAt: number, taskCount: number): void {
-	const known = knownLabels(space);
+function planTask(circle: Circle, createdAt: number, taskCount: number): void {
+	const { theme } = circle;
 	const repeatDays = chance(0.06) ? pick([1, 2, 3, 7, 14, 30, 60, 90, 180, 365]) : null;
-	const ref = planCreate(space, createdAt, () => {
-		const authorId = pick(writersOf(space));
-		const assigneeId = space.ownerId ?? (chance(0.7) ? pick(space.members).userId : null);
+	const ref = planCreate(createdAt, () => {
+		const members = membersOf(circle);
+		const writers = writersOf(members);
+		const authorId = pick(writers);
+		const assigneeId = writers.length === 1 ? authorId : chance(0.7) ? pick(writers) : null;
 		const dueDate =
 			repeatDays !== null ? day(createdAt + repeatDays * DAY) : chance(0.45) ? day(createdAt + pick(DUE_OFFSETS) * DAY) : null;
-		const labels = chance(0.5) ? [] : chance(0.02) ? known : sample(known, 1 + Math.floor(random() * 3));
+		const extra = chance(0.5) ? [] : chance(0.02) ? circle.tags : sample(circle.tags, 1 + Math.floor(random() * 3));
 		return [
 			authorId,
 			{
@@ -852,9 +822,10 @@ function planTask(space: Space, theme: Theme, createdAt: number, taskCount: numb
 				body: pickBody(theme, taskCount),
 				dueDate,
 				assigneeId,
-				labels,
+				members,
+				tags: [circle.tag, ...extra],
 				repeatDays,
-				notifyUserIds: recipients(space, authorId, assigneeId),
+				notifyUserIds: recipients(members, authorId, assigneeId),
 			},
 		];
 	});
@@ -874,10 +845,10 @@ function planTask(space: Space, theme: Theme, createdAt: number, taskCount: numb
 		[2, 15],
 	]);
 	for (let i = 0; i < editCount; i++) {
-		const kind = pick(["title", "body", "due", "assignee", "labels"] as const);
-		planUpdate(ref, createdAt + exponential(2 * DAY), (task, current) => {
-			const actorId = pick(writersOf(current));
-			const notifyUserIds = recipients(current, actorId, task.assigneeId);
+		const kind = pick(["title", "body", "due", "assignee", "tags"] as const);
+		planUpdate(ref, createdAt + exponential(2 * DAY), (task) => {
+			const actorId = pick(writersOf(task.members));
+			const notifyUserIds = recipients(task.members, actorId, task.assigneeId);
 			switch (kind) {
 				case "title": {
 					const title = pickTitle(theme);
@@ -892,18 +863,19 @@ function planTask(space: Space, theme: Theme, createdAt: number, taskCount: numb
 					return dueDate === task.dueDate ? null : { actorId, patch: { dueDate, notifyUserIds } };
 				}
 				case "assignee": {
-					if (current.ownerId !== null) return null;
-					const candidates = current.members.map((member) => member.userId).filter((id) => id !== task.assigneeId);
-					const assigneeId = chance(0.15) || candidates.length === 0 ? null : pick(candidates);
+					const candidates = writersOf(task.members).filter((id) => id !== task.assigneeId);
+					if (candidates.length === 0) return null;
+					const assigneeId = chance(0.15) ? null : pick(candidates);
 					if (assigneeId === task.assigneeId) return null;
-					return { actorId, patch: { assigneeId, notifyUserIds: recipients(current, actorId, assigneeId) } };
+					return { actorId, patch: { assigneeId, notifyUserIds: recipients(task.members, actorId, assigneeId) } };
 				}
-				case "labels": {
-					if (task.labels.length > 0 && chance(0.3)) {
-						return { actorId, patch: { labels: { added: [], removed: [pick(task.labels)] }, notifyUserIds } };
+				case "tags": {
+					if (task.tags.length > 1 && chance(0.3)) {
+						const removable = task.tags.filter((name) => name !== circle.tag);
+						return { actorId, patch: { tags: { added: [], removed: [pick(removable)] }, notifyUserIds } };
 					}
-					const free = knownLabels(current).filter((name) => !task.labels.includes(name));
-					return free.length === 0 ? null : { actorId, patch: { labels: { added: [pick(free)], removed: [] }, notifyUserIds } };
+					const free = circle.tags.filter((name) => !task.tags.includes(name));
+					return free.length === 0 ? null : { actorId, patch: { tags: { added: [pick(free)], removed: [] }, notifyUserIds } };
 				}
 			}
 		});
@@ -914,31 +886,42 @@ function planTask(space: Space, theme: Theme, createdAt: number, taskCount: numb
 	planClose(ref, closeAt);
 	if (chance(0.06)) {
 		const reopenAt = closeAt + exponential(3 * DAY);
-		planUpdate(ref, reopenAt, (task, current) =>
+		planUpdate(ref, reopenAt, (task) =>
 			task.closedAt === null
 				? null
-				: { actorId: pick(writersOf(current)), patch: { closed: false, comment: "Reopened: not done yet.", notifyUserIds: [] } },
+				: {
+						actorId: pick(writersOf(task.members)),
+						patch: { closed: false, comment: "Reopened: not done yet.", notifyUserIds: [] },
+					},
 		);
 		if (chance(0.6)) planClose(ref, reopenAt + exponential(5 * DAY));
 	}
-	if (chance(0.03)) planMove(ref, createdAt + exponential(3 * DAY));
+	if (chance(0.05)) planShare(ref, createdAt + exponential(3 * DAY));
 }
 
 for (let i = 0; i < preset.tasks; i++) {
-	const { space, theme } = weighted(spaceWeights);
-	planTask(space, theme, now - preset.rangeDays * DAY * random() ** preset.skew, i);
+	planTask(weighted(circleWeights), now - preset.rangeDays * DAY * random() ** preset.skew, i);
 }
 
-// Showcase: the edge cases a page must survive, all in Family, all recent.
+// Showcase: the edge cases a page must survive, all with the family, all recent.
 
-const familySpace = core.services.space.findSpaceBySlug("family");
-if (familySpace === null) throw new Error("No family space");
+const family = CIRCLES.find((circle) => circle.tag === "family");
+if (family === undefined) throw new Error("No family circle");
 const anna = userId("anna");
 const mark = userId("mark");
 const familyTask = (at: number, input: Partial<NewTask> & { title: string }): Ref =>
-	planCreate(familySpace, at, () => [
+	planCreate(at, () => [
 		anna,
-		{ body: "", dueDate: null, assigneeId: null, labels: [], repeatDays: null, notifyUserIds: [], ...input },
+		{
+			body: "",
+			dueDate: null,
+			assigneeId: null,
+			members: membersOf(family),
+			tags: ["family"],
+			repeatDays: null,
+			notifyUserIds: [],
+			...input,
+		},
 	]);
 
 familyTask(now - 1.5 * DAY, {
@@ -951,12 +934,12 @@ familyTask(now - 1.5 * DAY, {
 	notifyUserIds: [mark],
 });
 familyTask(now - 1.2 * DAY, {
-	title: "Every label at once",
-	labels: knownLabels(familySpace),
+	title: "Every tag at once",
+	tags: [...tagNames],
 	assigneeId: mark,
 	dueDate: day(now),
 });
-familyTask(now - 1.1 * DAY, { title: "Kitchen renovation", body: LONG_BODY, assigneeId: anna, labels: ["urgent"] });
+familyTask(now - 1.1 * DAY, { title: "Kitchen renovation", body: LONG_BODY, assigneeId: anna, tags: ["family", "urgent"] });
 familyTask(now - DAY, {
 	title: "🏡 Get the cabin ready for winter ❄️",
 	body: "Drain the pipes, close the shutters, bring the tools home.\n\n- [ ] pipes\n- [ ] shutters\n- [ ] tools\n\n**Note:** the keys are at grandma's.",
@@ -964,8 +947,14 @@ familyTask(now - DAY, {
 	dueDate: day(now + 5 * DAY),
 	notifyUserIds: [mark],
 });
-familyTask(now - 0.9 * DAY, { title: "Renew passports", dueDate: "2024-03-01", labels: ["urgent"], assigneeId: anna });
-familyTask(now - 0.8 * DAY, { title: "Leo's graduation gift", dueDate: "2031-06-15", assigneeId: anna });
+familyTask(now - 0.9 * DAY, { title: "Renew passports", dueDate: "2024-03-01", tags: ["family", "urgent"], assigneeId: anna });
+familyTask(now - 0.8 * DAY, {
+	title: "Leo's graduation gift",
+	dueDate: "2031-06-15",
+	assigneeId: anna,
+	members: [{ userId: mark, role: "editor" }],
+	tags: ["family", "birthday"],
+});
 familyTask(now - 0.7 * DAY, { title: "Untitled chores" });
 familyTask(now - 0.5 * DAY, {
 	title: "Change the admin password",

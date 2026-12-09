@@ -2,10 +2,11 @@
 
 A simple task management system for families and small teams. One binary, one SQLite file, your own server.
 
-- Spaces with three roles: manager, editor, viewer. Every user has a personal space too.
-- Tasks with a markdown body, comments, labels, an assignee, a due date, and "every N days" repeats.
-- The full history of every change. Notifications, with Web Push to phones.
-- Search over every space. Installs as a web app and opens offline.
+- Each task has its own members, each a manager, an editor, or a viewer. Nobody else sees it.
+- Tasks with a markdown body, comments, tags, an assignee, a due date, and "every N days" repeats.
+- One task list, filtered by tags, so a view is a link. The full history of every change. Notifications, with Web
+  Push to phones.
+- Search over every task you can read. Installs as a web app and opens offline.
 - Backups and restore from the admin page.
 
 ## Requirements
@@ -37,7 +38,7 @@ and tags `v<version>`.
 
 ## Docs
 
-- [Domain](docs/domain.md): users, spaces, tasks, and the rules of each.
+- [Domain](docs/domain.md): users, tasks, members, tags, and the rules of each.
 - [Architecture](docs/architecture.md): the stack, the code layout, and where each rule lives.
 - [Rejected](docs/rejected.md): ideas turned down, with the reason for each.
 - [Deployment](docs/deployment.md): one binary on one Linux host, behind Caddy.

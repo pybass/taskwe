@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { type Backup, type BackupInfo, BackupName } from "#shared/backup.ts";
 import type { Core } from "../../core.ts";
-import { MIGRATIONS } from "../../db/migrations.ts";
+import { SCHEMA_VERSION } from "../../db/migrations.ts";
 import { schemaDifferences } from "../../db/structure.ts";
 import { InvalidOperationError, NotFoundError } from "../../errors.ts";
 
@@ -18,17 +18,22 @@ function readBackupInfo(path: string): BackupInfo | null {
 	}
 	try {
 		const version = z.object({ user_version: z.int() }).parse(db.query("PRAGMA user_version").get());
-		const spaces = z
-			.array(z.object({ slug: z.string(), name: z.string(), tasks: z.int() }))
+		const counts = z
+			.object({ users: z.int(), tasks: z.int(), last: z.iso.datetime().nullable() })
 			.parse(
 				db
-					.query("SELECT slug, name, (SELECT COUNT(*) FROM tasks WHERE space_id = spaces.id) AS tasks FROM spaces ORDER BY slug")
-					.all(),
+					.query(
+						"SELECT (SELECT COUNT(*) FROM users) AS users, (SELECT COUNT(*) FROM tasks) AS tasks, (SELECT MAX(created_at) FROM task_events) AS last",
+					)
+					.get(),
 			);
-		const last = z
-			.object({ last: z.iso.datetime().nullable() })
-			.parse(db.query("SELECT MAX(created_at) AS last FROM task_events").get());
-		return { schemaVersion: version.user_version, schemaDifferences: schemaDifferences(db), spaces, lastEventAt: last.last };
+		return {
+			schemaVersion: version.user_version,
+			schemaDifferences: schemaDifferences(db),
+			users: counts.users,
+			tasks: counts.tasks,
+			lastEventAt: counts.last,
+		};
 	} catch {
 		return null;
 	} finally {
@@ -149,8 +154,8 @@ export class BackupService {
 		const { integrity_check: result } = z.object({ integrity_check: z.string() }).parse(check);
 		if (result !== "ok") throw new InvalidOperationError(`The file is damaged: ${result}`);
 		const { user_version: found } = z.object({ user_version: z.int() }).parse(version);
-		if (found !== MIGRATIONS.length) {
-			throw new InvalidOperationError(`The file has schema version ${found}; this build needs ${MIGRATIONS.length}`);
+		if (found !== SCHEMA_VERSION) {
+			throw new InvalidOperationError(`The file has schema version ${found}; this build needs ${SCHEMA_VERSION}`);
 		}
 	}
 

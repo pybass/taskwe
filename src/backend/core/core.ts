@@ -3,17 +3,16 @@ import { copyFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { migrate, openDatabase, readSchemaVersion } from "./db/db.ts";
-import { MIGRATIONS } from "./db/migrations.ts";
+import { BASE_VERSION, SCHEMA_VERSION } from "./db/migrations.ts";
 import { InvalidOperationError } from "./errors.ts";
 import { BackupService } from "./features/backup/service.ts";
 import { CommentService } from "./features/comment/service.ts";
 import { EventService } from "./features/event/service.ts";
-import { LabelService } from "./features/label/service.ts";
 import { NotificationService } from "./features/notification/service.ts";
 import { PushService } from "./features/push/service.ts";
 import { SearchService } from "./features/search/service.ts";
 import { SessionService } from "./features/session/service.ts";
-import { SpaceService } from "./features/space/service.ts";
+import { TagService } from "./features/tag/service.ts";
 import { TaskService } from "./features/task/service.ts";
 import { UserService } from "./features/user/service.ts";
 
@@ -21,8 +20,7 @@ import { UserService } from "./features/user/service.ts";
 type Services = {
 	readonly user: UserService;
 	readonly session: SessionService;
-	readonly space: SpaceService;
-	readonly label: LabelService;
+	readonly tag: TagService;
 	readonly task: TaskService;
 	readonly comment: CommentService;
 	readonly event: EventService;
@@ -51,8 +49,7 @@ export class Core {
 		this.services = {
 			user: new UserService(this),
 			session: new SessionService(this),
-			space: new SpaceService(this),
-			label: new LabelService(this),
+			tag: new TagService(this),
 			task: new TaskService(this),
 			comment: new CommentService(this),
 			event: new EventService(this),
@@ -65,20 +62,22 @@ export class Core {
 		this.updateCaches();
 	}
 
-	/** Apply the pending migrations, after a backup of the file when it has a schema; a new or in-memory database gets none. */
+	/**
+	 * Apply the pending migrations, after a backup of the file when it has a schema `migrate` takes; a new, a refused,
+	 * or an in-memory database gets none.
+	 */
 	private migrateDatabase(): void {
 		const version = readSchemaVersion(this.db);
-		if (this.dataPath !== null && version > 0 && version < MIGRATIONS.length) {
+		if (this.dataPath !== null && version > BASE_VERSION && version < SCHEMA_VERSION) {
 			this.services.backup.createBackup(`before-v${version + 1}`);
 		}
 		migrate(this.db);
 	}
 
-	/** The user, space, and label services answer reads from a copy of their tables; fill them once every service exists. */
+	/** The user and tag services answer reads from a copy of their tables; fill them once every service exists. */
 	private updateCaches(): void {
 		this.services.user.updateUsersCache();
-		this.services.space.updateSpacesCache();
-		this.services.label.updateLabelsCache();
+		this.services.tag.updateTagsCache();
 	}
 
 	/**

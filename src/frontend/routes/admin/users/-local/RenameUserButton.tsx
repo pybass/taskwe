@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Group, Modal, Stack, Text, TextInput } from "@mantine/core";
+import { ActionIcon, Button, Group, Modal, Stack, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { notifications } from "@mantine/notifications";
 import { IconPencil } from "@tabler/icons-react";
@@ -17,9 +17,6 @@ function RenameUserForm({ user, pending, error, onSubmit }: FormProps) {
 		<form onSubmit={form.onSubmit(onSubmit)}>
 			<Stack>
 				<TextInput label="New username" autoComplete="off" data-autofocus {...form.getInputProps("username")} />
-				<Text size="sm" c="dimmed">
-					The personal space is renamed with the user, so its URL changes.
-				</Text>
 				<ErrorMessage error={error} />
 				<Group justify="flex-end">
 					<Button type="submit" loading={pending}>

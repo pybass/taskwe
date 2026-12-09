@@ -1,39 +1,30 @@
 import { notifications } from "@mantine/notifications";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute, stripSearchParams, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
-import { hasSpaceRole } from "#shared/space.ts";
+import { TaskListQuery } from "#shared/task.ts";
 import { api } from "@/api/index.ts";
 import { PageHeader } from "@/components/PageHeader.tsx";
 import { TaskForm } from "./-local/TaskForm.tsx";
 
 export const Route = createFileRoute("/_auth/t/new")({
-	// `space` presets the form's space by slug; a space page's "New task" sends it. Any other value is ignored.
-	validateSearch: z.object({ space: z.string().optional() }),
+	// `tag` presets the form's tags, as the task list's URL carries them; its "New task" sends them. A name the tag
+	// list lacks is dropped by the page.
+	validateSearch: z.object({ tag: TaskListQuery.shape.tag.catch([]) }),
+	search: { middlewares: [stripSearchParams({ tag: [] })] },
 	component: NewTaskPage,
 });
 
-/** A new task in a space the user edits, picked in the form: the one in the URL, else the personal space. */
+/** A new task, its author its manager and first assignee. */
 function NewTaskPage() {
-	const { space: presetSlug } = Route.useSearch();
+	const { tag } = Route.useSearch();
 	const navigate = useNavigate();
-	const user = api.cache.useCurrentUser();
-	// The personal space first, then the shared ones by name; its slug is the username, and it is always the user's to edit.
-	const personal = api.cache.useSpace(user.username);
-	const spaces = api.cache
-		.useSpaces()
-		.filter((space) => hasSpaceRole(user, space, "editor"))
-		.sort((a, b) => Number(b.id === personal.id) - Number(a.id === personal.id));
-	const [spaceId, setSpaceId] = useState(() => (spaces.find((space) => space.slug === presetSlug) ?? personal).id);
-	const space = spaces.find((space) => space.id === spaceId) ?? personal;
-	const createMutation = api.mutations.useCreateTask(space.id);
+	const tagNames = api.cache.useTags().map((known) => known.name);
+	const createMutation = api.mutations.useCreateTask();
 	return (
 		<>
 			<PageHeader title="New task" />
 			<TaskForm
-				spaces={spaces}
-				space={space}
-				onSpaceChange={(next) => setSpaceId(next.id)}
+				initialTags={tag.filter((name) => tagNames.includes(name))}
 				submitLabel="Create task"
 				pending={createMutation.isPending}
 				error={createMutation.error}

@@ -1,16 +1,15 @@
 import { Anchor, Collapse, Flex, Select } from "@mantine/core";
-import type { Space } from "#shared/space.ts";
 import { defaultTaskOrder, type TaskListQuery, type TaskSort } from "#shared/task.ts";
 import { api } from "@/api/index.ts";
-import { LabelMultiSelect } from "@/components/LabelMultiSelect.tsx";
+import { TagMultiSelect } from "@/components/TagMultiSelect.tsx";
 import { UserSelect } from "@/components/UserSelect.tsx";
 
-/** How many settings of the query differ from the default: the figure on the Filter button. View and page do not count. */
+/** How many settings of the query differ from the default: the figure on the Filter button. Status and page do not count. */
 export function countTaskFilters(query: TaskListQuery): number {
 	return [
 		query.authorId !== undefined,
 		query.assigneeId !== undefined,
-		query.label.length > 0,
+		query.tag.length > 0,
 		query.sort !== "updated" || (query.order !== undefined && query.order !== defaultTaskOrder(query.sort)),
 	].filter(Boolean).length;
 }
@@ -27,57 +26,52 @@ const SORTS: { value: string; label: string; sort: TaskSort; order: "asc" | "des
 
 /**
  * The panel under the toolbar: one control per filter, one for the sort and its order, each writing the URL on change,
- * and a Clear link. A personal space has one assignee, so it gets no assignee control.
+ * and a Clear link.
  */
 export function TaskFilters({
-	space,
 	query,
 	opened,
 	onChange,
 }: {
-	space: Space;
 	query: TaskListQuery;
 	opened: boolean;
 	onChange: (patch: Partial<TaskListQuery>) => void;
 }) {
 	const users = api.cache.useUsers();
 	const currentUser = api.cache.useCurrentUser();
-	const labels = api.cache.useSpaceLabels(space).map((label) => label.name);
-	const members = users.filter((user) => space.members.some((member) => member.userId === user.id));
+	// The tag list plus a name of the URL it lacks, such as one deleted since the link was made, so the filter shows it.
+	const tagNames = [...new Set([...api.cache.useTags().map((tag) => tag.name), ...query.tag])];
 	return (
 		<Collapse expanded={opened}>
 			{/* One row from `sm`: the filters left, the sort at the right end, apart from them. Below, a column of full-width controls. */}
 			<Flex direction={{ base: "column", sm: "row" }} align={{ sm: "center" }} wrap="nowrap" gap="sm" mb="xl">
 				<UserSelect
 					placeholder="Any author"
-					users={members}
+					users={users}
 					value={query.authorId === undefined ? null : String(query.authorId)}
 					onChange={(value) => onChange({ authorId: value === null ? undefined : Number(value) })}
 					clearable
 					w={{ base: "100%", sm: "10em" }}
 				/>
-				{space.ownerId === null && (
-					// The caller comes first as "Me", the way to their own tasks of the space, so the list has them once.
-					<UserSelect
-						placeholder="Any assignee"
-						before={[
-							{ value: String(currentUser.id), label: "Me" },
-							{ value: "none", label: "Unassigned" },
-						]}
-						users={members.filter((user) => user.id !== currentUser.id)}
-						value={query.assigneeId === undefined ? null : String(query.assigneeId)}
-						onChange={(value) => onChange({ assigneeId: value === null ? undefined : value === "none" ? "none" : Number(value) })}
-						clearable
-						w={{ base: "100%", sm: "10em" }}
-					/>
-				)}
-				{labels.length > 0 && (
-					<LabelMultiSelect
-						placeholder={query.label.length === 0 ? "Any labels" : undefined}
-						space={space}
-						names={labels}
-						value={query.label}
-						onChange={(values) => onChange({ label: values })}
+				{/* The caller comes first as "Me", the way to their own tasks, so the list has them once. */}
+				<UserSelect
+					placeholder="Any assignee"
+					before={[
+						{ value: String(currentUser.id), label: "Me" },
+						{ value: "none", label: "Unassigned" },
+					]}
+					users={users.filter((user) => user.id !== currentUser.id)}
+					value={query.assigneeId === undefined ? null : String(query.assigneeId)}
+					onChange={(value) => onChange({ assigneeId: value === null ? undefined : value === "none" ? "none" : Number(value) })}
+					clearable
+					w={{ base: "100%", sm: "10em" }}
+				/>
+				{tagNames.length > 0 && (
+					<TagMultiSelect
+						placeholder={query.tag.length === 0 ? "Any tags" : undefined}
+						names={tagNames}
+						value={query.tag}
+						onChange={(values) => onChange({ tag: values })}
 						clearable
 						w={{ base: "100%", sm: "12em" }}
 					/>
@@ -100,7 +94,7 @@ export function TaskFilters({
 						component="button"
 						type="button"
 						size="sm"
-						onClick={() => onChange({ authorId: undefined, assigneeId: undefined, label: [], sort: "updated", order: undefined })}
+						onClick={() => onChange({ authorId: undefined, assigneeId: undefined, tag: [], sort: "updated", order: undefined })}
 					>
 						Clear
 					</Anchor>

@@ -5,7 +5,7 @@ import { CustomLink } from "./CustomLink.tsx";
 
 type Props = {
 	title?: ReactNode;
-	/** The path inside the current context; home is the logo and a space is in the header, so neither is a crumb. A crumb without `to` is plain text, normally the current page. */
+	/** The path inside the current context; home is the logo and the task list is in the header, so neither is a crumb. A crumb without `to` is plain text, normally the current page. */
 	breadcrumbs?: { label: string; to?: string }[];
 	/** Right of the title. */
 	bottomActions?: ReactNode;

@@ -13,17 +13,12 @@ import { Route as homeIndexDotpageRouteImport } from "./routes/home/index.page.t
 import { Route as adminLayoutRouteImport } from "./routes/admin/layout.tsx";
 import { Route as passwordDotpageRouteImport } from "./routes/password.page.tsx";
 import { Route as searchIndexDotpageRouteImport } from "./routes/search/index.page.tsx";
-import { Route as spacesNewDotpageRouteImport } from "./routes/spaces/new.page.tsx";
+import { Route as tasksIndexDotpageRouteImport } from "./routes/tasks/index.page.tsx";
 import { Route as tTaskIdIndexDotpageRouteImport } from "./routes/t/_taskId_/index.page.tsx";
 import { Route as tNewIndexDotpageRouteImport } from "./routes/t/new/index.page.tsx";
 import { Route as adminBackupsIndexDotpageRouteImport } from "./routes/admin/backups/index.page.tsx";
-import { Route as adminLabelsIndexDotpageRouteImport } from "./routes/admin/labels/index.page.tsx";
-import { Route as adminSpacesIndexDotpageRouteImport } from "./routes/admin/spaces/index.page.tsx";
+import { Route as adminTagsIndexDotpageRouteImport } from "./routes/admin/tags/index.page.tsx";
 import { Route as adminUsersIndexDotpageRouteImport } from "./routes/admin/users/index.page.tsx";
-import { Route as sSlugIndexDotpageRouteImport } from "./routes/s/_slug_/index.page.tsx";
-import { Route as sSlugLabelsIndexDotpageRouteImport } from "./routes/s/_slug_/labels/index.page.tsx";
-import { Route as sSlugMembersDotpageRouteImport } from "./routes/s/_slug_/members.page.tsx";
-import { Route as adminTasksDeleteDotpageRouteImport } from "./routes/admin/tasks/delete.page.tsx";
 
 const authLayoutRoute = authLayoutRouteImport.update({
   id: "/_auth",
@@ -53,9 +48,9 @@ const searchIndexDotpageRoute = searchIndexDotpageRouteImport.update({
   path: "/search",
   getParentRoute: () => authLayoutRoute,
 } as any);
-const spacesNewDotpageRoute = spacesNewDotpageRouteImport.update({
-  id: "/spaces/new",
-  path: "/spaces/new",
+const tasksIndexDotpageRoute = tasksIndexDotpageRouteImport.update({
+  id: "/tasks",
+  path: "/tasks",
   getParentRoute: () => authLayoutRoute,
 } as any);
 const tTaskIdIndexDotpageRoute = tTaskIdIndexDotpageRouteImport.update({
@@ -74,39 +69,14 @@ const adminBackupsIndexDotpageRoute =
     path: "/admin/backups",
     getParentRoute: () => adminLayoutRoute,
   } as any);
-const adminLabelsIndexDotpageRoute = adminLabelsIndexDotpageRouteImport.update({
-  id: "/admin/labels",
-  path: "/admin/labels",
-  getParentRoute: () => adminLayoutRoute,
-} as any);
-const adminSpacesIndexDotpageRoute = adminSpacesIndexDotpageRouteImport.update({
-  id: "/admin/spaces",
-  path: "/admin/spaces",
+const adminTagsIndexDotpageRoute = adminTagsIndexDotpageRouteImport.update({
+  id: "/admin/tags",
+  path: "/admin/tags",
   getParentRoute: () => adminLayoutRoute,
 } as any);
 const adminUsersIndexDotpageRoute = adminUsersIndexDotpageRouteImport.update({
   id: "/admin/users",
   path: "/admin/users",
-  getParentRoute: () => adminLayoutRoute,
-} as any);
-const sSlugIndexDotpageRoute = sSlugIndexDotpageRouteImport.update({
-  id: "/s/$slug/",
-  path: "/s/$slug/",
-  getParentRoute: () => authLayoutRoute,
-} as any);
-const sSlugLabelsIndexDotpageRoute = sSlugLabelsIndexDotpageRouteImport.update({
-  id: "/s/$slug/labels",
-  path: "/s/$slug/labels",
-  getParentRoute: () => authLayoutRoute,
-} as any);
-const sSlugMembersDotpageRoute = sSlugMembersDotpageRouteImport.update({
-  id: "/s/$slug/members",
-  path: "/s/$slug/members",
-  getParentRoute: () => authLayoutRoute,
-} as any);
-const adminTasksDeleteDotpageRoute = adminTasksDeleteDotpageRouteImport.update({
-  id: "/admin/tasks/delete",
-  path: "/admin/tasks/delete",
   getParentRoute: () => adminLayoutRoute,
 } as any);
 
@@ -115,34 +85,24 @@ export interface FileRoutesByFullPath {
   "/login": typeof loginDotpageRoute;
   "/password": typeof passwordDotpageRoute;
   "/search": typeof searchIndexDotpageRoute;
-  "/spaces/new": typeof spacesNewDotpageRoute;
+  "/tasks": typeof tasksIndexDotpageRoute;
   "/t/$taskId": typeof tTaskIdIndexDotpageRoute;
   "/t/new": typeof tNewIndexDotpageRoute;
-  "/s/$slug/members": typeof sSlugMembersDotpageRoute;
-  "/s/$slug/": typeof sSlugIndexDotpageRoute;
   "/admin/backups": typeof adminBackupsIndexDotpageRoute;
-  "/admin/labels": typeof adminLabelsIndexDotpageRoute;
-  "/admin/spaces": typeof adminSpacesIndexDotpageRoute;
+  "/admin/tags": typeof adminTagsIndexDotpageRoute;
   "/admin/users": typeof adminUsersIndexDotpageRoute;
-  "/s/$slug/labels": typeof sSlugLabelsIndexDotpageRoute;
-  "/admin/tasks/delete": typeof adminTasksDeleteDotpageRoute;
 }
 export interface FileRoutesByTo {
   "/login": typeof loginDotpageRoute;
   "/": typeof homeIndexDotpageRoute;
   "/password": typeof passwordDotpageRoute;
   "/search": typeof searchIndexDotpageRoute;
-  "/spaces/new": typeof spacesNewDotpageRoute;
+  "/tasks": typeof tasksIndexDotpageRoute;
   "/t/$taskId": typeof tTaskIdIndexDotpageRoute;
   "/t/new": typeof tNewIndexDotpageRoute;
-  "/s/$slug/members": typeof sSlugMembersDotpageRoute;
-  "/s/$slug": typeof sSlugIndexDotpageRoute;
   "/admin/backups": typeof adminBackupsIndexDotpageRoute;
-  "/admin/labels": typeof adminLabelsIndexDotpageRoute;
-  "/admin/spaces": typeof adminSpacesIndexDotpageRoute;
+  "/admin/tags": typeof adminTagsIndexDotpageRoute;
   "/admin/users": typeof adminUsersIndexDotpageRoute;
-  "/s/$slug/labels": typeof sSlugLabelsIndexDotpageRoute;
-  "/admin/tasks/delete": typeof adminTasksDeleteDotpageRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -152,17 +112,12 @@ export interface FileRoutesById {
   "/_auth/password": typeof passwordDotpageRoute;
   "/_auth/": typeof homeIndexDotpageRoute;
   "/_auth/search": typeof searchIndexDotpageRoute;
-  "/_auth/spaces/new": typeof spacesNewDotpageRoute;
+  "/_auth/tasks": typeof tasksIndexDotpageRoute;
   "/_auth/t/$taskId": typeof tTaskIdIndexDotpageRoute;
   "/_auth/t/new": typeof tNewIndexDotpageRoute;
-  "/_auth/s/$slug/members": typeof sSlugMembersDotpageRoute;
-  "/_auth/s/$slug/": typeof sSlugIndexDotpageRoute;
   "/_auth/_admin/admin/backups": typeof adminBackupsIndexDotpageRoute;
-  "/_auth/_admin/admin/labels": typeof adminLabelsIndexDotpageRoute;
-  "/_auth/_admin/admin/spaces": typeof adminSpacesIndexDotpageRoute;
+  "/_auth/_admin/admin/tags": typeof adminTagsIndexDotpageRoute;
   "/_auth/_admin/admin/users": typeof adminUsersIndexDotpageRoute;
-  "/_auth/s/$slug/labels": typeof sSlugLabelsIndexDotpageRoute;
-  "/_auth/_admin/admin/tasks/delete": typeof adminTasksDeleteDotpageRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
@@ -171,34 +126,24 @@ export interface FileRouteTypes {
     | "/login"
     | "/password"
     | "/search"
-    | "/spaces/new"
+    | "/tasks"
     | "/t/$taskId"
     | "/t/new"
-    | "/s/$slug/members"
-    | "/s/$slug/"
     | "/admin/backups"
-    | "/admin/labels"
-    | "/admin/spaces"
-    | "/admin/users"
-    | "/s/$slug/labels"
-    | "/admin/tasks/delete";
+    | "/admin/tags"
+    | "/admin/users";
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/login"
     | "/"
     | "/password"
     | "/search"
-    | "/spaces/new"
+    | "/tasks"
     | "/t/$taskId"
     | "/t/new"
-    | "/s/$slug/members"
-    | "/s/$slug"
     | "/admin/backups"
-    | "/admin/labels"
-    | "/admin/spaces"
-    | "/admin/users"
-    | "/s/$slug/labels"
-    | "/admin/tasks/delete";
+    | "/admin/tags"
+    | "/admin/users";
   id:
     | "__root__"
     | "/_auth"
@@ -207,17 +152,12 @@ export interface FileRouteTypes {
     | "/_auth/password"
     | "/_auth/"
     | "/_auth/search"
-    | "/_auth/spaces/new"
+    | "/_auth/tasks"
     | "/_auth/t/$taskId"
     | "/_auth/t/new"
-    | "/_auth/s/$slug/members"
-    | "/_auth/s/$slug/"
     | "/_auth/_admin/admin/backups"
-    | "/_auth/_admin/admin/labels"
-    | "/_auth/_admin/admin/spaces"
-    | "/_auth/_admin/admin/users"
-    | "/_auth/s/$slug/labels"
-    | "/_auth/_admin/admin/tasks/delete";
+    | "/_auth/_admin/admin/tags"
+    | "/_auth/_admin/admin/users";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -269,11 +209,11 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof searchIndexDotpageRouteImport;
       parentRoute: typeof authLayoutRoute;
     };
-    "/_auth/spaces/new": {
-      id: "/_auth/spaces/new";
-      path: "/spaces/new";
-      fullPath: "/spaces/new";
-      preLoaderRoute: typeof spacesNewDotpageRouteImport;
+    "/_auth/tasks": {
+      id: "/_auth/tasks";
+      path: "/tasks";
+      fullPath: "/tasks";
+      preLoaderRoute: typeof tasksIndexDotpageRouteImport;
       parentRoute: typeof authLayoutRoute;
     };
     "/_auth/t/$taskId": {
@@ -297,18 +237,11 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof adminBackupsIndexDotpageRouteImport;
       parentRoute: typeof adminLayoutRoute;
     };
-    "/_auth/_admin/admin/labels": {
-      id: "/_auth/_admin/admin/labels";
-      path: "/admin/labels";
-      fullPath: "/admin/labels";
-      preLoaderRoute: typeof adminLabelsIndexDotpageRouteImport;
-      parentRoute: typeof adminLayoutRoute;
-    };
-    "/_auth/_admin/admin/spaces": {
-      id: "/_auth/_admin/admin/spaces";
-      path: "/admin/spaces";
-      fullPath: "/admin/spaces";
-      preLoaderRoute: typeof adminSpacesIndexDotpageRouteImport;
+    "/_auth/_admin/admin/tags": {
+      id: "/_auth/_admin/admin/tags";
+      path: "/admin/tags";
+      fullPath: "/admin/tags";
+      preLoaderRoute: typeof adminTagsIndexDotpageRouteImport;
       parentRoute: typeof adminLayoutRoute;
     };
     "/_auth/_admin/admin/users": {
@@ -318,51 +251,19 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof adminUsersIndexDotpageRouteImport;
       parentRoute: typeof adminLayoutRoute;
     };
-    "/_auth/s/$slug/": {
-      id: "/_auth/s/$slug/";
-      path: "/s/$slug";
-      fullPath: "/s/$slug/";
-      preLoaderRoute: typeof sSlugIndexDotpageRouteImport;
-      parentRoute: typeof authLayoutRoute;
-    };
-    "/_auth/s/$slug/labels": {
-      id: "/_auth/s/$slug/labels";
-      path: "/s/$slug/labels";
-      fullPath: "/s/$slug/labels";
-      preLoaderRoute: typeof sSlugLabelsIndexDotpageRouteImport;
-      parentRoute: typeof authLayoutRoute;
-    };
-    "/_auth/s/$slug/members": {
-      id: "/_auth/s/$slug/members";
-      path: "/s/$slug/members";
-      fullPath: "/s/$slug/members";
-      preLoaderRoute: typeof sSlugMembersDotpageRouteImport;
-      parentRoute: typeof authLayoutRoute;
-    };
-    "/_auth/_admin/admin/tasks/delete": {
-      id: "/_auth/_admin/admin/tasks/delete";
-      path: "/admin/tasks/delete";
-      fullPath: "/admin/tasks/delete";
-      preLoaderRoute: typeof adminTasksDeleteDotpageRouteImport;
-      parentRoute: typeof adminLayoutRoute;
-    };
   }
 }
 
 interface adminLayoutRouteChildren {
   adminBackupsIndexDotpageRoute: typeof adminBackupsIndexDotpageRoute;
-  adminLabelsIndexDotpageRoute: typeof adminLabelsIndexDotpageRoute;
-  adminSpacesIndexDotpageRoute: typeof adminSpacesIndexDotpageRoute;
+  adminTagsIndexDotpageRoute: typeof adminTagsIndexDotpageRoute;
   adminUsersIndexDotpageRoute: typeof adminUsersIndexDotpageRoute;
-  adminTasksDeleteDotpageRoute: typeof adminTasksDeleteDotpageRoute;
 }
 
 const adminLayoutRouteChildren: adminLayoutRouteChildren = {
   adminBackupsIndexDotpageRoute: adminBackupsIndexDotpageRoute,
-  adminLabelsIndexDotpageRoute: adminLabelsIndexDotpageRoute,
-  adminSpacesIndexDotpageRoute: adminSpacesIndexDotpageRoute,
+  adminTagsIndexDotpageRoute: adminTagsIndexDotpageRoute,
   adminUsersIndexDotpageRoute: adminUsersIndexDotpageRoute,
-  adminTasksDeleteDotpageRoute: adminTasksDeleteDotpageRoute,
 };
 
 const adminLayoutRouteWithChildren = adminLayoutRoute._addFileChildren(
@@ -374,12 +275,9 @@ interface authLayoutRouteChildren {
   passwordDotpageRoute: typeof passwordDotpageRoute;
   homeIndexDotpageRoute: typeof homeIndexDotpageRoute;
   searchIndexDotpageRoute: typeof searchIndexDotpageRoute;
-  spacesNewDotpageRoute: typeof spacesNewDotpageRoute;
+  tasksIndexDotpageRoute: typeof tasksIndexDotpageRoute;
   tTaskIdIndexDotpageRoute: typeof tTaskIdIndexDotpageRoute;
   tNewIndexDotpageRoute: typeof tNewIndexDotpageRoute;
-  sSlugMembersDotpageRoute: typeof sSlugMembersDotpageRoute;
-  sSlugIndexDotpageRoute: typeof sSlugIndexDotpageRoute;
-  sSlugLabelsIndexDotpageRoute: typeof sSlugLabelsIndexDotpageRoute;
 }
 
 const authLayoutRouteChildren: authLayoutRouteChildren = {
@@ -387,12 +285,9 @@ const authLayoutRouteChildren: authLayoutRouteChildren = {
   passwordDotpageRoute: passwordDotpageRoute,
   homeIndexDotpageRoute: homeIndexDotpageRoute,
   searchIndexDotpageRoute: searchIndexDotpageRoute,
-  spacesNewDotpageRoute: spacesNewDotpageRoute,
+  tasksIndexDotpageRoute: tasksIndexDotpageRoute,
   tTaskIdIndexDotpageRoute: tTaskIdIndexDotpageRoute,
   tNewIndexDotpageRoute: tNewIndexDotpageRoute,
-  sSlugMembersDotpageRoute: sSlugMembersDotpageRoute,
-  sSlugIndexDotpageRoute: sSlugIndexDotpageRoute,
-  sSlugLabelsIndexDotpageRoute: sSlugLabelsIndexDotpageRoute,
 };
 
 const authLayoutRouteWithChildren = authLayoutRoute._addFileChildren(

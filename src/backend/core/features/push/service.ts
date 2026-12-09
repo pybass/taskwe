@@ -10,8 +10,6 @@ function describe(changes: TaskChanges): string {
 	switch (changes.action) {
 		case "created":
 			return "created the task";
-		case "moved":
-			return `moved the task to ${changes.space.to.name}`;
 		case "updated":
 			if (changes.commentAdded !== undefined) {
 				// An excerpt: a push service refuses a payload over 4 KB, and a comment may hold 10,000 characters.
@@ -20,6 +18,7 @@ function describe(changes: TaskChanges): string {
 			}
 			if (changes.closedAt !== undefined) return changes.closedAt.to === null ? "reopened the task" : "closed the task";
 			if (changes.repeatDoneRecorded === true) return "marked the task done";
+			if (changes.members !== undefined) return "shared the task";
 			return "updated the task";
 		default:
 			return "changed the task";
@@ -74,9 +73,7 @@ export class PushService {
 		const sends = userIds.flatMap((userId) => {
 			const subscriptions = this.core.services.session.listPushSubscriptions(userId);
 			if (subscriptions.length === 0) return [];
-			const user = this.core.services.user.getUser(userId);
-			const spaces = this.core.services.space.listReadableSpaces(user);
-			const unread = this.core.services.notification.countUnreadTasks(userId, spaces);
+			const unread = this.core.services.notification.countUnreadTasks(userId);
 			const payload: PushPayload = { taskId, title, body, unread };
 			return subscriptions.map((subscription) => ({ subscription, payload: JSON.stringify(payload) }));
 		});

@@ -9,11 +9,10 @@ import { createAuthRoutes } from "./routes/auth.ts";
 import { createBackupRoutes } from "./routes/backup.ts";
 import { createCommentRoutes } from "./routes/comment.ts";
 import { createEventRoutes } from "./routes/event.ts";
-import { createLabelRoutes } from "./routes/label.ts";
 import { createNotificationRoutes } from "./routes/notification.ts";
 import { createPushRoutes } from "./routes/push.ts";
 import { createSearchRoutes } from "./routes/search.ts";
-import { createSpaceRoutes } from "./routes/space.ts";
+import { createTagRoutes } from "./routes/tag.ts";
 import { createTaskRoutes } from "./routes/task.ts";
 import { createUserRoutes } from "./routes/user.ts";
 
@@ -32,8 +31,7 @@ export function createServer(api: Api, hostname: string, secureCookie: boolean):
 		routes: {
 			...createAuthRoutes(api, secureCookie),
 			...createUserRoutes(api),
-			...createSpaceRoutes(api),
-			...createLabelRoutes(api),
+			...createTagRoutes(api),
 			...createTaskRoutes(api),
 			...createCommentRoutes(api),
 			...createEventRoutes(api),

@@ -1,14 +1,13 @@
 import { z } from "zod";
 import type { SearchFound, SearchPage, SearchQuery, SnippetPart } from "#shared/search.ts";
-import type { Space } from "#shared/space.ts";
 import { TASK_PAGE_SIZE } from "#shared/task.ts";
 import type { Core } from "../../core.ts";
-import { TASK_COLUMNS, TaskRow } from "../task/models.ts";
+import { READABLE_TASKS, TASK_COLUMNS, TaskRow } from "../task/models.ts";
 
 // A word as the unicode61 tokenizer sees one: a run of letters and digits. Marks too, so an accent stays in its word.
 const WORD = /[\p{L}\p{N}\p{M}\p{Co}]+/gu;
 
-/** A word as the index holds it: lowercase, no accents on Latin letters, `ё` as `е`; see schema v4. */
+/** A word as the index holds it: lowercase, no accents on Latin letters, `ё` as `е`; see `task_search` in schema.sql. */
 function fold(text: string): string {
 	return text
 		.normalize("NFD")
@@ -57,26 +56,34 @@ const SearchRow = TaskRow.extend({ tier: z.int() });
 
 const CommentHit = z.object({ commentId: z.int(), taskId: z.int(), authorId: z.int(), body: z.string() });
 
-/** Reads the FTS5 indexes of schema v4, which triggers keep; owns no table. */
+/** Reads the FTS5 indexes of schema.sql, which triggers keep; owns no table. */
 export class SearchService {
 	constructor(private readonly core: Core) {}
 
-	/** One page of the tasks of the given spaces that match `query`; the rules are on `SearchQuery` and `SearchPage`. */
-	searchTasks(spaces: Space[], query: SearchQuery): SearchPage {
+	/** One page of the tasks `userId` reads that match `query`; the rules are on `SearchQuery` and `SearchPage`. */
+	searchTasks(userId: number, query: SearchQuery): SearchPage {
 		const words = [...new Set(fold(query.q).match(WORD))];
 		if (words.length === 0) return { results: [], open: 0, closed: 0 };
 		// A word quoted is never FTS5 syntax, and it holds no quote; `*` after it matches the words it starts.
 		const phrases = words.map((word) => `"${word}"*`);
 		const wordParams = Object.fromEntries(phrases.map((phrase, i) => [`word${i}`, phrase]));
+		// Each name once, so the count of the tag filter matches.
+		const tags = [...new Set(query.tag)];
 		const where = [
-			"space_id IN (SELECT value FROM json_each($spaceIds))",
+			`id IN (${READABLE_TASKS})`,
+			...(tags.length === 0
+				? []
+				: [
+						`id IN (SELECT task_id FROM task_tags WHERE name IN (SELECT value FROM json_each($tags))
+						GROUP BY task_id HAVING count(*) = ${tags.length})`,
+					]),
 			// Each word in the task's own text or in any of its comments.
 			...phrases.map(
 				(_, i) => `(id IN (SELECT rowid FROM task_search WHERE task_search MATCH $word${i})
 				OR id IN (SELECT task_id FROM comments WHERE id IN (SELECT rowid FROM comment_search WHERE comment_search MATCH $word${i})))`,
 			),
 		].join(" AND ");
-		const params = { spaceIds: JSON.stringify(spaces.map((space) => space.id)), ...wordParams };
+		const params = { userId, ...(tags.length === 0 ? {} : { tags: JSON.stringify(tags) }), ...wordParams };
 		const status = { all: "", open: " AND closed_at IS NULL", closed: " AND closed_at IS NOT NULL" }[query.status];
 		const rows = z.array(SearchRow).parse(
 			this.core.db

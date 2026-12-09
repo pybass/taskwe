@@ -13,12 +13,11 @@
 .activity-block + .activity-block {
 	border-top: 1px solid var(--mantine-color-default-border);
 }
-/* The number in the rail, the title with its labels in running text, and the space at the right end, where the names
-   line up down the feed. */
+/* The number in the rail, then the title with its tags in running text. */
 .activity-block-head {
 	display: grid;
-	grid-template-columns: 5.5em minmax(0, 1fr) auto;
-	grid-template-areas: "number title space";
+	grid-template-columns: 5.5em minmax(0, 1fr);
+	grid-template-areas: "number title";
 	column-gap: var(--mantine-spacing-md);
 	align-items: baseline;
 }
@@ -35,9 +34,6 @@
 .activity-block-title {
 	grid-area: title;
 }
-.activity-block-space {
-	grid-area: space;
-}
 /* The date in the rail, then the sentence and the quote under it. */
 .activity-block-event {
 	display: grid;
@@ -52,19 +48,12 @@
 .activity-block-body {
 	grid-area: body;
 }
-/* Below `sm` the rail goes, or the title would get half the screen: the title spans the line, then the space with the
-   number at its end, then each event with its date at the end of its first line, as in the task row. */
+/* Below `sm` the rail goes, or the title would get half the screen: the title with the number at the end of its line,
+   then each event with its date at the end of its first line, as in the task row. */
 @media (max-width: 47.99em) {
 	.activity-block-head {
 		grid-template-columns: minmax(0, 1fr) auto;
-		grid-template-areas:
-			"title title"
-			"space number";
-		/* The same 4px as the block's gap: the second line of the head is one of its lines. */
-		row-gap: 4px;
-	}
-	.activity-block-number {
-		justify-self: end;
+		grid-template-areas: "title number";
 	}
 	.activity-block-event {
 		grid-template-columns: minmax(0, 1fr) auto;

@@ -1,9 +1,9 @@
 import { Fragment, type ReactNode } from "react";
-import type { TaskChanges } from "#shared/event.ts";
-import type { Space } from "#shared/space.ts";
+import type { TaskEvent } from "#shared/event.ts";
+import type { TaskMember } from "#shared/task.ts";
 import { formatRepeat, formatShortDate } from "@/utils/format.ts";
 import { DueDate } from "./DueDate.tsx";
-import { LabelNames } from "./LabelBadge.tsx";
+import { TagNames } from "./TagBadge.tsx";
 import { Username } from "./Username.tsx";
 
 /** The two edits whose versions a page may be able to show. */
@@ -29,30 +29,86 @@ function assigneeChange({ from, to }: { from: number | null; to: number | null }
 	);
 }
 
+/** "alice as editor, bob as viewer": users with their roles, for a sentence. */
+function withRoles(members: TaskMember[]): ReactNode {
+	return members.map((member, index) => (
+		<Fragment key={member.userId}>
+			{index > 0 && ", "}
+			<Username userId={member.userId} /> as {member.role}
+		</Fragment>
+	));
+}
+
+/** The pieces of a member list change: who was added, who was taken off, and whose role changed. */
+function membersChange(from: TaskMember[], to: TaskMember[]): Part[] {
+	const parts: Part[] = [];
+	const added = to.filter((member) => !from.some((old) => old.userId === member.userId));
+	const removed = from.filter((member) => !to.some((now) => now.userId === member.userId));
+	const changed = to.filter((member) => from.some((old) => old.userId === member.userId && old.role !== member.role));
+	if (added.length > 0) parts.push({ key: "membersAdded", node: <>shared it with {withRoles(added)}</> });
+	if (removed.length > 0) {
+		parts.push({
+			key: "membersRemoved",
+			node: (
+				<>
+					took{" "}
+					{removed.map((member, index) => (
+						<Fragment key={member.userId}>
+							{index > 0 && ", "}
+							<Username userId={member.userId} />
+						</Fragment>
+					))}{" "}
+					off it
+				</>
+			),
+		});
+	}
+	if (changed.length > 0) {
+		parts.push({
+			key: "membersChanged",
+			node: (
+				<>
+					made{" "}
+					{changed.map((member, index) => (
+						<Fragment key={member.userId}>
+							{index > 0 && ", "}
+							<Username userId={member.userId} /> {member.role === "editor" ? "an" : "a"} {member.role}
+						</Fragment>
+					))}
+				</>
+			),
+		});
+	}
+	return parts;
+}
+
 /**
  * The pieces of the sentence, one per change, in the order of the action's keys in `TaskChanges`. A comment is
  * "commented" unless `comment` is false, where the page shows the text itself. With `brief` a creation is only
  * "created the task", without what was set with it.
  */
 function describe(
-	changes: TaskChanges,
-	space: Space,
+	event: TaskEvent,
 	link: (key: TextEditKey, text: string) => ReactNode,
 	comment: boolean,
 	brief: boolean,
 ): Part[] {
+	const { changes } = event;
 	const parts: Part[] = [];
 	switch (changes.action) {
 		case "created": {
 			parts.push({ key: "created", node: "created the task" });
 			if (brief) break;
+			// The author is always a member of a new task: only the others are news.
+			const others = changes.members.filter((member) => member.userId !== event.actorId);
+			if (others.length > 0) parts.push({ key: "members", node: <>shared it with {withRoles(others)}</> });
 			if (changes.assigneeId !== null) parts.push({ key: "assigneeId", node: assigned(changes.assigneeId) });
-			if (changes.labels.length > 0) {
+			if (changes.tags.length > 0) {
 				parts.push({
-					key: "labels",
+					key: "tags",
 					node: (
 						<>
-							labeled it <LabelNames space={space} names={changes.labels} />
+							tagged it <TagNames names={changes.tags} />
 						</>
 					),
 				});
@@ -73,7 +129,7 @@ function describe(
 			break;
 		}
 		case "updated": {
-			const { closedAt, title, body, assigneeId, dueDate, labels, repeatDays, repeatDoneRecorded, commentAdded } = changes;
+			const { closedAt, title, body, members, assigneeId, dueDate, tags, repeatDays, repeatDoneRecorded, commentAdded } = changes;
 			if (closedAt !== undefined)
 				parts.push({ key: "closedAt", node: closedAt.to !== null ? "closed the task" : "reopened the task" });
 			if (title !== undefined) {
@@ -87,6 +143,7 @@ function describe(
 				});
 			}
 			if (body !== undefined) parts.push({ key: "body", node: link("body", "edited the description") });
+			if (members !== undefined) parts.push(...membersChange(members.from, members.to));
 			if (assigneeId !== undefined) parts.push({ key: "assigneeId", node: assigneeChange(assigneeId) });
 			if (dueDate !== undefined) {
 				if (dueDate.to === null) parts.push({ key: "dueDate", node: "removed the due date" });
@@ -110,23 +167,23 @@ function describe(
 					});
 				}
 			}
-			if (labels !== undefined) {
-				if (labels.added.length > 0) {
+			if (tags !== undefined) {
+				if (tags.added.length > 0) {
 					parts.push({
-						key: "labelsAdded",
+						key: "tagsAdded",
 						node: (
 							<>
-								added <LabelNames space={space} names={labels.added} />
+								added <TagNames names={tags.added} />
 							</>
 						),
 					});
 				}
-				if (labels.removed.length > 0) {
+				if (tags.removed.length > 0) {
 					parts.push({
-						key: "labelsRemoved",
+						key: "tagsRemoved",
 						node: (
 							<>
-								removed <LabelNames space={space} names={labels.removed} />
+								removed <TagNames names={tags.removed} />
 							</>
 						),
 					});
@@ -147,11 +204,6 @@ function describe(
 			if (commentAdded !== undefined && comment) parts.push({ key: "commentAdded", node: "commented" });
 			break;
 		}
-		case "moved": {
-			parts.push({ key: "moved", node: `moved it from ${changes.space.from.name} to ${changes.space.to.name}` });
-			if (changes.assigneeId !== undefined) parts.push({ key: "assigneeId", node: assigneeChange(changes.assigneeId) });
-			break;
-		}
 		case "repeatDoneRemoved":
 			parts.push({
 				key: "repeatDoneRemoved",
@@ -170,9 +222,7 @@ function describe(
 }
 
 type Props = {
-	changes: TaskChanges;
-	/** The task's space, for the colors of the labels named. */
-	space: Space;
+	event: TaskEvent;
 	/** Wraps the words of an edit whose versions the page can show; plain text without it. */
 	link?: (key: TextEditKey, text: string) => ReactNode;
 	/** Whether a comment the write added is named as "commented"; false where the comment itself follows. */
@@ -185,8 +235,8 @@ type Props = {
  * What an event changed, as the words after the actor's name: one piece per change, joined with commas and "and".
  * Nothing for a write whose only change is a comment left out.
  */
-export function ChangeSentence({ changes, space, link = (_key, text) => text, comment = true, brief = false }: Props) {
-	const parts = describe(changes, space, link, comment, brief);
+export function ChangeSentence({ event, link = (_key, text) => text, comment = true, brief = false }: Props) {
+	const parts = describe(event, link, comment, brief);
 	return parts.map((part, index) => (
 		<Fragment key={part.key}>
 			{index > 0 && (index === parts.length - 1 ? " and " : ", ")}

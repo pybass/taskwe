@@ -1,11 +1,10 @@
-import { type QueryClient, type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Backup, type BackupRename, type BackupUpload } from "#shared/backup.ts";
 import { Comment, type CommentPatch } from "#shared/comment.ts";
-import { Label, type LabelPatch, type NewLabel } from "#shared/label.ts";
 import type { MarkTaskRead } from "#shared/notification.ts";
 import type { PushDevice } from "#shared/push.ts";
-import { type NewSpace, type OwnSpaceRole, Space, type SpaceMembers } from "#shared/space.ts";
-import { type NewTask, Task, type TaskMove, type TaskPatch } from "#shared/task.ts";
+import { type NewTag, Tag, type TagPatch } from "#shared/tag.ts";
+import { type NewTask, Task, type TaskPatch } from "#shared/task.ts";
 import { type Credentials, type NewUser, type PasswordChange, type PasswordSet, User, type UserRename } from "#shared/user.ts";
 import { subscribeToPush, unsubscribeFromPush } from "../utils/push.ts";
 import { httpClient } from "./httpClient.ts";
@@ -13,10 +12,9 @@ import { forgetSession } from "./queryClient.ts";
 
 // Query keys are written out here, not imported from queries.ts: the two modules stay independent.
 
-/** After a task write: the given prefix, everything keyed by task, such as the counts the home page shows, and the notifications, whose entries show the task as it is now. */
-function invalidateTaskQueries(queryClient: QueryClient, queryKey: QueryKey): Promise<unknown> {
+/** After a task write: everything keyed by task, the lists and the counts included, and the notifications, whose entries show the task as it is now. */
+function invalidateTaskQueries(queryClient: QueryClient): Promise<unknown> {
 	return Promise.all([
-		queryClient.invalidateQueries({ queryKey }),
 		queryClient.invalidateQueries({ queryKey: ["tasks"] }),
 		queryClient.invalidateQueries({ queryKey: ["notifications"] }),
 	]);
@@ -52,7 +50,7 @@ export function useChangePassword() {
 	return useMutation({ mutationFn: (input: PasswordChange) => httpClient.put("/api/me/password", input) });
 }
 
-/** Renames a user; admin only. The personal space follows, and the admin may be renaming themselves. */
+/** Renames a user; admin only. The admin may be renaming themselves. */
 export function useRenameUser(userId: number) {
 	const queryClient = useQueryClient();
 	return useMutation({
@@ -61,7 +59,6 @@ export function useRenameUser(userId: number) {
 		onSuccess: () =>
 			Promise.all([
 				queryClient.invalidateQueries({ queryKey: ["users"] }),
-				queryClient.invalidateQueries({ queryKey: ["spaces"] }),
 				queryClient.invalidateQueries({ queryKey: ["currentUser"] }),
 			]),
 	});
@@ -90,99 +87,61 @@ export function useCreateUser() {
 	});
 }
 
-export function useCreateSpace() {
+// Tag writes are admin only. A write changes what the tasks show and a rename their names, so every tag write
+// invalidates the tags and the tasks.
+
+/** Adds a tag to the list; a name another tag has is refused. */
+export function useCreateTag() {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: async (input: NewSpace): Promise<Space> => Space.parse(await httpClient.post("/api/spaces", input)),
-		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["spaces"] }),
+		mutationFn: async (input: NewTag): Promise<Tag> => Tag.parse(await httpClient.post("/api/tags", input)),
+		onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: ["tags"] }), invalidateTaskQueries(queryClient)]),
 	});
 }
 
-/** Replaces the whole member list of the space. The labels the user may see follow their memberships. */
-export function useSetSpaceMembers(spaceId: number) {
+/** Renames, recolors, or moves the tag; a new name is renamed on every task that carries the old one. */
+export function useUpdateTag(tagId: number) {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: async (input: SpaceMembers): Promise<Space> =>
-			Space.parse(await httpClient.put(`/api/spaces/${spaceId}/members`, input)),
-		onSuccess: () =>
-			Promise.all([
-				queryClient.invalidateQueries({ queryKey: ["spaces"] }),
-				queryClient.invalidateQueries({ queryKey: ["labels"] }),
-			]),
+		mutationFn: async (patch: TagPatch): Promise<Tag> => Tag.parse(await httpClient.patch(`/api/tags/${tagId}`, patch)),
+		onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: ["tags"] }), invalidateTaskQueries(queryClient)]),
 	});
 }
 
-/** Sets the user's own role in the space, null to leave; admin only. What the user sees of its tasks, labels, and notifications changes, so all of those go stale. */
-export function useSetOwnSpaceRole(spaceId: number) {
+/** Takes the tag off the list; the tasks keep its name, shown in grey. */
+export function useDeleteTag() {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: async (input: OwnSpaceRole): Promise<Space> =>
-			Space.parse(await httpClient.put(`/api/admin/spaces/${spaceId}/me`, input)),
-		onSuccess: () =>
-			Promise.all([invalidateTaskQueries(queryClient, ["spaces"]), queryClient.invalidateQueries({ queryKey: ["labels"] })]),
+		mutationFn: (tagId: number) => httpClient.delete(`/api/tags/${tagId}`),
+		onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: ["tags"] }), invalidateTaskQueries(queryClient)]),
 	});
 }
 
-/** The space's tasks and labels go with it, so its task queries, the counts, and the labels go stale with the list. */
-export function useDeleteSpace() {
+export function useCreateTask() {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: (spaceId: number) => httpClient.delete(`/api/spaces/${spaceId}`),
-		onSuccess: () =>
-			Promise.all([invalidateTaskQueries(queryClient, ["spaces"]), queryClient.invalidateQueries({ queryKey: ["labels"] })]),
+		mutationFn: async (input: NewTask): Promise<Task> => Task.parse(await httpClient.post("/api/tasks", input)),
+		onSuccess: () => invalidateTaskQueries(queryClient),
 	});
 }
 
-// A label is global or a space's, `spaceId` null or a number: the URL differs, the rest is the same. A write changes
-// what the tasks show and a rename their names, so every label write invalidates the labels and the tasks.
-
-export function useCreateLabel(spaceId: number | null) {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: async (input: NewLabel): Promise<Label> =>
-			Label.parse(await httpClient.post(spaceId === null ? "/api/labels/global" : `/api/spaces/${spaceId}/labels`, input)),
-		onSuccess: () => invalidateTaskQueries(queryClient, ["labels"]),
-	});
-}
-
-export function useUpdateLabel(labelId: number) {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: async (patch: LabelPatch): Promise<Label> => Label.parse(await httpClient.patch(`/api/labels/${labelId}`, patch)),
-		onSuccess: () => invalidateTaskQueries(queryClient, ["labels"]),
-	});
-}
-
-export function useDeleteLabel() {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: (labelId: number) => httpClient.delete(`/api/labels/${labelId}`),
-		onSuccess: () => invalidateTaskQueries(queryClient, ["labels"]),
-	});
-}
-
-export function useCreateTask(spaceId: number) {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: async (input: NewTask): Promise<Task> => Task.parse(await httpClient.post(`/api/spaces/${spaceId}/tasks`, input)),
-		onSuccess: () => invalidateTaskQueries(queryClient, ["spaces", spaceId, "tasks"]),
-	});
-}
-
-export function useUpdateTask(task: Task) {
+/**
+ * The answer is the task after the write; a patch that takes the caller off the member list still gets it. Then the
+ * task's own queries are only marked stale: their refetch would fail, and the failed task query unmounts the page
+ * before the per-call `onSuccess` runs.
+ */
+export function useUpdateTask(task: Task, callerId: number) {
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: async (patch: TaskPatch): Promise<Task> => Task.parse(await httpClient.patch(`/api/tasks/${task.id}`, patch)),
-		onSuccess: () => invalidateTaskQueries(queryClient, ["spaces", task.spaceId, "tasks"]),
-	});
-}
-
-/** Moves the task to the space of the body's slug. The task lists of both spaces changed, and the target is known only by slug, so every space query goes stale. */
-export function useMoveTask(task: Task) {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: async (input: TaskMove): Promise<Task> => Task.parse(await httpClient.post(`/api/tasks/${task.id}/move`, input)),
-		onSuccess: () => invalidateTaskQueries(queryClient, ["spaces"]),
+		onSuccess: (updated) => {
+			if (updated.members.some((member) => member.userId === callerId)) return invalidateTaskQueries(queryClient);
+			return Promise.all([
+				queryClient.invalidateQueries({ queryKey: ["tasks", task.id], refetchType: "none" }),
+				queryClient.invalidateQueries({ queryKey: ["tasks"], predicate: (query) => query.queryKey[1] !== task.id }),
+				queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+			]);
+		},
 	});
 }
 
@@ -240,35 +199,17 @@ export function useRemoveRepeatDone(task: Task) {
 	return useMutation({
 		mutationFn: async (eventId: number): Promise<Task> =>
 			Task.parse(await httpClient.delete(`/api/tasks/${task.id}/repeat/dones/${eventId}`)),
-		onSuccess: () => invalidateTaskQueries(queryClient, ["spaces", task.spaceId, "tasks"]),
+		onSuccess: () => invalidateTaskQueries(queryClient),
 	});
 }
 
 /** Replaces the comment's text; the task's `updatedAt` moves, so its queries go stale like on a task write. */
-export function useUpdateComment(task: Task, commentId: number) {
+export function useUpdateComment(commentId: number) {
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: async (patch: CommentPatch): Promise<Comment> =>
 			Comment.parse(await httpClient.patch(`/api/comments/${commentId}`, patch)),
-		onSuccess: () => invalidateTaskQueries(queryClient, ["spaces", task.spaceId, "tasks"]),
-	});
-}
-
-export function useDeleteTask(task: Task) {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: () => httpClient.delete(`/api/tasks/${task.id}`),
-		onSuccess: () => invalidateTaskQueries(queryClient, ["spaces", task.spaceId, "tasks"]),
-	});
-}
-
-/**
- * Fetches a task by number for the admin's delete page, member of its space or not. A mutation, not a query: the
- * task is looked up once on demand and never watched, so nothing refetches a task that was just deleted.
- */
-export function useFindTaskAsAdmin() {
-	return useMutation({
-		mutationFn: async (taskId: number): Promise<Task> => Task.parse(await httpClient.get(`/api/admin/tasks/${taskId}`)),
+		onSuccess: () => invalidateTaskQueries(queryClient),
 	});
 }
 

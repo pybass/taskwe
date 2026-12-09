@@ -5,7 +5,6 @@ import { useLocation } from "@tanstack/react-router";
 import { useState } from "react";
 import { CommentPatch } from "#shared/comment.ts";
 import type { TaskEvent } from "#shared/event.ts";
-import type { Space } from "#shared/space.ts";
 import type { Task } from "#shared/task.ts";
 import { api } from "@/api/index.ts";
 import { ChangeSentence } from "@/components/ChangeSentence.tsx";
@@ -19,8 +18,8 @@ import { RemoveDoneButton } from "./RemoveDoneButton.tsx";
 import { bodyVersions, commentVersions, TextHistoryLink } from "./TextHistory.tsx";
 import "./comment-entry.css";
 
-function CommentForm({ task, commentId, body, onDone }: { task: Task; commentId: number; body: string; onDone: () => void }) {
-	const updateMutation = api.mutations.useUpdateComment(task, commentId);
+function CommentForm({ commentId, body, onDone }: { commentId: number; body: string; onDone: () => void }) {
+	const updateMutation = api.mutations.useUpdateComment(commentId);
 	const form = useForm({ mode: "uncontrolled", initialValues: { body }, validate: zodResolver(CommentPatch) });
 	return (
 		<form onSubmit={form.onSubmit((values) => updateMutation.mutate(values, { onSuccess: onDone }))}>
@@ -44,10 +43,9 @@ type Props = {
 	/** An `updated` event with a comment; the activity picks these. */
 	event: TaskEvent;
 	task: Task;
-	space: Space;
 	/** The whole activity: the comment's current text and its history are the chain of its edits. */
 	events: TaskEvent[];
-	/** Whether the current user edits the space; with it, their own comment gets a pencil. */
+	/** Whether the current user is an editor or a manager of the task; with it, their own comment gets a pencil. */
 	edits: boolean;
 	/** With it, a done that the task still holds gets a trash icon; without, the dones are read-only. */
 	onRemoveRepeatDone?: (eventId: number) => void;
@@ -58,7 +56,7 @@ type Props = {
  * with a link to the versions; under the line the text as it is now. The pencil, faint until hovered, swaps the
  * text for an editor in place. The entry is `#c{commentId}` on the page, tinted while the URL points at it.
  */
-export function CommentEntry({ event, task, space, events, edits, onRemoveRepeatDone }: Props) {
+export function CommentEntry({ event, task, events, edits, onRemoveRepeatDone }: Props) {
 	const currentUser = api.cache.useCurrentUser();
 	const hash = useLocation({ select: (location) => location.hash });
 	const [editing, setEditing] = useState(false);
@@ -86,8 +84,7 @@ export function CommentEntry({ event, task, space, events, edits, onRemoveRepeat
 						<>
 							{" · "}
 							<ChangeSentence
-								changes={changes}
-								space={space}
+								event={event}
 								comment={false}
 								link={(_key, text) => (
 									<TextHistoryLink
@@ -129,7 +126,7 @@ export function CommentEntry({ event, task, space, events, edits, onRemoveRepeat
 			{current !== undefined && (
 				<Box mt={4}>
 					{editing ? (
-						<CommentForm task={task} commentId={commentAdded.commentId} body={current.body} onDone={() => setEditing(false)} />
+						<CommentForm commentId={commentAdded.commentId} body={current.body} onDone={() => setEditing(false)} />
 					) : (
 						<Markdown>{current.body}</Markdown>
 					)}

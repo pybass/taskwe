@@ -140,11 +140,11 @@ same check, so a file of another version or an edited one shows as different bef
 
 A restore is on the same page, from the list: the app backs up the current database, swaps the file in, and keeps
 running. Every session ends with it: log in again with the passwords of that time. A copy kept off the host goes back
-through the upload form on the page, which adds it to the list and shows its spaces and last event time, so it can be
+through the upload form on the page, which adds it to the list and shows its counts and last event time, so it can be
 checked before the restore.
 
 When the app cannot start, restore by hand while the service is down. The running process holds the file open and
-caches users and spaces in memory, so a copy under a live service is not seen and may be overwritten. The `chown` is
+caches users and tags in memory, so a copy under a live service is not seen and may be overwritten. The `chown` is
 for a database that was missing: `cp` onto an existing file keeps its owner.
 
 ```sh

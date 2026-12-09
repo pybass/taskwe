@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { z } from "zod";
 import { Core } from "../src/backend/core/core.ts";
 import { openDatabase } from "../src/backend/core/db/db.ts";
-import { MIGRATIONS } from "../src/backend/core/db/migrations.ts";
+import { MIGRATIONS, SCHEMA_VERSION } from "../src/backend/core/db/migrations.ts";
 import SCHEMA from "../src/backend/core/db/schema.sql" with { type: "text" };
 import { readStructure } from "../src/backend/core/db/structure.ts";
 
@@ -27,7 +27,7 @@ test("the full schema and the migrations give the same structure", () => {
 
 test("a new database gets the latest schema with foreign keys on", () => {
 	const core = new Core(":memory:");
-	expect(core.db.query("PRAGMA user_version").get()).toEqual({ user_version: MIGRATIONS.length });
+	expect(core.db.query("PRAGMA user_version").get()).toEqual({ user_version: SCHEMA_VERSION });
 	expect(core.db.query("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
 	const tables = core.db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
 	// A search index is an FTS5 table with four shadow tables of its own.
@@ -38,37 +38,31 @@ test("a new database gets the latest schema with foreign keys on", () => {
 		"comment_search_docsize",
 		"comment_search_idx",
 		"comments",
-		"labels",
 		"notifications",
 		"repeat_dones",
 		"sessions",
 		"settings",
-		"space_members",
-		"spaces",
+		"tags",
 		"task_events",
-		"task_labels",
+		"task_members",
 		"task_search",
 		"task_search_config",
 		"task_search_data",
 		"task_search_docsize",
 		"task_search_idx",
+		"task_tags",
 		"tasks",
 		"users",
 	]);
 	core.close();
 });
 
-test("a new database has the admin user with its personal space", () => {
+test("a new database has the admin user", () => {
 	const core = new Core(":memory:");
-	const rows = core.db
-		.query(
-			`SELECT u.username, u.admin, u.password_hash AS passwordHash, s.slug, s.name
-			FROM users u JOIN space_members m ON m.user_id = u.id JOIN spaces s ON s.id = m.space_id`,
-		)
-		.all();
-	const row = z.object({ username: z.string(), admin: z.number(), passwordHash: z.string(), slug: z.string(), name: z.string() });
+	const rows = core.db.query("SELECT username, admin, password_hash AS passwordHash FROM users").all();
+	const row = z.object({ username: z.string(), admin: z.number(), passwordHash: z.string() });
 	const [admin] = z.tuple([row]).parse(rows);
-	expect(admin).toMatchObject({ username: "admin", admin: 1, slug: "admin", name: "admin" });
+	expect(admin).toMatchObject({ username: "admin", admin: 1 });
 	expect(Bun.password.verifySync("admin", admin.passwordHash)).toBe(true);
 	core.close();
 });

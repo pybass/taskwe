@@ -1,12 +1,9 @@
 import { Text } from "@mantine/core";
 import type { ActivityEntry } from "#shared/event.ts";
-import type { Space } from "#shared/space.ts";
-import { api } from "@/api/index.ts";
 import { ChangeSentence } from "@/components/ChangeSentence.tsx";
 import { CustomLink } from "@/components/CustomLink.tsx";
-import { TaskLabels } from "@/components/LabelBadge.tsx";
 import { Markdown } from "@/components/Markdown.tsx";
-import { SpaceName } from "@/components/SpaceName.tsx";
+import { TaskTags } from "@/components/TagBadge.tsx";
 import { TaskTitle } from "@/components/TaskTitle.tsx";
 import { Username } from "@/components/Username.tsx";
 import { formatShortDate } from "@/utils/format.ts";
@@ -32,15 +29,15 @@ function addedText({ changes }: ActivityEntry["event"]): string {
 	}
 }
 
-type Block = { task: ActivityEntry["task"]; space: Space; entries: ActivityEntry[] };
+type Block = { task: ActivityEntry["task"]; entries: ActivityEntry[] };
 
 /**
- * One task of the feed: the title line, with the number in the rail, the title with its labels and the space at the
- * right end; then one row per event with its date in the rail: the actor and what changed, and under them the text the
- * change added, quoted, its first ten lines with a note when more follow. On a phone the rail goes and the number and
- * the dates move to the right end of their lines, as in `TaskRow`.
+ * One task of the feed: the title line, with the number in the rail and the title with its tags; then one row per
+ * event with its date in the rail: the actor and what changed, and under them the text the change added, quoted, its
+ * first ten lines with a note when more follow. On a phone the rail goes and the number and the dates move to the
+ * right end of their lines, as in `TaskRow`.
  */
-function TaskBlock({ task, space, entries }: Block) {
+function TaskBlock({ task, entries }: Block) {
 	return (
 		<div className="activity-block">
 			<div className="activity-block-head">
@@ -49,18 +46,8 @@ function TaskBlock({ task, space, entries }: Block) {
 					<CustomLink to="/t/$taskId" params={{ taskId: task.id }} inherit>
 						<TaskTitle task={task} />
 					</CustomLink>
-					<TaskLabels space={space} labels={task.labels} inline />
+					<TaskTags tags={task.tags} inline />
 				</span>
-				<CustomLink
-					to="/s/$slug"
-					params={{ slug: space.slug }}
-					size="xs"
-					c="dimmed"
-					underline="hover"
-					className="activity-block-space"
-				>
-					<SpaceName space={space} />
-				</CustomLink>
 			</div>
 			{entries.map((entry) => {
 				const { text, cut } = preview(addedText(entry.event));
@@ -68,7 +55,7 @@ function TaskBlock({ task, space, entries }: Block) {
 					<div key={entry.event.id} className="activity-block-event">
 						<span className="activity-block-date">{formatShortDate(entry.event.createdAt)}</span>
 						<div className="activity-block-body">
-							<Username userId={entry.event.actorId} /> <ChangeSentence changes={entry.event.changes} space={space} brief />
+							<Username userId={entry.event.actorId} /> <ChangeSentence event={entry.event} brief />
 							{text !== "" && (
 								<div className="activity-block-quote">
 									<Markdown fz="xs" c="dimmed" compact>
@@ -95,7 +82,6 @@ function TaskBlock({ task, space, entries }: Block) {
  * its rows newest first.
  */
 export function ActivityList({ entries, empty }: { entries: ActivityEntry[]; empty: string }) {
-	const spaces = api.cache.useSpaces();
 	// Not `Map.groupBy`: iOS before 17.4 lacks it, and the bundle carries no polyfills.
 	const groups = new Map<number, ActivityEntry[]>();
 	for (const entry of entries) {
@@ -103,11 +89,9 @@ export function ActivityList({ entries, empty }: { entries: ActivityEntry[]; emp
 		if (group === undefined) groups.set(entry.task.id, [entry]);
 		else group.push(entry);
 	}
-	// A task of a space the cached list lacks is skipped.
 	const blocks = [...groups.values()].flatMap((group): Block[] => {
 		const first = group[0];
-		const space = spaces.find((space) => space.id === first?.task.spaceId);
-		return first === undefined || space === undefined ? [] : [{ task: first.task, space, entries: group }];
+		return first === undefined ? [] : [{ task: first.task, entries: group }];
 	});
 	if (blocks.length === 0) return <Text c="dimmed">{empty}</Text>;
 	return blocks.map((block) => <TaskBlock key={block.task.id} {...block} />);

@@ -4,16 +4,14 @@ import { z } from "zod";
 import { Id, Slug, Timestamp } from "#shared/base.ts";
 
 /**
- * A username and a password. There is no self-registration: only an admin adds users. The app never deletes a user,
- * so a task or a comment always has its author; only a script can. This is the row without the password hash, which
- * is never sent.
+ * A username and a password. There is no self-registration: only an admin adds users. Every user sees the list of
+ * all users. The app never deletes a user, so a task or a comment always has its author; only a script can. This is
+ * the row without the password hash, which is never sent.
  */
 export const User = z.object({
 	id: Id,
-	// Unique; shown as the user's name everywhere. Also the slug and the name of the personal space, so it is checked
-	// against every space slug and name. Only an admin renames it, see `UserRename`.
-	username: Slug,
-	admin: z.boolean(), // no role in any space; the admin pages, joining any shared space, and deleting spaces and tasks
+	username: Slug, // unique; shown as the user's name everywhere. Only an admin renames it, see `UserRename`
+	admin: z.boolean(), // no role in any task: the admin pages, users, tags, and backups
 	createdAt: Timestamp,
 });
 export type User = z.infer<typeof User>;
@@ -32,10 +30,7 @@ export const Password = PasswordText.min(1);
 export const Credentials = z.object({ username: z.string().max(32), password: PasswordText });
 export type Credentials = z.infer<typeof Credentials>;
 
-/**
- * The create body, admin only. A username that is a space slug or a space name is rejected, since the personal space
- * takes it as both. The personal space is created in the same transaction.
- */
+/** The create body, admin only. A taken username is rejected. */
 export const NewUser = z.object({
 	username: Slug,
 	password: Password,
@@ -53,11 +48,7 @@ export const PasswordChange = z.object({
 });
 export type PasswordChange = z.infer<typeof PasswordChange>;
 
-/**
- * The body an admin sends to rename a user. The new username must be free of every username, space slug, and space
- * name, else rejected. The personal space takes it as its slug and name in the same transaction, so its URL changes;
- * sessions stay.
- */
+/** The body an admin sends to rename a user. The new username must be free, else rejected. Sessions stay. */
 export const UserRename = z.object({ username: Slug });
 export type UserRename = z.infer<typeof UserRename>;
 

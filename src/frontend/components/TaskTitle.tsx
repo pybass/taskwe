@@ -3,9 +3,9 @@ import type { Task } from "#shared/task.ts";
 import "./task-title.css";
 
 /**
- * A task title in medium weight, dimmed with a check when the task is closed; the counterpart of `Username` and
- * `SpaceName`. It is only the text: the caller wraps it in the link, and the title takes the primary color while that
- * link is hovered or focused.
+ * A task title in medium weight, dimmed with a check when the task is closed; the counterpart of `Username`. It is
+ * only the text: the caller wraps it in the link, and the title takes the primary color while that link is hovered or
+ * focused.
  */
 export function TaskTitle({ task }: { task: Pick<Task, "title" | "closedAt"> }) {
 	return (

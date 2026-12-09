@@ -29,9 +29,10 @@ export type SchemaDifferences = z.infer<typeof SchemaDifferences>;
  * indexed queries and the schema pragmas on the file opened read-only; the live database is not touched.
  */
 export const BackupInfo = z.object({
-	schemaVersion: z.int(), // the file's `PRAGMA user_version`: the migration count of the binary that made it; a restore needs this build's
+	schemaVersion: z.int(), // the file's `PRAGMA user_version`: the schema version of the binary that made it, `SCHEMA_VERSION` in `migrations.ts`; a restore needs this build's
 	schemaDifferences: SchemaDifferences, // how the file's schema differs from this build's; a file of another version differs at least by the version
-	spaces: z.array(z.object({ slug: z.string(), name: z.string(), tasks: z.int() })), // every space in the file, by slug, with its task count
+	users: z.int(), // how many users the file has
+	tasks: z.int(), // how many tasks the file has, open and closed
 	lastEventAt: Timestamp.nullable(), // the newest task event's time; null when the file has no events
 });
 export type BackupInfo = z.infer<typeof BackupInfo>;

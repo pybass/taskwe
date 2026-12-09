@@ -10,8 +10,8 @@ import { z } from "zod";
 /**
  * An id: the INTEGER PRIMARY KEY of a row, never reused after a delete. Ids are the keys in the API too. Guessable ids
  * are fine: access is decided by membership, never by secrecy.
- * The field `id` exists only on an object that is a row of its table, in full or picked: `Task`, `Space`, `User`...
- * Every other field, parameter, or variable holding an id is named after its entity: `taskId`, `spaceId`, never a
+ * The field `id` exists only on an object that is a row of its table, in full or picked: `Task`, `Tag`, `User`...
+ * Every other field, parameter, or variable holding an id is named after its entity: `taskId`, `tagId`, never a
  * bare `id`. So an object that is not a row, such as a change in an event, says which table its id names.
  */
 export const Id = z.int();
@@ -23,10 +23,8 @@ export const Timestamp = z.iso.datetime();
 export const Day = z.iso.date();
 
 /**
- * One rule for a username and a space slug, since they share a namespace: every username is also the slug of its
- * user's personal space. Trimmed; 1–32 characters of lowercase letters and digits, with single hyphens between them,
- * as in `alice-smith`. A shared space's slug never changes; a username changes only when an admin renames the user,
- * and the personal space's slug follows it.
+ * A name fit for a URL, used for a username. Trimmed; 1–32 characters of lowercase letters and digits, with single
+ * hyphens between them, as in `alice-smith`.
  */
 export const Slug = z
 	.string()

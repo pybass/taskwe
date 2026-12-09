@@ -2,13 +2,13 @@ import { ActionIcon } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconPencil } from "@tabler/icons-react";
 import { useState } from "react";
-import type { Label } from "#shared/label.ts";
+import type { Tag } from "#shared/tag.ts";
 import { api } from "@/api/index.ts";
-import { LabelModal } from "./LabelModal.tsx";
+import { TagModal } from "./TagModal.tsx";
 
-/** `labels` is the list the label is in, for the modal's color suggestion. */
-export function EditLabelButton({ label, labels }: { label: Label; labels: Label[] }) {
-	const updateMutation = api.mutations.useUpdateLabel(label.id);
+/** A pencil that opens the tag modal on the tag and saves its changes; `tags` is the tag list, for the color suggestion. */
+export function EditTagButton({ tag, tags }: { tag: Tag; tags: Tag[] }) {
+	const updateMutation = api.mutations.useUpdateTag(tag.id);
 	const [opened, setOpened] = useState(false);
 	const close = () => {
 		setOpened(false);
@@ -19,9 +19,9 @@ export function EditLabelButton({ label, labels }: { label: Label; labels: Label
 			<ActionIcon variant="subtle" color="gray" onClick={() => setOpened(true)}>
 				<IconPencil size={18} />
 			</ActionIcon>
-			<LabelModal
-				labels={labels}
-				label={label}
+			<TagModal
+				tags={tags}
+				tag={tag}
 				opened={opened}
 				onClose={close}
 				pending={updateMutation.isPending}
@@ -29,7 +29,7 @@ export function EditLabelButton({ label, labels }: { label: Label; labels: Label
 				onSubmit={(input) =>
 					updateMutation.mutate(input, {
 						onSuccess: () => {
-							notifications.show({ message: "Label saved", color: "green" });
+							notifications.show({ message: "Tag saved", color: "green" });
 							close();
 						},
 					})

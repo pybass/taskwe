@@ -1,11 +1,13 @@
 import { ActionIcon, Button, Checkbox, Popover, Stack } from "@mantine/core";
 import { IconBell } from "@tabler/icons-react";
-import type { Space } from "#shared/space.ts";
+import type { TaskMember } from "#shared/task.ts";
 import { api } from "@/api/index.ts";
 import "./notify-users-picker.css";
 
 type Props = {
-	space: Space;
+	/** The member list the task will have after the write. */
+	members: TaskMember[];
+	/** Members other than the current user; an id outside `members` is not shown, and the form drops it on send. */
 	value: number[];
 	onChange: (userIds: number[]) => void;
 };
@@ -13,15 +15,15 @@ type Props = {
 /**
  * Who gets a notification of the write, as one subtle control for the form's button row: a bell while nobody is
  * ticked, else the bell with the ticked names, cut with an ellipsis when the row is short, so the sender sees them next
- * to the submit button. It opens a popover with a checkbox per member of the space but the current user, in the order
- * of the user list. Renders nothing when there is nobody to tell, so in a personal space. The form ticks a new
- * assignee; the user unticks or adds, rarely. `value` holds members other than the current user: the form keeps it so.
+ * to the submit button. It opens a popover with a checkbox per member but the current user, in the order of the user
+ * list. Renders nothing when there is nobody to tell. The form ticks a new assignee and a user added to the members;
+ * the user unticks or adds, rarely.
  */
-export function NotifyUsersPicker({ space, value, onChange }: Props) {
+export function NotifyUsersPicker({ members, value, onChange }: Props) {
 	const currentUser = api.cache.useCurrentUser();
 	const users = api.cache
 		.useUsers()
-		.filter((user) => user.id !== currentUser.id && space.members.some((member) => member.userId === user.id));
+		.filter((user) => user.id !== currentUser.id && members.some((member) => member.userId === user.id));
 	if (users.length === 0) return null;
 	const picked = users.filter((user) => value.includes(user.id));
 	return (

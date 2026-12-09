@@ -4,14 +4,12 @@ import { notifications } from "@mantine/notifications";
 import { IconAlertTriangle, IconCheck, IconDownload, IconRestore, IconTrash } from "@tabler/icons-react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Fragment } from "react";
 import type { Backup, BackupInfo } from "#shared/backup.ts";
 import { api } from "@/api/index.ts";
 import { PageHeader } from "@/components/PageHeader.tsx";
 import { formatDateTime } from "@/utils/format.ts";
 import { RenameBackupButton } from "./-local/RenameBackupButton.tsx";
 import { UploadBackupForm } from "./-local/UploadBackupForm.tsx";
-import "./backups-page.css";
 
 export const Route = createFileRoute("/_auth/_admin/admin/backups")({
 	loader: ({ context }) => Promise.all([context.load(api.queries.listBackups()), context.load(api.queries.checkSchema())]),
@@ -75,7 +73,7 @@ function formatSize(bytes: number): string {
 	return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** The spaces and last event cells of one row; one dimmed cell across both for a file with no info. */
+/** The contents and last event cells of one row; one dimmed cell across both for a file with no info. */
 function InfoCells({ info }: { info: Backup["info"] }) {
 	if (info === null) {
 		return (
@@ -88,17 +86,8 @@ function InfoCells({ info }: { info: Backup["info"] }) {
 	}
 	return (
 		<>
-			<Table.Td>
-				<div className="backups-page-spaces">
-					{info.spaces.map((space) => (
-						<Fragment key={space.slug}>
-							<Text size="sm">{space.name}</Text>
-							<Text size="sm" c="dimmed" ta="right">
-								{space.tasks}
-							</Text>
-						</Fragment>
-					))}
-				</div>
+			<Table.Td style={{ whiteSpace: "nowrap" }}>
+				{info.users} {info.users === 1 ? "user" : "users"}, {info.tasks} {info.tasks === 1 ? "task" : "tasks"}
 			</Table.Td>
 			<Table.Td style={{ whiteSpace: "nowrap" }}>
 				{info.lastEventAt === null ? <Text c="dimmed">no events</Text> : formatDateTime(info.lastEventAt)}
@@ -174,7 +163,7 @@ function BackupsPage() {
 							<Table.Thead>
 								<Table.Tr>
 									<Table.Th>File</Table.Th>
-									<Table.Th>Spaces</Table.Th>
+									<Table.Th>Holds</Table.Th>
 									<Table.Th>Last event</Table.Th>
 									<Table.Th />
 								</Table.Tr>

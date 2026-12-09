@@ -1,14 +1,14 @@
 import type { Database } from "bun:sqlite";
 import { z } from "zod";
 import { openDatabase, readSchemaVersion } from "./db.ts";
-import { MIGRATIONS } from "./migrations.ts";
+import { SCHEMA_VERSION } from "./migrations.ts";
 import SCHEMA from "./schema.sql" with { type: "text" };
 
 let expectedStructure: Record<string, unknown> | undefined;
 
 /**
  * How `db` differs from the schema this build makes from schema.sql, one line each, none when it matches: the schema
- * version against the migration count, then every object missing, extra, or different, a difference narrowed to the
+ * version against `SCHEMA_VERSION`, then every object missing, extra, or different, a difference narrowed to the
  * part of a table it is in. Cheap: a few PRAGMAs per table, and the rows are not read.
  */
 export function schemaDifferences(db: Database): string[] {
@@ -20,7 +20,7 @@ export function schemaDifferences(db: Database): string[] {
 	}
 	const differences: string[] = [];
 	const version = readSchemaVersion(db);
-	if (version !== MIGRATIONS.length) differences.push(`schema version ${version}, expected ${MIGRATIONS.length}`);
+	if (version !== SCHEMA_VERSION) differences.push(`schema version ${version}, expected ${SCHEMA_VERSION}`);
 	const isRecord = (value: unknown): value is Record<string, unknown> =>
 		typeof value === "object" && value !== null && !Array.isArray(value);
 	const compare = (key: string, want: unknown, have: unknown): void => {

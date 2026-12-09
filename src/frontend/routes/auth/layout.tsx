@@ -16,14 +16,13 @@ export const Route = createFileRoute("/_auth")({
 		if (currentUser === null) throw redirect({ to: "/login", search: { redirect: location.href } });
 		return { currentUser };
 	},
-	// Every page lists spaces, shows a login for a user id, or shows label badges, and the header's switcher shows the
-	// task counts, so all four load here, once for every page.
+	// Every page shows a login for a user id or tag badges, and the header's tasks menu shows the tags with the task
+	// counts, so all three load here, once for every page.
 	loader: async ({ context }) => {
 		await Promise.all([
-			context.load(api.queries.listSpaces()),
 			context.load(api.queries.listUsers()),
-			context.load(api.queries.listLabels()),
-			context.load(api.queries.listTaskCounts()),
+			context.load(api.queries.listTags()),
+			context.load(api.queries.getTaskCounts()),
 		]);
 	},
 	pendingComponent: () => (

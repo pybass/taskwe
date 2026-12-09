@@ -32,7 +32,7 @@
 	grid-area: number;
 	font-variant-numeric: tabular-nums;
 }
-/* Running text: the labels follow the title's last word and wrap with it, instead of dropping under a long title. */
+/* Running text: the tags follow the title's last word and wrap with it, instead of dropping under a long title. */
 .task-row-head {
 	grid-area: head;
 }

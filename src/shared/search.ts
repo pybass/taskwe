@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { Id } from "#shared/base.ts";
+import { TagName } from "#shared/tag.ts";
 import { Task } from "#shared/task.ts";
 
 /** The longest query text, in characters. */
@@ -17,7 +18,8 @@ export const SEARCH_TEXT_MAX = 200;
 export const SearchQuery = z.object({
 	q: z.string().trim().max(SEARCH_TEXT_MAX).default(""),
 	status: z.enum(["all", "open", "closed"]).catch("all").default("all"), // the tabs of the page; an unknown value falls back to all
-	spaceId: z.coerce.number().int().optional(), // one space the caller may read; absent: every one
+	// Only the tasks that carry every one of these names, as in `TaskListQuery`; sent as `tag=music&tag=buy`.
+	tag: z.preprocess((value) => (value === undefined || Array.isArray(value) ? value : [value]), z.array(TagName).default([])),
 	page: z.coerce.number().int().min(1).default(1), // TASK_PAGE_SIZE results each, see task.ts
 });
 export type SearchQuery = z.infer<typeof SearchQuery>;

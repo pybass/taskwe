@@ -11,18 +11,13 @@ import { countTaskFilters, TaskFilters } from "./-local/TaskFilters.tsx";
 // The tab bar and the filter button are written here as `tab-*` classes.
 import "@/components/tab-link.css";
 
-export const Route = createFileRoute("/_auth/s/$slug/")({
+export const Route = createFileRoute("/_auth/tasks")({
 	validateSearch: TaskListQuery,
-	// The defaults stay out of the URL: /s/{slug} is the first page of the open tasks.
-	search: { middlewares: [stripSearchParams({ status: "open", page: 1, label: [], sort: "updated" })] },
+	// The defaults stay out of the URL: /tasks is the first page of the open tasks.
+	search: { middlewares: [stripSearchParams({ status: "open", page: 1, tag: [], sort: "updated" })] },
 	loaderDeps: ({ search }) => search,
-	// The API addresses a space by id while the URL carries its slug: the id comes from the list the auth loader cached.
-	// A slug outside the list loads nothing, and the page shows not found.
-	loader: async ({ context, params, deps }) => {
-		const space = (await context.load(api.queries.listSpaces())).find((space) => space.slug === params.slug);
-		if (space !== undefined) await context.load(api.queries.listTasks(space.id, deps));
-	},
-	component: SpacePage,
+	loader: ({ context, deps }) => context.load(api.queries.listTasks(deps)),
+	component: TasksPage,
 });
 
 const STATUS_TABS: { value: TaskListQuery["status"]; label: string }[] = [
@@ -30,20 +25,20 @@ const STATUS_TABS: { value: TaskListQuery["status"]; label: string }[] = [
 	{ value: "closed", label: "Closed" },
 ];
 
-function SpacePage() {
-	const { slug } = Route.useParams();
+/** Every task the user reads, by status in tabs, filtered and sorted by the URL; the menu's tags open it filtered. */
+function TasksPage() {
 	const search = Route.useSearch();
 	const { status, page } = search;
 	// Typed from this route, so `prev` below is this page's search and not every page's: `status` means other things
 	// elsewhere.
 	const navigate = Route.useNavigate();
 	const filterCount = countTaskFilters(search);
-	// Open when the URL arrives with filters, so a shared link shows what it filters.
-	const [filtersOpened, setFiltersOpened] = useState(filterCount > 0);
+	// Open when the URL arrives with filters other than the tags, so a shared link shows what it filters; the tags show
+	// in the menu and on every row.
+	const [filtersOpened, setFiltersOpened] = useState(countTaskFilters({ ...search, tag: [] }) > 0);
 	const setSearch = (patch: Partial<TaskListQuery>) =>
-		navigate({ to: "/s/$slug", params: { slug }, search: (prev) => ({ ...prev, page: 1, ...patch }) });
-	const space = api.cache.useSpace(slug);
-	const taskPage = useSuspenseQuery(api.queries.listTasks(space.id, search)).data;
+		navigate({ to: "/tasks", search: (prev) => ({ ...prev, page: 1, ...patch }) });
+	const taskPage = useSuspenseQuery(api.queries.listTasks(search)).data;
 	const total = taskPage[status];
 	return (
 		<>
@@ -51,13 +46,7 @@ function SpacePage() {
 			<div className="list-toolbar">
 				<nav className="tab-bar">
 					{STATUS_TABS.map(({ value, label }) => (
-						<TabLink
-							key={value}
-							to="/s/$slug"
-							params={{ slug }}
-							search={(prev) => ({ ...prev, page: 1, status: value })}
-							current={status === value}
-						>
+						<TabLink key={value} to="/tasks" search={(prev) => ({ ...prev, page: 1, status: value })} current={status === value}>
 							{label}
 							<TabCount>{taskPage[value]}</TabCount>
 						</TabLink>
@@ -79,15 +68,15 @@ function SpacePage() {
 					</button>
 				</nav>
 			</div>
-			<TaskFilters space={space} query={search} opened={filtersOpened} onChange={setSearch} />
+			<TaskFilters query={search} opened={filtersOpened} onChange={setSearch} />
 			{taskPage.tasks.length === 0 ? (
 				<Text c="dimmed" py="md">
-					{filterCount > 0 ? "Nothing matches the filter." : status === "open" ? "Nothing open here." : "Nothing closed yet."}
+					{filterCount > 0 ? "Nothing matches the filter." : status === "open" ? "Nothing open." : "Nothing closed yet."}
 				</Text>
 			) : (
 				<div className="task-list">
 					{taskPage.tasks.map((task) => (
-						<TaskRow key={task.id} task={task} space={space} />
+						<TaskRow key={task.id} task={task} />
 					))}
 				</div>
 			)}

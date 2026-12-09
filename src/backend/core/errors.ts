@@ -15,5 +15,5 @@ export class InvalidOperationError extends CoreError {}
 /** No live session behind the token. Thrown by Api only. */
 export class UnauthorizedError extends CoreError {}
 
-/** The user may not do this: no or too low a role in the space, or not an admin. Thrown by Api only. */
+/** The user may not do this: no or too low a role in the task, or not an admin. Thrown by Api only. */
 export class ForbiddenError extends CoreError {}

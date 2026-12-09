@@ -13,11 +13,11 @@
 -- AUTOINCREMENT on every id: an id is never reused after a delete. A restore keeps the counters at the higher of the
 -- two databases' (Core.replaceDatabase), so a task id in a link never names a second task.
 
--- A user; see user.ts. Never deleted by the app: every author, actor, owner, and assignee column below points here
+-- A user; see user.ts. Never deleted by the app: every author, actor, member, and assignee column below points here
 -- without a cascade, so a script that deletes a user must first delete what refers to it.
 CREATE TABLE users (
 	id            INTEGER PRIMARY KEY AUTOINCREMENT,
-	username      TEXT    NOT NULL UNIQUE, -- also the slug and the name of the personal space; the app keeps all three unique together
+	username      TEXT    NOT NULL UNIQUE,
 	password_hash TEXT    NOT NULL,        -- argon2id from Bun.password; never leaves core
 	admin         INTEGER NOT NULL DEFAULT 0 CHECK (admin IN (0, 1)), -- a boolean in the API
 	created_at    TEXT    NOT NULL
@@ -44,62 +44,48 @@ CREATE INDEX sessions_user ON sessions (user_id);
 -- An endpoint is one browser, so it belongs to one session: a login there takes it off the old session row.
 CREATE UNIQUE INDEX sessions_push_endpoint ON sessions (push_endpoint) WHERE push_endpoint IS NOT NULL;
 
--- A space; see space.ts. Personal when owner_id is set. Deleting a row takes its members, labels, tasks, comments,
--- and events by cascade; the app deletes only a shared one.
-CREATE TABLE spaces (
-	id         INTEGER PRIMARY KEY AUTOINCREMENT,
-	slug       TEXT    NOT NULL UNIQUE,      -- shares its namespace with users.username; the app checks both
-	name       TEXT    NOT NULL UNIQUE,      -- a personal space is named by its owner's username, so a name is checked against usernames too
-	owner_id   INTEGER UNIQUE REFERENCES users (id), -- the user whose personal space this is; NULL: a shared space
-	created_at TEXT    NOT NULL
-) STRICT;
-
--- The members of a space with their roles, one row each; `members` on a space in the API. Owned by the space service
--- together with `spaces`. The "at least one manager" rule is the app's.
-CREATE TABLE space_members (
-	space_id INTEGER NOT NULL REFERENCES spaces (id) ON DELETE CASCADE,
-	user_id  INTEGER NOT NULL REFERENCES users (id),
-	role     TEXT    NOT NULL CHECK (role IN ('manager', 'editor', 'viewer')),
-	PRIMARY KEY (space_id, user_id)
-) STRICT, WITHOUT ROWID;
-
-CREATE INDEX space_members_user ON space_members (user_id);
-
--- A task; see task.ts. The id is the task's public number, the same in every space: a move changes only space_id.
--- A row goes with its labels, dones, comments, and events.
+-- A task; see task.ts. The id is the task's public number. The app never deletes a row; the cascades below serve a
+-- script that does.
 CREATE TABLE tasks (
 	id          INTEGER PRIMARY KEY AUTOINCREMENT,
-	space_id    INTEGER NOT NULL REFERENCES spaces (id) ON DELETE CASCADE,
 	title       TEXT    NOT NULL,
 	body        TEXT    NOT NULL,              -- '' when empty, never null
 	closed_at   TEXT,                          -- null means open
 	due_date    TEXT,
-	assignee_id INTEGER REFERENCES users (id), -- a member of the space; the app checks it on write only
+	assignee_id INTEGER REFERENCES users (id), -- an editor or a manager of the task; the app keeps it so
 	repeat_days INTEGER CHECK (repeat_days IS NULL OR repeat_days >= 1), -- null: the task does not repeat
 	author_id   INTEGER NOT NULL REFERENCES users (id),
 	created_at  TEXT    NOT NULL,
 	updated_at  TEXT    NOT NULL               -- the last change to the task or its comments; the list order
 ) STRICT;
 
--- The task list of a space, newest change first; the other sorts read the space's tasks through it too.
-CREATE INDEX tasks_space_updated ON tasks (space_id, updated_at DESC);
-
 -- The open tasks of an assignee, the home page's My tasks. Partial: the closed ones are never listed this way.
 CREATE INDEX tasks_assignee_open ON tasks (assignee_id) WHERE closed_at IS NULL;
 
--- The label names on a task, one row each; `labels` in task.ts. Names, not label ids: a name the space's `labels`
--- has is a known label, any other an unknown one, and a move keeps them all.
-CREATE TABLE task_labels (
+-- The members of a task with their roles, one row each; `members` in task.ts. Every read of a task, a list, a search,
+-- or an activity is limited to the tasks whose rows name the reader. The "at least one manager" rule is the app's.
+CREATE TABLE task_members (
+	task_id INTEGER NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
+	user_id INTEGER NOT NULL REFERENCES users (id),
+	role    TEXT    NOT NULL CHECK (role IN ('manager', 'editor', 'viewer')),
+	PRIMARY KEY (task_id, user_id)
+) STRICT, WITHOUT ROWID;
+
+-- The tasks a user reads: every list starts here.
+CREATE INDEX task_members_user ON task_members (user_id, task_id);
+
+-- The tag names on a task, one row each; `tags` in task.ts. Names, not tag ids: a name `tags` has is a known tag, any
+-- other one in grey.
+CREATE TABLE task_tags (
 	task_id INTEGER NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
 	name    TEXT    NOT NULL,
 	PRIMARY KEY (task_id, name)
 ) STRICT, WITHOUT ROWID;
 
--- The tasks carrying a name: the label filter of a list, a rename, and the unknown labels of a space.
-CREATE INDEX task_labels_name ON task_labels (name, task_id);
+-- The tasks carrying a name: the tag filter of a list, a rename, and the counts per tag.
+CREATE INDEX task_tags_name ON task_tags (name, task_id);
 
--- A comment; see comment.ts. Follows its task on a move, since it points to the task's id. A row goes only with its
--- task.
+-- A comment; see comment.ts. A row goes only with its task.
 CREATE TABLE comments (
 	id         INTEGER PRIMARY KEY AUTOINCREMENT,
 	task_id    INTEGER NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
@@ -111,25 +97,16 @@ CREATE TABLE comments (
 -- The comments of a task, and their count on every task read.
 CREATE INDEX comments_task ON comments (task_id);
 
--- A label, global or of one space: a name with a color and an order; see label.ts. Owned by the label service, which
--- also writes the names in task_labels. Tasks name labels, they do not reference this table: a rename rewrites
--- task_labels in the same transaction, a delete leaves the name on the tasks. A space label may take a global name
--- and then shadows it there: its color, place, and rename win in that space.
-CREATE TABLE labels (
+-- A tag: a name with a color and an order, one list for every user; see tag.ts. Owned by the tag service, which also
+-- writes the names in task_tags. Tasks name tags, they do not reference this table: a rename rewrites task_tags in the
+-- same transaction, a delete leaves the name on the tasks.
+CREATE TABLE tags (
 	id         INTEGER PRIMARY KEY AUTOINCREMENT,
-	space_id   INTEGER REFERENCES spaces (id) ON DELETE CASCADE, -- NULL: a global label, of every space
-	name       TEXT    NOT NULL, -- exact match; unique within the space (below) and among the globals (labels_global_name)
+	name       TEXT    NOT NULL UNIQUE, -- exact match
 	color      TEXT    NOT NULL,
-	position   INTEGER NOT NULL, -- the order among the global ones or within the space; a delete leaves a gap
-	created_at TEXT    NOT NULL,
-	UNIQUE (space_id, name)      -- NULLs are distinct to SQLite, so this alone lets two globals share a name
+	position   INTEGER NOT NULL,        -- the order of the list; a delete leaves a gap
+	created_at TEXT    NOT NULL
 ) STRICT;
-
--- The labels of a space in their order, and the cascade of a space delete.
-CREATE INDEX labels_space_position ON labels (space_id, position);
-
--- One global label per name.
-CREATE UNIQUE INDEX labels_global_name ON labels (name) WHERE space_id IS NULL;
 
 -- One user action on a task, one row; see event.ts. Rows are never updated. Written by the app inside the
 -- transaction of the change, never by a trigger: SQLite cannot know who acted. `changes` is JSON: it names its
@@ -162,7 +139,8 @@ CREATE TABLE repeat_dones (
 CREATE INDEX repeat_dones_task ON repeat_dones (task_id, event_id DESC);
 
 -- An unread notification: the actor chose to tell this user about this event. Inserted in the event's transaction,
--- never for the actor; deleted when the user reads the task. Nothing is kept once read.
+-- never for the actor; deleted when the user reads the task. Nothing is kept once read. A row of a task the user is
+-- no longer a member of stays, hidden by every read, and shows again when the user is added back.
 CREATE TABLE notifications (
 	user_id  INTEGER NOT NULL REFERENCES users (id),
 	event_id INTEGER NOT NULL REFERENCES task_events (id) ON DELETE CASCADE,
@@ -231,12 +209,8 @@ INSERT INTO users (username, password_hash, admin, created_at) VALUES (
 	1,
 	strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
 );
-INSERT INTO spaces (slug, name, owner_id, created_at)
-	SELECT 'admin', 'admin', id, created_at FROM users WHERE username = 'admin';
-INSERT INTO space_members (space_id, user_id, role)
-	SELECT id, owner_id, 'manager' FROM spaces WHERE slug = 'admin';
--- The global labels every space starts with; an admin changes them on /admin/labels.
-INSERT INTO labels (space_id, name, color, position, created_at) VALUES
-	(NULL, 'urgent', '#d73a4a', 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),    -- do first
-	(NULL, 'paused', '#fbca04', 2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),    -- stopped for now, will continue
-	(NULL, 'cancelled', '#6a737d', 3, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')); -- closed without doing it
+-- The tags a new database starts with; an admin changes them on /admin/tags.
+INSERT INTO tags (name, color, position, created_at) VALUES
+	('urgent', '#d73a4a', 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),    -- do first
+	('paused', '#fbca04', 2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),    -- stopped for now, will continue
+	('cancelled', '#6a737d', 3, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')); -- closed without doing it

@@ -1,23 +1,23 @@
 import { z } from "zod";
 import type { ActivityEntry, TaskChanges, TaskEvent } from "#shared/event.ts";
-import type { Space } from "#shared/space.ts";
 import type { Core } from "../../core.ts";
+import { READABLE_TASKS } from "../task/models.ts";
 import { ACTIVITY_COLUMNS, ActivityRow, EVENT_COLUMNS, EventRow } from "./models.ts";
 
 /** Owner of the `task_events` table. Rows are never updated; a task's go with it. */
 export class EventService {
 	constructor(private readonly core: Core) {}
 
-	/** The newest 300 events of the tasks of the given spaces, each with its task, newest first. */
-	listActivity(spaces: Space[]): ActivityEntry[] {
+	/** The newest 300 events of the tasks `userId` reads, each with its task, newest first. */
+	listActivity(userId: number): ActivityEntry[] {
 		return z.array(ActivityRow).parse(
 			this.core.db
 				.query(
 					`SELECT ${ACTIVITY_COLUMNS} FROM task_events JOIN tasks t ON t.id = task_events.task_id
-					WHERE t.space_id IN (SELECT value FROM json_each($spaceIds))
+					WHERE t.id IN (${READABLE_TASKS})
 					ORDER BY task_events.id DESC LIMIT 300`,
 				)
-				.all({ spaceIds: JSON.stringify(spaces.map((space) => space.id)) }),
+				.all({ userId }),
 		);
 	}
 

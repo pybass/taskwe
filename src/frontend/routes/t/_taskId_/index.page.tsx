@@ -2,11 +2,11 @@ import { Grid, Stack, Text, Title } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconCircleCheck } from "@tabler/icons-react";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, notFound, stripSearchParams, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, notFound, rootRouteId, stripSearchParams, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { z } from "zod";
-import { hasSpaceRole } from "#shared/space.ts";
-import { api } from "@/api/index.ts";
+import { hasTaskRole } from "#shared/task.ts";
+import { ApiError, api } from "@/api/index.ts";
 import { Markdown } from "@/components/Markdown.tsx";
 import { useActivityOrder } from "./-local/ActivityMenu.tsx";
 import { ComposerFold } from "./-local/ComposerFold.tsx";
@@ -39,8 +39,13 @@ function TaskPage() {
 	const { taskId } = Route.useParams();
 	const { changes } = Route.useSearch();
 	const navigate = useNavigate();
-	const task = useSuspenseQuery(api.queries.getTask(taskId)).data;
-	const space = api.cache.useSpaceById(task.spaceId);
+	const taskQuery = useSuspenseQuery(api.queries.getTask(taskId));
+	// The loader shows a cached copy and the refetch behind it may find the user taken off the task: the page then
+	// stops showing the copy, which the failed refetch keeps. Offline the refetch fails otherwise, and the copy stays.
+	if (taskQuery.error instanceof ApiError && (taskQuery.error.status === 403 || taskQuery.error.status === 404)) {
+		throw notFound({ routeId: rootRouteId });
+	}
+	const task = taskQuery.data;
 	const currentUser = api.cache.useCurrentUser();
 	const events = useSuspenseQuery(api.queries.listTaskEvents(task.id)).data;
 	const removeDoneMutation = api.mutations.useRemoveRepeatDone(task);
@@ -53,7 +58,7 @@ function TaskPage() {
 		if (newestEventId !== undefined) markReadMutation.mutate({ upToEventId: newestEventId });
 	}, [newestEventId, markReadMutation.mutate]);
 	// The page hides what the role cannot do; the API enforces it.
-	const edits = hasSpaceRole(currentUser, space, "editor");
+	const edits = hasTaskRole(currentUser, task, "editor");
 	const removeRepeatDone =
 		edits && task.closedAt === null
 			? (eventId: number) =>
@@ -80,15 +85,11 @@ function TaskPage() {
 						{task.body !== "" && <Markdown>{task.body}</Markdown>}
 						<TaskActivity
 							task={task}
-							space={space}
-							// Keyed by space: a move changes the labels and the assignee the form starts from.
 							composer={
 								edits
 									? (menu) => (
 											<ComposerFold aside={menu}>
-												{({ onTouched, onSent }) => (
-													<TaskUpdateForm key={task.spaceId} task={task} space={space} onTouched={onTouched} onSent={onSent} />
-												)}
+												{({ onTouched, onSent }) => <TaskUpdateForm task={task} onTouched={onTouched} onSent={onSent} />}
 											</ComposerFold>
 										)
 									: undefined
@@ -103,7 +104,7 @@ function TaskPage() {
 					</Stack>
 				</Grid.Col>
 				<Grid.Col span={{ base: 12, sm: "content" }} order={{ base: 1, sm: 2 }}>
-					<TaskProperties task={task} space={space} />
+					<TaskProperties task={task} />
 				</Grid.Col>
 			</Grid>
 		</>

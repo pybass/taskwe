@@ -3,12 +3,22 @@
 import type { Backup, SchemaDifferences } from "#shared/backup.ts";
 import type { Comment, CommentPatch } from "#shared/comment.ts";
 import type { ActivityEntry, TaskEvent } from "#shared/event.ts";
-import type { Label, LabelPatch, NewLabel } from "#shared/label.ts";
 import type { UnreadCount } from "#shared/notification.ts";
 import type { PushConfig, PushDevice } from "#shared/push.ts";
 import type { SearchPage, SearchQuery } from "#shared/search.ts";
-import { hasSpaceRole, type NewSpace, type Space, type SpaceMember, type SpaceRole } from "#shared/space.ts";
-import type { NewTask, SpaceTaskCounts, Task, TaskListQuery, TaskMention, TaskMove, TaskPage, TaskPatch } from "#shared/task.ts";
+import type { NewTag, Tag, TagPatch } from "#shared/tag.ts";
+import {
+	hasTaskRole,
+	type NewTask,
+	type Task,
+	type TaskCounts,
+	type TaskListQuery,
+	type TaskMember,
+	type TaskMention,
+	type TaskPage,
+	type TaskPatch,
+	type TaskRole,
+} from "#shared/task.ts";
 import type { NewUser, PasswordChange, User } from "#shared/user.ts";
 import type { Core } from "./core.ts";
 import { schemaDifferences } from "./db/structure.ts";
@@ -20,20 +30,20 @@ import { ForbiddenError, InvalidOperationError, NotFoundError, UnauthorizedError
  * trusts nobody. The access rules are stated on each method and checked by the private methods at the end; they live
  * here and nowhere else.
  *
- * - Roles rank viewer < editor < manager: a role may do all a lower one may. On a method, "a member" is any role and
- *   "an editor" an editor or a manager. The admin flag gives no role in a space: an admin reads and writes only the
- *   spaces they are a member of, and the methods marked "admin only" are the whole of what the flag adds. A personal
- *   space is one with an `ownerId`, its user's; every other space is shared.
+ * - Each task has its own members, each with a role, `TaskRole` in task.ts; roles rank viewer < editor < manager: a
+ *   role may do all a lower one may. On a method, "a member" is any role and "an editor" an editor or a manager. A
+ *   read over many tasks, a list, a search, the activity, covers only the tasks the user is a member of. The admin
+ *   flag gives no role in any task: the methods marked "admin only" are the whole of what it adds.
  * - Errors, all from errors.ts: UnauthorizedError when no live session is behind the token; ForbiddenError when the
- *   user may not act; NotFoundError for an id or a slug that names nothing; InvalidOperationError when the
+ *   user may not act; NotFoundError for an id or a name that names nothing; InvalidOperationError when the
  *   operation would break a rule of the model, listed per method. The record an access rule is checked on is looked up
  *   first, so an unknown id is a NotFoundError even for a stranger. web/http.ts maps the four to 401, 403, 404, and 400.
  * - A body arrives parsed by its schema in src/shared, which owns the format, length, and default rules; Api does not
  *   check them again.
- * - A write is one transaction: an error leaves nothing behind. Every write to a task, its labels, or its comments
- *   moves the task's `updatedAt` to the write's time, unless a method says otherwise, and records one event with the
- *   user as actor (`TaskChanges` in event.ts says what each write records), and an unread notification for each
- *   user the body's `notifyUserIds` names, then sends each of them a push per subscribed device, push.ts, without
+ * - A write is one transaction: an error leaves nothing behind. Every write to a task, its members, its tags, or its
+ *   comments moves the task's `updatedAt` to the write's time, unless a method says otherwise, and records one event
+ *   with the user as actor (`TaskChanges` in event.ts says what each write records), and an unread notification for
+ *   each user the body's `notifyUserIds` names, then sends each of them a push per subscribed device, push.ts, without
  *   waiting for it. Every method is synchronous and returns the record as it is after the write.
  */
 export class Api {
@@ -62,16 +72,15 @@ export class Api {
 
 	// --- Users ---
 
-	/** Every user, sorted by username. Any user may call: member lists and assignee pickers need a username for each user id. */
+	/** Every user, sorted by username. Any user may call: member lists and pickers need a username for each user id. */
 	listUsers(token: string): User[] {
 		this.ensureAuthenticated(token);
 		return this.core.services.user.listUsers();
 	}
 
 	/**
-	 * Create a user with its personal space, in one transaction. Admin only. The password is stored as a hash and never
-	 * returned. A taken username is an InvalidOperationError: the personal space takes the username as its slug and its
-	 * name, so the slug or the name of a shared space counts as taken too.
+	 * Create a user. Admin only. The password is stored as a hash and never returned. A taken username is an
+	 * InvalidOperationError. The new user is a member of no task.
 	 */
 	createUser(token: string, input: NewUser): User {
 		this.ensureAdmin(token);
@@ -79,8 +88,8 @@ export class Api {
 	}
 
 	/**
-	 * Rename user `userId` to `username`; the personal space follows, see `UserRename`. Admin only, self included. An
-	 * unknown id is a NotFoundError; a taken username, the current one included, an InvalidOperationError.
+	 * Rename user `userId` to `username`. Admin only, self included. An unknown id is a NotFoundError; a taken
+	 * username, the current one included, an InvalidOperationError. Sessions stay.
 	 */
 	renameUser(token: string, userId: number, username: string): User {
 		this.ensureAdmin(token);
@@ -121,269 +130,147 @@ export class Api {
 		this.core.services.user.setPassword(userId, password, token);
 	}
 
-	// --- Spaces ---
-
-	/** The spaces the user is a member of, any role, sorted by name. */
-	listSpaces(token: string): Space[] {
-		return this.core.services.space.listReadableSpaces(this.ensureAuthenticated(token));
-	}
-
-	/** Every space, sorted by name, for the admin pages. Admin only. */
-	listAllSpaces(token: string): Space[] {
-		this.ensureAdmin(token);
-		return this.core.services.space.listSpaces();
-	}
-
-	/**
-	 * Set the caller's own role in shared space `spaceId`, joining it when not a member; null leaves it. The one way
-	 * into a space nobody invited the caller to. Returns the space with its members. Admin only. A personal space, or
-	 * leaving or stepping down as the only manager, is an InvalidOperationError.
-	 */
-	setOwnSpaceRole(token: string, spaceId: number, role: SpaceRole | null): Space {
-		const user = this.ensureAdmin(token);
-		return this.core.services.space.setMemberRole(spaceId, user.id, role);
-	}
-
-	/**
-	 * Create a shared space. Any user may call and becomes its manager, whether listed in `input.members` or not and
-	 * whatever role the list gives them; the other listed users get the roles listed. Returns the space with its
-	 * members. InvalidOperationError for a taken slug or name (a username is both, as the slug and the name of its
-	 * personal space), a user listed twice, or an unknown user id.
-	 */
-	createSpace(token: string, input: NewSpace): Space {
-		return this.core.services.space.createSpace(this.ensureAuthenticated(token).id, input);
-	}
-
-	/**
-	 * Replace the whole member list of space `spaceId`: a member leaves by being left out, and a manager may leave as long as
-	 * another manager stays. A manager of the space. Returns the space with its new list. InvalidOperationError for a
-	 * personal space, a list without a manager, a user listed twice, or an unknown user id. A user left out stays the
-	 * assignee of their tasks there, see `Task.assigneeId`.
-	 */
-	setSpaceMembers(token: string, spaceId: number, members: SpaceMember[]): Space {
-		this.ensureSpaceAccess(token, spaceId, "manager");
-		return this.core.services.space.setSpaceMembers(spaceId, members);
-	}
-
-	/**
-	 * Delete a shared space with its members, labels, tasks, and comments. Admin only. A personal space is an
-	 * InvalidOperationError: it lives as long as its user, and the app never deletes a user.
-	 */
-	deleteSpace(token: string, spaceId: number): void {
-		this.ensureAdmin(token);
-		this.core.services.space.deleteSpace(spaceId);
-	}
-
-	// --- Labels ---
-	// A label is global, `spaceId` null, or a space's. A name is unique within its list: `createLabel`, `createGlobalLabel`,
-	// and a rename reject a name the list has. A space label with a global name shadows it in the space, see label.ts.
-	// The global list is an admin's, a space's list its managers'; "the label's list" below means whichever holds it.
-	// A task carries its labels as names and keeps them through a move and a delete; the list of its space gives them a
+	// --- Tags ---
+	// One list for every user. A task carries its tags as names and keeps them after a delete; the list gives them a
 	// color and a place, and a name the list does not have shows in grey. A rename follows on the tasks, no `updatedAt`.
 
-	/**
-	 * Every label the user may see, the rows as they are: the global ones, then those of every space the user may read,
-	 * space by space, each list by position, then name. Any user may call. A page keeps the
-	 * list and takes a space's with `resolveSpaceLabels`: the ones a task there may carry, the shadowed globals left out.
-	 */
-	listLabels(token: string): Label[] {
-		const user = this.ensureAuthenticated(token);
-		return this.core.services.label.listLabels(this.core.services.space.listReadableSpaces(user).map((space) => space.id));
+	/** Every tag, by position, then name. Any user may call: every tag name shows to every user. */
+	listTags(token: string): Tag[] {
+		this.ensureAuthenticated(token);
+		return this.core.services.tag.listTags();
 	}
 
 	/**
-	 * Add a label to space `spaceId`. A manager of the space. A name the space has is an InvalidOperationError; a global
-	 * name is shadowed from now on. Every task of the space that carries the name shows this one from now on, a name in
-	 * grey included. Without a position it goes last, after the global ones the space sees.
+	 * Add a tag. Admin only. A name another tag has is an InvalidOperationError. Without a position it goes last. Every
+	 * task that carries the name shows this tag from now on, a name in grey included.
 	 */
-	createLabel(token: string, spaceId: number, input: NewLabel): Label {
-		this.ensureSpaceAccess(token, spaceId, "manager");
-		return this.core.services.label.createLabel(spaceId, input);
-	}
-
-	/** Add a global label. Admin only. A name the global list has is an InvalidOperationError. Without a position it goes last. */
-	createGlobalLabel(token: string, input: NewLabel): Label {
+	createTag(token: string, input: NewTag): Tag {
 		this.ensureAdmin(token);
-		return this.core.services.label.createLabel(null, input);
+		return this.core.services.tag.createTag(input);
 	}
 
 	/**
-	 * Change the given fields of label `labelId`; the rest stay. A manager of the label's space; an admin for a global
-	 * one. A name another label of the list has is an InvalidOperationError. A rename renames the label on every task
-	 * that carries it, of the space, or, for a global one, of every space that has no label of the old name, in the
-	 * same write; their `updatedAt` does not move and no event is written.
+	 * Change the given fields of tag `tagId`; the rest stay. Admin only. An unknown id is a NotFoundError; a name another
+	 * tag has an InvalidOperationError. A rename renames the tag on every task that carries it, in the same write; their
+	 * `updatedAt` does not move and no event is written.
 	 */
-	updateLabel(token: string, labelId: number, patch: LabelPatch): Label {
-		this.ensureLabelAccess(token, labelId);
-		return this.core.services.label.updateLabel(labelId, patch);
+	updateTag(token: string, tagId: number, patch: TagPatch): Tag {
+		this.ensureAdmin(token);
+		return this.core.services.tag.updateTag(tagId, patch);
 	}
 
 	/**
-	 * Delete label `labelId` from its list. A manager of the label's space; an admin for a global one. The tasks keep
-	 * the name, in grey from now on, untouched: no `updatedAt` change, no event; a label of that name created later
-	 * takes them back.
+	 * Delete tag `tagId`. Admin only. An unknown id is a NotFoundError. The tasks keep the name, in grey from now on,
+	 * untouched: no `updatedAt` change, no event; a tag of that name created later takes them back.
 	 */
-	deleteLabel(token: string, labelId: number): void {
-		this.ensureLabelAccess(token, labelId);
-		this.core.services.label.deleteLabel(labelId);
+	deleteTag(token: string, tagId: number): void {
+		this.ensureAdmin(token);
+		this.core.services.tag.deleteTag(tagId);
 	}
 
 	// --- Tasks ---
 
 	/**
-	 * One page of the tasks of space `spaceId` that match `query`, in its order, with how many open and closed tasks its
-	 * filters match. A member of the space. `query.status` picks the open or the closed tasks; `query.authorId`,
-	 * `query.assigneeId`, and `query.label` narrow them, a task must carry every label name given; `query.sort` and
-	 * `query.order` sort them; `query.page` counts from 1, TASK_PAGE_SIZE tasks each; a page
-	 * past the end is empty.
+	 * One page of the tasks the user is a member of that match `query`, in its order, with how many open and closed
+	 * tasks its filters match. Any user may call. `query.status` picks the open or the closed tasks; `query.authorId`,
+	 * `query.assigneeId`, and `query.tag` narrow them, a task must carry every tag name given; `query.sort` and
+	 * `query.order` sort them; `query.page` counts from 1, TASK_PAGE_SIZE tasks each; a page past the end is empty.
 	 */
-	listTasks(token: string, spaceId: number, query: TaskListQuery): TaskPage {
-		this.ensureSpaceAccess(token, spaceId, "viewer");
-		return this.core.services.task.listTasks(spaceId, query);
+	listTasks(token: string, query: TaskListQuery): TaskPage {
+		return this.core.services.task.listTasks(this.ensureAuthenticated(token).id, query);
 	}
 
 	/**
-	 * Every open task of the user over every space the user may read, due soonest first, then the undated by last
-	 * update, newest first; the home page's My tasks tab, which re-sorts them around the browser's day, so there is
-	 * no paging. Any user may call.
+	 * Every open task the user is a member of and assigned to, due soonest first, then the undated by last update,
+	 * newest first; the home page's My tasks tab, which re-sorts them around the browser's day, so there is no paging.
+	 * Any user may call.
 	 */
 	listMyTasks(token: string): Task[] {
-		const user = this.ensureAuthenticated(token);
-		return this.core.services.task.listMyTasks(this.core.services.space.listReadableSpaces(user), user.id);
+		return this.core.services.task.listMyTasks(this.ensureAuthenticated(token).id);
 	}
 
-	/**
-	 * For every space the user may read, in the order of `listSpaces`: its open tasks, and `mine`, how many of them are
-	 * assigned to the user. Any user may call. In the user's personal space the two counts are equal.
-	 */
-	countOpenTasks(token: string): SpaceTaskCounts[] {
-		const user = this.ensureAuthenticated(token);
-		return this.core.services.task.countOpenTasks(this.core.services.space.listReadableSpaces(user), user.id);
+	/** The open tasks the user is a member of, and how many are assigned to them, in all and per tag, `TaskCounts`. Any user may call. */
+	countOpenTasks(token: string): TaskCounts {
+		return this.core.services.task.countOpenTasks(this.ensureAuthenticated(token).id);
 	}
 
-	/** The same counts over every space, in the order of `listAllSpaces`, for the admin pages. Admin only. */
-	countOpenTasksInAllSpaces(token: string): SpaceTaskCounts[] {
-		const user = this.ensureAdmin(token);
-		return this.core.services.task.countOpenTasks(this.core.services.space.listSpaces(), user.id);
-	}
-
-	/**
-	 * The task shown at /t/{id}. A member of its space, whichever space it is in now. An id no task has, or a deleted
-	 * task's, is a NotFoundError: an id is never given twice.
-	 */
+	/** The task shown at /t/{id}. A member of the task. An id no task has is a NotFoundError: an id is never given twice. */
 	getTask(token: string, taskId: number): Task {
-		this.ensureTaskAccess(token, taskId, "viewer");
-		return this.core.services.task.getTask(taskId);
+		return this.ensureTaskAccess(token, taskId, "viewer").task;
 	}
 
 	/**
 	 * The task behind a mention, `#42` or a `/t/42` URL in a body or a comment: its title and whether it is closed, for
-	 * the link a page renders. Any user may call. A task in a space the user is not a member of, an id no task has, and
-	 * a deleted task are one NotFoundError: a deleted task takes its events with it, so nothing tells the three apart,
-	 * and one answer tells a stranger nothing. The one read where a stranger gets no ForbiddenError.
+	 * the link a page renders. Any user may call. A task the user is not a member of and an id no task has are one
+	 * NotFoundError, so a mention tells a stranger nothing. The one read where a stranger gets no ForbiddenError.
 	 */
 	getTaskMention(token: string, taskId: number): TaskMention {
 		const user = this.ensureAuthenticated(token);
 		const task = this.core.services.task.getTask(taskId);
-		if (!hasSpaceRole(user, this.core.services.space.getSpace(task.spaceId), "viewer")) {
-			throw new NotFoundError(`No task ${taskId}`);
-		}
+		if (!hasTaskRole(user, task, "viewer")) throw new NotFoundError(`No task ${taskId}`);
 		return { id: task.id, title: task.title, closedAt: task.closedAt };
 	}
 
-	/** Any task by number, member of its space or not, for the admin's delete page. Admin only. NotFoundError as `getTask`. */
-	getTaskAsAdmin(token: string, taskId: number): Task {
-		this.ensureAdmin(token);
-		return this.core.services.task.getTask(taskId);
-	}
-
 	/**
-	 * Create a task in space `spaceId` with the next id; the user is its author. An editor of the space.
-	 * The fields left out take the defaults of `NewTask` (task.ts). InvalidOperationError for an assignee who is not a
-	 * member of the space, a label name the space's list does not have, or, in a personal space, an
-	 * assignee other than its owner: there the owner is required, null included. `notifyUserIds` names who gets an
-	 * unread notification of this write: members of the space, never the user, else InvalidOperationError; the server
-	 * adds nobody.
+	 * Create a task with the next id. Any user may call: the user is its author and a manager of it, whatever
+	 * `input.members` says, and the other users listed are members with the roles listed. The fields left out take the
+	 * defaults of `NewTask` (task.ts). InvalidOperationError for an unknown user, an assignee who is not an editor or a
+	 * manager of the new task, or a tag name the tag list does not have. `notifyUserIds` names who gets an unread
+	 * notification of this write: members of the task, never the user, else InvalidOperationError; the server adds
+	 * nobody.
 	 */
-	createTask(token: string, spaceId: number, input: NewTask): Task {
-		return this.core.services.task.createTask(this.ensureSpaceAccess(token, spaceId, "editor").id, spaceId, input);
+	createTask(token: string, input: NewTask): Task {
+		return this.core.services.task.createTask(this.ensureAuthenticated(token).id, input);
 	}
 
 	/**
-	 * The one write of task `taskId`: apply `patch` in one transaction, at one time, as the user. An editor of the task's
-	 * space, on an open or a closed task. The fields given change, the rest stay: `labels` adds and removes names on the
-	 * set the task carries at the write, see `TaskPatch`; `dueDate: null` and `assigneeId: null` clear them; a new
-	 * `repeatDays` keeps the dones and null drops them. A new assignee follows the rules of `createTask`. `closed: true`
-	 * sets `closedAt` to the write's time and keeps every other field, the due date and the repeat included;
-	 * `closed: false` clears it; a task already so is an InvalidOperationError. `recordRepeatDone` puts a done by the
-	 * user, at the write's time, first in `repeatDones`, keyed by the event of this write, and takes `dueDate` as the
-	 * next due day; a closed task or one that does not repeat is an InvalidOperationError. `comment` adds a comment by
-	 * the user at the write's time, after the changes. A patch that changes nothing and adds no comment is an
-	 * InvalidOperationError, whatever `notifyUserIds` holds; `updatedAt` moves on every write. `notifyUserIds` follows
-	 * the rule of `createTask`.
+	 * The one write of task `taskId`: apply `patch` in one transaction, at one time, as the user. An editor of the task,
+	 * on an open or a closed task; a `members` list that differs from the task's needs a manager, and the same list
+	 * sent again changes nothing. The fields given change, the rest stay: `tags` adds and removes names on the set the
+	 * task carries at the write, see `TaskPatch`; `dueDate: null` and `assigneeId: null` clear them; a new
+	 * `repeatDays` keeps the dones and null drops them. `members` replaces the member list: a list without a manager
+	 * or with an unknown user is an InvalidOperationError, and an assignee the new list leaves out or makes a viewer is
+	 * cleared in the same write, unless `assigneeId` picks another user; the current assignee sent again does not
+	 * keep them. A user taken off the list no longer reads the task, the caller included. A new assignee must be an
+	 * editor or a manager of the task after the write, else
+	 * InvalidOperationError. `closed: true` sets `closedAt` to the write's time and keeps every other field, the due
+	 * date and the repeat included; `closed: false` clears it; a task already so is an InvalidOperationError.
+	 * `recordRepeatDone` puts a done by the user, at the write's time, first in `repeatDones`, keyed by the event of
+	 * this write, and takes `dueDate` as the next due day; a closed task or one that does not repeat is an
+	 * InvalidOperationError. `comment` adds a comment by the user at the write's time, after the changes. A patch that
+	 * changes nothing and adds no comment is an InvalidOperationError, whatever `notifyUserIds` holds; `updatedAt`
+	 * moves on every write. `notifyUserIds` follows the rule of `createTask`, against the members after the write.
 	 */
 	updateTask(token: string, taskId: number, patch: TaskPatch): Task {
-		const user = this.ensureTaskAccess(token, taskId, "editor");
+		const { user, task } = this.ensureTaskAccess(token, taskId, "editor");
+		const byUser = (members: TaskMember[]) => JSON.stringify([...members].sort((a, b) => a.userId - b.userId));
+		if (patch.members !== undefined && byUser(patch.members) !== byUser(task.members)) this.ensureRole(user, task, "manager");
 		return this.core.services.task.updateTask(user.id, taskId, patch);
 	}
 
 	/**
 	 * Remove the done `eventId`, the id of the event that recorded it, from task `taskId`, a mistaken press. An editor
-	 * of the task's space, not only the doer. The due date stays where it is. A closed task is an
-	 * InvalidOperationError; an unknown done, or a task that does not repeat, a NotFoundError.
+	 * of the task, not only the doer. The due date stays where it is. A closed task is an InvalidOperationError; an
+	 * unknown done, or a task that does not repeat, a NotFoundError.
 	 */
 	removeRepeatDone(token: string, taskId: number, eventId: number): Task {
-		const user = this.ensureTaskAccess(token, taskId, "editor");
+		const { user } = this.ensureTaskAccess(token, taskId, "editor");
 		return this.core.services.task.removeRepeatDone(user.id, taskId, eventId);
 	}
 
 	/**
-	 * Move task `taskId` to the space with slug `targetSlug`. The task keeps its id, so its URL and its mentions keep
-	 * working; its comments and events, the whole history, go with it and become readable by the target's members. A
-	 * manager of the task's space, the owner in a personal one, and an editor of the target, else ForbiddenError; a
-	 * personal target must be the user's own, an admin included: nobody moves a task into another user's personal
-	 * space. An unknown slug is a NotFoundError; the task's own space an InvalidOperationError. The assignee stays when
-	 * a member of the target, else is cleared; a personal target assigns the task to its owner. The labels go with the
-	 * task as they are: a name the target's list has shows with the target's color, any other in grey.
-	 * `notifyUserIds` follows the rule of `createTask`, against the target's members.
-	 */
-	moveTask(token: string, taskId: number, input: TaskMove): Task {
-		const user = this.ensureTaskAccess(token, taskId, "manager");
-		const target = this.core.services.space.findSpaceBySlug(input.targetSlug);
-		if (target === null) throw new NotFoundError(`No space "${input.targetSlug}"`);
-		if (!hasSpaceRole(user, target, "editor")) throw new ForbiddenError("A task moves only to a space you edit");
-		if (target.ownerId !== null && target.ownerId !== user.id) {
-			throw new ForbiddenError("A task moves into a personal space only by its owner");
-		}
-		return this.core.services.task.moveTask(user.id, taskId, target.id, input.notifyUserIds);
-	}
-
-	/** Delete task `taskId` with its comments and events. Admin only. An unknown id is a NotFoundError. The id is never reused. */
-	deleteTask(token: string, taskId: number): void {
-		this.ensureAdmin(token);
-		this.core.services.task.deleteTask(taskId);
-	}
-
-	/**
-	 * One page of the tasks that match `query`, `SearchQuery` in search.ts, over every space the user may read, or over
-	 * space `query.spaceId` alone, for a member of it, else ForbiddenError; an unknown id is a NotFoundError. Any user
-	 * may call. Searches the current title, body, and comments, never the history in the events. A page past the end
-	 * is empty.
+	 * One page of the tasks the user is a member of that match `query`, `SearchQuery` in search.ts. Any user may call.
+	 * Searches the current title, body, and comments, never the history in the events. A page past the end is empty.
 	 */
 	searchTasks(token: string, query: SearchQuery): SearchPage {
-		if (query.spaceId !== undefined) {
-			this.ensureSpaceAccess(token, query.spaceId, "viewer");
-			return this.core.services.search.searchTasks([this.core.services.space.getSpace(query.spaceId)], query);
-		}
-		const user = this.ensureAuthenticated(token);
-		return this.core.services.search.searchTasks(this.core.services.space.listReadableSpaces(user), query);
+		return this.core.services.search.searchTasks(this.ensureAuthenticated(token).id, query);
 	}
 
 	// --- Events ---
 
 	/**
-	 * The events of task `taskId`, `TaskEvent` in event.ts, oldest first, no paging. A member of the task's space. The
-	 * comments are read through them: no operation returns a comment row but `updateComment`.
+	 * The events of task `taskId`, `TaskEvent` in event.ts, oldest first, no paging. A member of the task. The comments
+	 * are read through them: no operation returns a comment row but `updateComment`.
 	 */
 	listTaskEvents(token: string, taskId: number): TaskEvent[] {
 		this.ensureTaskAccess(token, taskId, "viewer");
@@ -391,33 +278,28 @@ export class Api {
 	}
 
 	/**
-	 * The activity of the home page: the newest 300 events over the tasks of every space the user may read, each with its
-	 * task as it is now, `ActivityEntry` in event.ts, newest first. Any user may call.
+	 * The activity of the home page: the newest 300 events over the tasks the user is a member of, each with its task as
+	 * it is now, `ActivityEntry` in event.ts, newest first. Any user may call.
 	 */
 	listActivity(token: string): ActivityEntry[] {
-		const user = this.ensureAuthenticated(token);
-		return this.core.services.event.listActivity(this.core.services.space.listReadableSpaces(user));
+		return this.core.services.event.listActivity(this.ensureAuthenticated(token).id);
 	}
 
 	// --- Notifications ---
 
 	/**
-	 * The user's unread notifications: the events others chose to tell them about, `notifyUserIds` on `createTask`,
-	 * `updateTask`, and `moveTask`, each with its task as it is now, `ActivityEntry` in event.ts, newest first, no
-	 * paging. Only over the spaces the user may read now: a task moved out of reach hides its rows until access
-	 * returns. Any user may call.
+	 * The user's unread notifications: the events others chose to tell them about, `notifyUserIds` on `createTask` and
+	 * `updateTask`, each with its task as it is now, `ActivityEntry` in event.ts, newest first, no paging. Only over the
+	 * tasks the user is a member of now: taken off a task's list, the user loses its rows from view until added back.
+	 * Any user may call.
 	 */
 	listUnreadNotifications(token: string): ActivityEntry[] {
-		const user = this.ensureAuthenticated(token);
-		return this.core.services.notification.listUnreadNotifications(user.id, this.core.services.space.listReadableSpaces(user));
+		return this.core.services.notification.listUnreadNotifications(this.ensureAuthenticated(token).id);
 	}
 
 	/** How many tasks `listUnreadNotifications` would show, `UnreadCount` in notification.ts. Any user may call. */
 	countUnreadTasks(token: string): UnreadCount {
-		const user = this.ensureAuthenticated(token);
-		return {
-			tasks: this.core.services.notification.countUnreadTasks(user.id, this.core.services.space.listReadableSpaces(user)),
-		};
+		return { tasks: this.core.services.notification.countUnreadTasks(this.ensureAuthenticated(token).id) };
 	}
 
 	/**
@@ -440,9 +322,9 @@ export class Api {
 
 	/**
 	 * Replace the text of comment `commentId`; a comment is added through `updateTask`, never deleted. Its author only,
-	 * while still an editor of the task's space: a manager or an admin who is not the author gets a ForbiddenError, and
-	 * so does an author who is now a viewer. Allowed on a closed task. An unknown id is a NotFoundError; the same text
-	 * as now an InvalidOperationError, as a write that changes nothing. The task's `updatedAt` moves.
+	 * while still an editor of the task: a manager or an admin who is not the author gets a ForbiddenError, and so does
+	 * an author who is now a viewer or no longer a member. Allowed on a closed task. An unknown id is a NotFoundError;
+	 * the same text as now an InvalidOperationError, as a write that changes nothing. The task's `updatedAt` moves.
 	 */
 	updateComment(token: string, commentId: number, patch: CommentPatch): Comment {
 		const user = this.ensureCommentAuthor(token, commentId);
@@ -506,7 +388,7 @@ export class Api {
 	 * only. The answer is the backup made before the swap. The sessions are the file's: every current session ends, this
 	 * one included, and the users log in again with the passwords of the file. NotFoundError for a name not in the
 	 * list. InvalidOperationError for a file that is not a SQLite database, fails its integrity check, or has a schema
-	 * version other than this build's; nothing is changed then, and no backup is made.
+	 * version other than this build's, a 0.1 backup included; nothing is changed then, and no backup is made.
 	 */
 	restoreBackup(token: string, name: string): Backup {
 		this.ensureAdmin(token);
@@ -570,39 +452,26 @@ export class Api {
 		return user;
 	}
 
-	/** The user, for a member with `minRole` or a higher role in the space; anyone else gets a ForbiddenError. */
-	private ensureSpaceAccess(token: string, spaceId: number, minRole: SpaceRole): User {
-		const user = this.ensureAuthenticated(token);
-		this.ensureRole(user, this.core.services.space.getSpace(spaceId), minRole);
-		return user;
-	}
-
-	private ensureRole(user: User, space: Space, minRole: SpaceRole): void {
-		if (hasSpaceRole(user, space, minRole)) return;
-		const holders = { viewer: "a member", editor: "an editor or a manager", manager: "a manager" };
-		throw new ForbiddenError(`Only ${holders[minRole]} of the space can do this`);
-	}
-
-	/** A label is a manager's: access to it is manager access to its space, or admin for a global one. */
-	private ensureLabelAccess(token: string, labelId: number): User {
-		const { spaceId } = this.core.services.label.getLabel(labelId);
-		return spaceId === null ? this.ensureAdmin(token) : this.ensureSpaceAccess(token, spaceId, "manager");
-	}
-
-	/** Access to a task is access to its space. */
-	private ensureTaskAccess(token: string, taskId: number, minRole: SpaceRole): User {
+	/** The user and the task, for a member of the task with `minRole` or a higher role; anyone else gets a ForbiddenError. */
+	private ensureTaskAccess(token: string, taskId: number, minRole: TaskRole): { user: User; task: Task } {
 		const user = this.ensureAuthenticated(token);
 		const task = this.core.services.task.getTask(taskId);
-		this.ensureRole(user, this.core.services.space.getSpace(task.spaceId), minRole);
-		return user;
+		this.ensureRole(user, task, minRole);
+		return { user, task };
 	}
 
-	/** A comment write is its author's, while still an editor of the task's space. */
+	/** A ForbiddenError, naming the role needed, unless the user has `minRole` or a higher role in the task. */
+	private ensureRole(user: User, task: Task, minRole: TaskRole): void {
+		if (hasTaskRole(user, task, minRole)) return;
+		const holders = { viewer: "a member", editor: "an editor or a manager", manager: "a manager" };
+		throw new ForbiddenError(`Only ${holders[minRole]} of the task can do this`);
+	}
+
+	/** A comment write is its author's, while still an editor of the task. */
 	private ensureCommentAuthor(token: string, commentId: number): User {
 		const user = this.ensureAuthenticated(token);
 		const comment = this.core.services.comment.getComment(commentId);
-		const task = this.core.services.task.getTask(comment.taskId);
-		this.ensureRole(user, this.core.services.space.getSpace(task.spaceId), "editor");
+		this.ensureRole(user, this.core.services.task.getTask(comment.taskId), "editor");
 		if (comment.authorId !== user.id) throw new ForbiddenError("Only the author can change a comment");
 		return user;
 	}

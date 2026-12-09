@@ -41,12 +41,14 @@ binding null, and turns foreign keys on for the connection. `schema.sql` is the 
 comment on every table and column; a new database is made from it at the latest version. `migrations.ts`
 brings an older database up and is append-only: a released migration never changes, and a mistake is fixed by a new
 one. Every schema change adds a migration and makes the same change in `schema.sql`; the one test of the project
-checks that both give the same structure. The app refuses a database a newer build has migrated. The search indexes
+checks that both give the same structure. The app refuses a database a newer build has migrated, and a 0.1 one: 0.2
+starts its migrations at schema v2, and v1 is 0.1's. The search indexes
 are the one thing the database writes on its own: triggers keep them in step with the tasks and the comments.
 
 **Services.** A feature is one job, and its service is the code for it, in `core/features/<name>/service.ts`, with a
-`models.ts` next to it when the rows need parsing. Most features serve one record, such as `task` or `space`: the
-service holds the SQL for that record and the rules every caller must obey, such as "an assignee must be a member".
+`models.ts` next to it when the rows need parsing. Most features serve one record, such as `task` or `tag`: the
+service holds the SQL for that record and the rules every caller must obey, such as "an assignee must be an editor of
+the task".
 A feature can also be a system job, such as `backup`, which owns no record and works on the files under the data
 path. Every
 service is built with `Core` and reaches the rest of the app only through it: `this.core.db` for SQL,
@@ -60,7 +62,7 @@ and never awaited. A failed push is logged, since the write is done and nobody w
 cookie is `Secure`.
 
 **Api.** `core/api.ts` is the checked door into `Core`, for any client that acts for a user. Every method takes the
-session token, resolves the user through the `session` service, checks the role in the space or the admin flag, and
+session token, resolves the user through the `session` service, checks the role in the task or the admin flag, and
 then calls the services. Every access rule is stated and checked there, with one exception: the login lockout, 5
 wrong passwords in 15 minutes, lives in the web layer, since it counts requests, which core never sees.
 
@@ -105,8 +107,8 @@ CSS, in this order:
 - Colors, spacing, and sizes are `var(--mantine-*)`. A breakpoint is Mantine's step in `em`, with a comment naming
   it. A raw `px` is for a hairline or the geometry of one drawing, with a comment.
 
-A route's loader prefetches its data, and the page reads the same query. The auth layout's loader loads the spaces,
-the users, and the task counts once, so every page under it reads them with no request. A loader reads through
+A route's loader prefetches its data, and the page reads the same query. The auth layout's loader loads the users,
+the tags, and the task counts once, so every page under it reads them with no request. A loader reads through
 `context.load`: the cached data when there is any, however old, else a fetch; the page's own query then refetches on
 mount, so a page opens at once with what it showed last and refreshes behind. The server is the source of truth:
 a write invalidates its query, and the page refetches.
@@ -122,21 +124,20 @@ queued: a write offline fails and the user tries again.
 Below this doc, the code is the documentation. The rules of the data and the actions live in files whose first line
 starts with `Reference file:`. Every export there carries its full contract. A rule is stated in full once, in its
 reference file. Elsewhere it is repeated in at most one line, and never with more detail than the reference file has.
-A pointer names a symbol, such as `Api.moveTask`, not a file. [domain.md](domain.md) is the summary; a reference
+A pointer names a symbol, such as `Api.updateTask`, not a file. [domain.md](domain.md) is the summary; a reference
 file is the source of truth.
 
-| File                             | Holds                                                                                                   |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `src/backend/core/api.ts`        | Every operation: who may call it, what it does, its side effects, its errors.                           |
-| `src/backend/core/db/schema.sql` | The SQLite schema: what the database enforces, the cascades, the indexes.                               |
-| `src/shared/base.ts`             | The primitives: ids, timestamps, days, slugs, and the conventions of every field.                       |
-| `src/shared/user.ts`             | A user, the login body, the create body, and the rename.                                                |
-| `src/shared/space.ts`            | A space, personal or shared, its members with their roles, and the role check both sides use.           |
-| `src/shared/label.ts`            | A label, global or of a space, the bodies that create and change labels, and the order both sides show. |
-| `src/shared/task.ts`             | A task with its repeat, and the bodies and queries of the task routes.                                  |
-| `src/shared/comment.ts`          | A comment and the bodies that add and edit one.                                                         |
-| `src/shared/event.ts`            | An event of a task and the changes each write records.                                                  |
-| `src/shared/search.ts`           | A text search over the tasks: the query, what a word matches, and the ranked results.                   |
-| `src/shared/notification.ts`     | The unread notifications of a user and the bodies that clear them.                                      |
-| `src/shared/push.ts`             | Web Push on one device: the server's key, a device's push address, and what a push carries.             |
-| `src/shared/backup.ts`           | A backup file of the database, as the list of backups shows it.                                         |
+| File                             | Holds                                                                                              |
+| -------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `src/backend/core/api.ts`        | Every operation: who may call it, what it does, its side effects, its errors.                      |
+| `src/backend/core/db/schema.sql` | The SQLite schema: what the database enforces, the cascades, the indexes.                          |
+| `src/shared/base.ts`             | The primitives: ids, timestamps, days, slugs, and the conventions of every field.                  |
+| `src/shared/user.ts`             | A user, the login body, the create body, and the rename.                                           |
+| `src/shared/tag.ts`              | A tag, the bodies that create and change tags, and the order both sides show.                      |
+| `src/shared/task.ts`             | A task with its members and repeat, the role check, and the bodies and queries of the task routes. |
+| `src/shared/comment.ts`          | A comment and the bodies that add and edit one.                                                    |
+| `src/shared/event.ts`            | An event of a task and the changes each write records.                                             |
+| `src/shared/search.ts`           | A text search over the tasks: the query, what a word matches, and the ranked results.              |
+| `src/shared/notification.ts`     | The unread notifications of a user and the bodies that clear them.                                 |
+| `src/shared/push.ts`             | Web Push on one device: the server's key, a device's push address, and what a push carries.        |
+| `src/shared/backup.ts`           | A backup file of the database, as the list of backups shows it.                                    |

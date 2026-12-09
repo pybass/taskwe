@@ -50,34 +50,27 @@ export class UserService {
 		return hash !== undefined && Bun.password.verifySync(password, hash);
 	}
 
-	/** Create the user and its personal space in one transaction. A taken username is an InvalidOperationError. */
+	/** Create the user. A taken username is an InvalidOperationError. */
 	createUser(input: NewUser): User {
-		const userId = this.core.db.transaction(() => {
-			this.assertUsernameFree(input.username);
-			const now = new Date().toISOString();
-			const { lastInsertRowid } = this.core.db
-				.query("INSERT INTO users (username, password_hash, admin, created_at) VALUES ($username, $hash, $admin, $now)")
-				.run({ username: input.username, hash: Bun.password.hashSync(input.password), admin: input.admin ? 1 : 0, now });
-			const userId = Number(lastInsertRowid);
-			this.core.services.space.createPersonalSpace(userId, input.username, now);
-			return userId;
-		})();
-		// After the commit, so a rollback leaves both maps untouched.
+		this.assertUsernameFree(input.username);
+		const { lastInsertRowid } = this.core.db
+			.query("INSERT INTO users (username, password_hash, admin, created_at) VALUES ($username, $hash, $admin, $now)")
+			.run({
+				username: input.username,
+				hash: Bun.password.hashSync(input.password),
+				admin: input.admin ? 1 : 0,
+				now: new Date().toISOString(),
+			});
 		this.updateUsersCache();
-		this.core.services.space.updateSpacesCache();
-		return this.getUser(userId);
+		return this.getUser(Number(lastInsertRowid));
 	}
 
-	/** Rename the user and its personal space in one transaction. A taken username is an InvalidOperationError. */
+	/** Rename the user. A taken username, the current one included, is an InvalidOperationError. */
 	renameUser(userId: number, username: string): User {
 		this.getUser(userId);
-		this.core.db.transaction(() => {
-			this.assertUsernameFree(username);
-			this.core.db.query("UPDATE users SET username = $username WHERE id = $userId").run({ username, userId });
-			this.core.services.space.renamePersonalSpace(userId, username);
-		})();
+		this.assertUsernameFree(username);
+		this.core.db.query("UPDATE users SET username = $username WHERE id = $userId").run({ username, userId });
 		this.updateUsersCache();
-		this.core.services.space.updateSpacesCache();
 		return this.getUser(userId);
 	}
 
@@ -102,13 +95,8 @@ export class UserService {
 		this.updateUsersCache();
 	}
 
-	/** A username is also the slug and the name of the personal space, so it must be free of every space slug and name; every username is a slug already. */
+	/** Checked before the insert, so the answer is an InvalidOperationError rather than the UNIQUE constraint's error. */
 	private assertUsernameFree(username: string): void {
-		if (
-			this.core.services.space.findSpaceBySlug(username) !== null ||
-			this.core.services.space.findSpaceByName(username) !== null
-		) {
-			throw new InvalidOperationError(`The username "${username}" is taken`);
-		}
+		if (this.findUserByUsername(username) !== null) throw new InvalidOperationError(`The username "${username}" is taken`);
 	}
 }

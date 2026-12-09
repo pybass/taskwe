@@ -8,9 +8,15 @@ import type { Database } from "bun:sqlite";
 
 type Migration = (db: Database) => void;
 
-// Schema v1: the starting schema, which every later migration changes. Never run by the app: no database is older
-// than v1, and a new one is made from schema.sql, where the tables and columns are explained. The test runs it.
-const v1: Migration = (db) => {
+/**
+ * The schema version of taskwe 0.1, where spaces held the tasks. 0.2 dropped spaces and has no migration from it:
+ * `migrate` refuses a database at this version or below, and a separate script converts one.
+ */
+export const BASE_VERSION = 1;
+
+// Schema v2: the starting schema of 0.2, which every later migration changes. Never run by the app: a v1 database is
+// refused, and a new one is made from schema.sql, where the tables and columns are explained. The test runs it.
+const v2: Migration = (db) => {
 	db.run(`
 		CREATE TABLE users (
 			id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -33,26 +39,8 @@ const v1: Migration = (db) => {
 		CREATE INDEX sessions_user ON sessions (user_id);
 		CREATE UNIQUE INDEX sessions_push_endpoint ON sessions (push_endpoint) WHERE push_endpoint IS NOT NULL;
 
-		CREATE TABLE spaces (
-			id         INTEGER PRIMARY KEY AUTOINCREMENT,
-			slug       TEXT    NOT NULL UNIQUE,
-			name       TEXT    NOT NULL UNIQUE,
-			owner_id   INTEGER UNIQUE REFERENCES users (id),
-			created_at TEXT    NOT NULL
-		) STRICT;
-
-		CREATE TABLE space_members (
-			space_id INTEGER NOT NULL REFERENCES spaces (id) ON DELETE CASCADE,
-			user_id  INTEGER NOT NULL REFERENCES users (id),
-			role     TEXT    NOT NULL CHECK (role IN ('manager', 'editor', 'viewer')),
-			PRIMARY KEY (space_id, user_id)
-		) STRICT, WITHOUT ROWID;
-
-		CREATE INDEX space_members_user ON space_members (user_id);
-
 		CREATE TABLE tasks (
 			id          INTEGER PRIMARY KEY AUTOINCREMENT,
-			space_id    INTEGER NOT NULL REFERENCES spaces (id) ON DELETE CASCADE,
 			title       TEXT    NOT NULL,
 			body        TEXT    NOT NULL,
 			closed_at   TEXT,
@@ -64,16 +52,24 @@ const v1: Migration = (db) => {
 			updated_at  TEXT    NOT NULL
 		) STRICT;
 
-		CREATE INDEX tasks_space_updated ON tasks (space_id, updated_at DESC);
 		CREATE INDEX tasks_assignee_open ON tasks (assignee_id) WHERE closed_at IS NULL;
 
-		CREATE TABLE task_labels (
+		CREATE TABLE task_members (
+			task_id INTEGER NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
+			user_id INTEGER NOT NULL REFERENCES users (id),
+			role    TEXT    NOT NULL CHECK (role IN ('manager', 'editor', 'viewer')),
+			PRIMARY KEY (task_id, user_id)
+		) STRICT, WITHOUT ROWID;
+
+		CREATE INDEX task_members_user ON task_members (user_id, task_id);
+
+		CREATE TABLE task_tags (
 			task_id INTEGER NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
 			name    TEXT    NOT NULL,
 			PRIMARY KEY (task_id, name)
 		) STRICT, WITHOUT ROWID;
 
-		CREATE INDEX task_labels_name ON task_labels (name, task_id);
+		CREATE INDEX task_tags_name ON task_tags (name, task_id);
 
 		CREATE TABLE comments (
 			id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -85,18 +81,13 @@ const v1: Migration = (db) => {
 
 		CREATE INDEX comments_task ON comments (task_id);
 
-		CREATE TABLE labels (
+		CREATE TABLE tags (
 			id         INTEGER PRIMARY KEY AUTOINCREMENT,
-			space_id   INTEGER REFERENCES spaces (id) ON DELETE CASCADE,
-			name       TEXT    NOT NULL,
+			name       TEXT    NOT NULL UNIQUE,
 			color      TEXT    NOT NULL,
 			position   INTEGER NOT NULL,
-			created_at TEXT    NOT NULL,
-			UNIQUE (space_id, name)
+			created_at TEXT    NOT NULL
 		) STRICT;
-
-		CREATE INDEX labels_space_position ON labels (space_id, position);
-		CREATE UNIQUE INDEX labels_global_name ON labels (name) WHERE space_id IS NULL;
 
 		CREATE TABLE task_events (
 			id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -172,20 +163,19 @@ const v1: Migration = (db) => {
 			1,
 			strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
 		);
-		INSERT INTO spaces (slug, name, owner_id, created_at)
-			SELECT 'admin', 'admin', id, created_at FROM users WHERE username = 'admin';
-		INSERT INTO space_members (space_id, user_id, role)
-			SELECT id, owner_id, 'manager' FROM spaces WHERE slug = 'admin';
-		INSERT INTO labels (space_id, name, color, position, created_at) VALUES
-			(NULL, 'urgent', '#d73a4a', 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-			(NULL, 'paused', '#fbca04', 2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-			(NULL, 'cancelled', '#6a737d', 3, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+		INSERT INTO tags (name, color, position, created_at) VALUES
+			('urgent', '#d73a4a', 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+			('paused', '#fbca04', 2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+			('cancelled', '#6a737d', 3, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
 	`);
 };
 
 /**
- * Applied in order by db.ts to a database behind the latest version; `PRAGMA user_version` is the count applied, and
- * each one commits together with its version bump. A new database runs schema.sql instead and starts at the count of
- * this list. A schema change is a new migration appended here and the same change in schema.sql.
+ * Applied in order by db.ts to a database behind the latest version: `MIGRATIONS[i]` brings it to version
+ * `BASE_VERSION + i + 1`, and each one commits together with its version bump. A new database runs schema.sql instead
+ * and starts at `SCHEMA_VERSION`. A schema change is a new migration appended here and the same change in schema.sql.
  */
-export const MIGRATIONS: readonly Migration[] = [v1];
+export const MIGRATIONS: readonly Migration[] = [v2];
+
+/** The schema version this build makes and reads: the `PRAGMA user_version` of a current database. */
+export const SCHEMA_VERSION = BASE_VERSION + MIGRATIONS.length;

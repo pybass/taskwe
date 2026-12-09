@@ -74,7 +74,7 @@ if ("serviceWorker" in navigator) {
 	// A message from the worker means a push arrived: someone wrote a task, so the same queries go stale as after an
 	// own write, see `invalidateTaskQueries` in mutations.ts. A tapped notification also says which task to open.
 	navigator.serviceWorker.onmessage = ({ data }) => {
-		for (const queryKey of [["spaces"], ["tasks"], ["notifications"]]) queryClient.invalidateQueries({ queryKey });
+		for (const queryKey of [["tasks"], ["notifications"]]) queryClient.invalidateQueries({ queryKey });
 		const message = WorkerMessage.safeParse(data);
 		if (message.success && message.data.open) router.navigate({ to: "/t/$taskId", params: { taskId: message.data.taskId } });
 	};

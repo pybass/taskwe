@@ -1,9 +1,34 @@
-// Reference file: a task with its repeat, and the bodies and queries of the task routes.
+// Reference file: a task with its members and its repeat, the rule of who may do what with it, and the bodies and
+// queries of the task routes.
 
 import { z } from "zod";
-import { Day, Id, Slug, Timestamp } from "#shared/base.ts";
+import { Day, Id, Timestamp } from "#shared/base.ts";
 import { CommentBody } from "#shared/comment.ts";
-import { LabelName } from "#shared/label.ts";
+import { TagName } from "#shared/tag.ts";
+import type { User } from "#shared/user.ts";
+
+/**
+ * A member's role in a task, in rank order: a higher role may do everything a lower one may.
+ * - `viewer`: reads the task and its whole history. Does not comment.
+ * - `editor`: edits the title and the body, tags, assigns, sets the due date and the repeat, closes and reopens,
+ *   presses Done, removes a mistaken done, comments.
+ * - `manager`: the member list and the roles.
+ * The admin flag gives no role: an admin reads a task only as one of its members, like anyone. A comment is edited
+ * only by its author, see comment.ts.
+ */
+export const TaskRole = z.enum(["viewer", "editor", "manager"]);
+export type TaskRole = z.infer<typeof TaskRole>;
+/** The roles in rank order, for a picker. */
+export const TASK_ROLES = TaskRole.options;
+
+/** One entry of a task's member list. */
+export const TaskMember = z.object({ userId: Id, role: TaskRole });
+export type TaskMember = z.infer<typeof TaskMember>;
+
+/** A member list: each user once. */
+const TaskMembers = z
+	.array(TaskMember)
+	.refine((members) => new Set(members.map((member) => member.userId)).size === members.length, "A user is listed once");
 
 /**
  * How often a task repeats, in days: "every N days". A helper for the due date, not a rule: Done suggests today plus
@@ -29,34 +54,46 @@ export const TaskTitle = z.string().trim().min(1).max(200);
 export const TaskBody = z.string().trim().max(10_000);
 
 /**
- * A task belongs to one space. It is open or closed; closing keeps every field. Reading needs a member of the space,
- * any role; every write needs an editor. Only an admin deletes a task, with its comments. No task is ever created by
- * the app: nothing runs in the background.
+ * A task and who sees it: its own list of members, each with a role, see `TaskRole`. There is no "everyone": a user
+ * added to the app later sees no old task until a manager of it adds them. A member sees all of the task, its whole
+ * history included; a user taken off the list sees none of it again, their unread notifications of it included. A
+ * task is open or closed; closing keeps every field. Nobody deletes a task. No task is ever created by the app:
+ * nothing runs in the background.
  */
 export const Task = z.object({
-	// The public number too, one sequence over every space: shown as #{id}, the URL is /t/{id}, and a mention in a
-	// body or a comment is #{id}. Never reused, and never changes: a move keeps it, so links and mentions keep working.
+	// The public number too, one sequence: shown as #{id}, the URL is /t/{id}, and a mention in a body or a comment is
+	// #{id}. Never reused, and never changes, so links and mentions keep working.
 	id: Id,
-	spaceId: Id, // changes on move
 	title: TaskTitle,
 	body: TaskBody,
 	closedAt: Timestamp.nullable(), // null means open; set on close, cleared on reopen
-	dueDate: Day.nullable(), // kept on close and on move
-	// A member of the task's space when set, a viewer included; in a personal space always its owner. Checked only when
-	// a write picks it: a user left out of the space stays the assignee of their tasks there, open or closed, until
-	// someone picks another. Nothing clears it on their leave, and the task's other writes go on.
+	dueDate: Day.nullable(), // kept on close
+	// An editor or a manager of the task when set. Taking the assignee off the list, or making them a viewer, clears it
+	// in the same write.
 	assigneeId: Id.nullable(),
-	authorId: Id, // never changes
+	authorId: Id, // never changes; a member only while the list holds them
 	createdAt: Timestamp,
 	updatedAt: Timestamp, // last change to the task or its comments, a done included; lists sort by it, newest first
-	// Names, sorted, each once. A page shows the ones the space's list has in its order, then the others in grey: they
-	// came with a move or stayed after a delete.
-	labels: z.array(LabelName),
+	// The member list, sorted by user id; always at least one manager.
+	members: z.array(TaskMember),
+	// Names, sorted, each once. A page shows the ones the tag list has in its order, then the others in grey: they
+	// stayed after a delete.
+	tags: z.array(TagName),
 	commentCount: z.int(), // counted on every read, not stored
 	repeatDays: RepeatDays.nullable(), // null: the task does not repeat
 	repeatDones: z.array(RepeatDone), // newest first; always empty when `repeatDays` is null. Removing the days drops them; closing keeps them
 });
 export type Task = z.infer<typeof Task>;
+
+/**
+ * Whether the user's role in the task is `minRole` or higher; false for a non-member, the admin flag giving no role.
+ * The one access rule both sides share: `Api` checks a method's lowest role with it, and a page hides what the role
+ * cannot do with the same call. The page never decides; a hidden button is a 403 saved.
+ */
+export function hasTaskRole(user: User, task: Pick<Task, "members">, minRole: TaskRole): boolean {
+	const role = task.members.find((member) => member.userId === user.id)?.role;
+	return role !== undefined && TASK_ROLES.indexOf(role) >= TASK_ROLES.indexOf(minRole);
+}
 
 /**
  * The task behind a mention, `#42` or a `/t/42` URL in a body or a comment: what the link a page renders shows.
@@ -66,10 +103,10 @@ export const TaskMention = Task.pick({ id: true, title: true, closedAt: true });
 export type TaskMention = z.infer<typeof TaskMention>;
 
 /**
- * The users to notify of a write: members of the task's space, the target on a move, each once; the caller is
- * rejected. The server adds nobody: a browser preselects the assignee, and the user unticks or adds. Not a change of
- * the task: a patch with only this key is still rejected. An unread notification per user and event lives until the
- * user opens the task; the rest of the contract is in notification.ts.
+ * The users to notify of a write: members of the task after the write, any role, each once; the caller is rejected.
+ * The server adds nobody: a browser preselects a new assignee and a user added to the list, and the user unticks or
+ * adds. Not a change of the task: a patch with only this key is still rejected. An unread notification per user and
+ * event lives until the user opens the task; the rest of the contract is in notification.ts.
  */
 export const NotifyUserIds = z
 	.array(Id)
@@ -77,16 +114,17 @@ export const NotifyUserIds = z
 	.default([]);
 
 /**
- * The create body. The caller is the new task's author. Rejected: an
- * assignee who is not a member of the space, a label that is not one of the space, or, in a personal space, any
- * assignee but its owner, null included.
+ * The create body. The caller is the new task's author and a manager of it, whatever `members` says; `members` adds
+ * the other users with their roles. Rejected: an unknown user, an assignee who is not an editor or a manager of the
+ * resulting list, and a tag that is not in the tag list.
  */
 export const NewTask = z.object({
 	title: TaskTitle,
 	body: TaskBody.default(""),
 	dueDate: Day.nullable().default(null),
 	assigneeId: Id.nullable().default(null),
-	labels: z.array(LabelName).default([]),
+	members: TaskMembers.default([]),
+	tags: z.array(TagName).default([]),
 	repeatDays: RepeatDays.nullable().default(null),
 	notifyUserIds: NotifyUserIds,
 });
@@ -94,7 +132,7 @@ export type NewTask = z.infer<typeof NewTask>;
 
 /**
  * The one write of a task: every change goes through it, so one press of the user is one patch. Only the given fields
- * change; works on a closed task too. A new assignee follows the rules of `NewTask`. A patch that changes nothing and
+ * change; works on a closed task too. A new assignee follows the rule of `NewTask`. A patch that changes nothing and
  * adds no comment is rejected. The rest of the contract is on `Api.updateTask`.
  */
 export const TaskPatch = z
@@ -103,13 +141,17 @@ export const TaskPatch = z
 		title: TaskTitle.optional(),
 		body: TaskBody.optional(),
 		dueDate: Day.nullable().optional(), // null clears it
-		assigneeId: Id.nullable().optional(), // null clears it; rejected in a personal space, where the owner stays
-		// Applied to the names the task carries at the write, so two users' label changes add up. A name added must be
-		// in the space's list unless the task carries it already, so one in grey is kept or removed, never added. A name
-		// added that the task carries, or removed that it does not, changes nothing. A name in both lists is rejected.
-		labels: z
-			.object({ added: z.array(LabelName).default([]), removed: z.array(LabelName).default([]) })
-			.refine(({ added, removed }) => !added.some((name) => removed.includes(name)), "A label is added or removed, not both")
+		assigneeId: Id.nullable().optional(), // null clears it
+		// The whole new member list, for a manager of the task only: a user leaves by being left out. Each user once, at
+		// least one manager, no unknown user. An assignee the list leaves out or makes a viewer is cleared, unless
+		// `assigneeId` picks another.
+		members: TaskMembers.optional(),
+		// Applied to the names the task carries at the write, so two users' tag changes add up. A name added must be in
+		// the tag list unless the task carries it already, so one in grey is kept or removed, never added. A name added
+		// that the task carries, or removed that it does not, changes nothing. A name in both lists is rejected.
+		tags: z
+			.object({ added: z.array(TagName).default([]), removed: z.array(TagName).default([]) })
+			.refine(({ added, removed }) => !added.some((name) => removed.includes(name)), "A tag is added or removed, not both")
 			.optional(),
 		// A new value keeps the task's dones; null drops them with it.
 		repeatDays: RepeatDays.nullable().optional(),
@@ -125,10 +167,6 @@ export const TaskPatch = z
 	.refine((patch) => patch.recordRepeatDone === undefined || patch.repeatDays !== null, "A done needs the days");
 export type TaskPatch = z.infer<typeof TaskPatch>;
 
-/** The move body: the target by slug, as in its URL. Who may move where, and what the task keeps, is on `Api.moveTask`. */
-export const TaskMove = z.object({ targetSlug: Slug, notifyUserIds: NotifyUserIds });
-export type TaskMove = z.infer<typeof TaskMove>;
-
 /** Tasks per page of a list. */
 export const TASK_PAGE_SIZE = 50;
 
@@ -142,17 +180,18 @@ export function defaultTaskOrder(sort: TaskSort): "asc" | "desc" {
 }
 
 /**
- * The search params of a task list; the values arrive as strings. The page URL carries the same params, so a view is
- * a link. The counts of a page follow every filter but `status`. A page past the end is empty.
+ * The search params of the task list, over every task the caller reads; the values arrive as strings. The page URL
+ * carries the same params, so a view is a link. The counts of a page follow every filter but `status`. A page past
+ * the end is empty.
  */
 export const TaskListQuery = z.object({
 	status: z.enum(["open", "closed"]).catch("open").default("open"), // the tabs of the list; an old link's other value falls back to open
 	page: z.coerce.number().int().min(1).default(1),
-	authorId: z.coerce.number().int().optional(), // a user who never wrote here matches nothing
+	authorId: z.coerce.number().int().optional(), // a user who wrote nothing matches nothing
 	assigneeId: z.union([z.literal("none"), z.coerce.number().int()]).optional(), // `none` for unassigned
-	// Only the tasks that carry every one of these names; sent as `label=urgent&label=bug`. Any name goes, one the
-	// list does not have included; a name no task carries matches nothing.
-	label: z.preprocess((value) => (value === undefined || Array.isArray(value) ? value : [value]), z.array(LabelName).default([])),
+	// Only the tasks that carry every one of these names; sent as `tag=music&tag=buy`. Any name goes, one the list
+	// does not have included; a name no task carries matches nothing.
+	tag: z.preprocess((value) => (value === undefined || Array.isArray(value) ? value : [value]), z.array(TagName).default([])),
 	sort: TaskSort.default("updated"),
 	order: z.enum(["asc", "desc"]).optional(), // absent means `defaultTaskOrder(sort)`
 });
@@ -163,8 +202,12 @@ export const TaskPage = z.object({ tasks: z.array(Task), open: z.int(), closed: 
 export type TaskPage = z.infer<typeof TaskPage>;
 
 /**
- * One entry per space the caller may read: its open tasks, and `mine`, how many of them are assigned to the caller.
- * In the caller's personal space the two are equal.
+ * The open tasks the caller reads, and `mine`, how many of them are assigned to the caller: in all, and per tag name
+ * the tasks carry, sorted by name. A name no open task carries is left out.
  */
-export const SpaceTaskCounts = z.object({ spaceId: Id, open: z.int(), mine: z.int() });
-export type SpaceTaskCounts = z.infer<typeof SpaceTaskCounts>;
+export const TaskCounts = z.object({
+	open: z.int(),
+	mine: z.int(),
+	tags: z.array(z.object({ name: TagName, open: z.int(), mine: z.int() })),
+});
+export type TaskCounts = z.infer<typeof TaskCounts>;

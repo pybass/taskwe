@@ -26,12 +26,12 @@ export const Route = createFileRoute("/_auth/")({
 });
 
 /**
- * Three tabs: My tasks, the user's open tasks across their spaces; Notifications, the user's unread; Activity, what
- * changed lately in the user's spaces.
+ * Three tabs: My tasks, the user's open tasks; Notifications, the user's unread; Activity, what changed lately in the
+ * tasks the user reads.
  */
 function HomePage() {
 	const { tab } = Route.useSearch();
-	const mine = useSuspenseQuery(api.queries.listTaskCounts()).data.reduce((sum, entry) => sum + entry.mine, 0);
+	const mine = useSuspenseQuery(api.queries.getTaskCounts()).data.mine;
 	const unread = useSuspenseQuery(api.queries.countUnreadTasks()).data.tasks;
 	return (
 		<>

@@ -1,0 +1,66 @@
+import { Group, Paper, Table, Text } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
+import type { Tag } from "#shared/tag.ts";
+import { api } from "@/api/index.ts";
+import { DeleteButton } from "@/components/DeleteButton.tsx";
+import { TagBadge } from "@/components/TagBadge.tsx";
+import { EditTagButton } from "./EditTagButton.tsx";
+
+/** The tag list in its order with each position, color, and an edit and a delete per row. */
+export function TagTable({ tags }: { tags: Tag[] }) {
+	const deleteMutation = api.mutations.useDeleteTag();
+	return (
+		<Paper withBorder>
+			{tags.length === 0 ? (
+				<Text c="dimmed" p="md">
+					No tags yet.
+				</Text>
+			) : (
+				<Table>
+					<Table.Thead>
+						<Table.Tr>
+							<Table.Th w={90}>Position</Table.Th>
+							<Table.Th>Tag</Table.Th>
+							<Table.Th>Color</Table.Th>
+							<Table.Th w={100} />
+						</Table.Tr>
+					</Table.Thead>
+					<Table.Tbody>
+						{tags.map((tag) => (
+							<Table.Tr key={tag.id}>
+								<Table.Td>
+									<Text span size="sm" c="dimmed" ff="monospace">
+										{tag.position}
+									</Text>
+								</Table.Td>
+								<Table.Td>
+									<TagBadge tag={tag} />
+								</Table.Td>
+								<Table.Td>
+									<Text span size="sm" c="dimmed" ff="monospace">
+										{tag.color}
+									</Text>
+								</Table.Td>
+								<Table.Td>
+									<Group gap={4} justify="flex-end" wrap="nowrap">
+										<EditTagButton tag={tag} tags={tags} />
+										<DeleteButton
+											title="Delete tag"
+											message={`Delete the tag "${tag.name}"? The tasks keep the name, in grey.`}
+											onConfirm={() =>
+												deleteMutation.mutate(tag.id, {
+													onSuccess: () => notifications.show({ message: "Tag deleted", color: "green" }),
+													onError: (error) => notifications.show({ message: error.message, color: "red" }),
+												})
+											}
+										/>
+									</Group>
+								</Table.Td>
+							</Table.Tr>
+						))}
+					</Table.Tbody>
+				</Table>
+			)}
+		</Paper>
+	);
+}

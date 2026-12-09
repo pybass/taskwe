@@ -1,12 +1,12 @@
 import { z } from "zod";
 import type { ActivityEntry } from "#shared/event.ts";
-import type { Space } from "#shared/space.ts";
 import type { Core } from "../../core.ts";
 import { ACTIVITY_COLUMNS, ActivityRow } from "../event/models.ts";
+import { READABLE_TASKS } from "../task/models.ts";
 
-/** The unread rows of `$userId` with their event and task `t`, over the spaces of `$spaceIds`: what the user may read now. */
+/** The unread rows of `$userId` with their event and task `t`, over the tasks the user is a member of now. */
 const UNREAD_FROM = `FROM notifications n JOIN task_events ON task_events.id = n.event_id JOIN tasks t ON t.id = task_events.task_id
-	WHERE n.user_id = $userId AND t.space_id IN (SELECT value FROM json_each($spaceIds))`;
+	WHERE n.user_id = $userId AND t.id IN (${READABLE_TASKS})`;
 
 /** Owner of the `notifications` table: one row per user and event while unread. The rules are in notification.ts. */
 export class NotificationService {
@@ -18,26 +18,18 @@ export class NotificationService {
 		for (const userId of userIds) insert.run({ userId, eventId });
 	}
 
-	/** The user's unread events over the tasks of the given spaces, each with its task, newest first. */
-	listUnreadNotifications(userId: number, spaces: Space[]): ActivityEntry[] {
+	/** The user's unread events over the tasks they read now, each with its task, newest first. */
+	listUnreadNotifications(userId: number): ActivityEntry[] {
 		return z
 			.array(ActivityRow)
-			.parse(
-				this.core.db
-					.query(`SELECT ${ACTIVITY_COLUMNS} ${UNREAD_FROM} ORDER BY n.event_id DESC`)
-					.all({ userId, spaceIds: JSON.stringify(spaces.map((space) => space.id)) }),
-			);
+			.parse(this.core.db.query(`SELECT ${ACTIVITY_COLUMNS} ${UNREAD_FROM} ORDER BY n.event_id DESC`).all({ userId }));
 	}
 
-	/** How many tasks of the given spaces have unread events for the user. */
-	countUnreadTasks(userId: number, spaces: Space[]): number {
+	/** How many tasks the user reads now have unread events for them. */
+	countUnreadTasks(userId: number): number {
 		const { tasks } = z
 			.object({ tasks: z.int() })
-			.parse(
-				this.core.db
-					.query(`SELECT count(DISTINCT t.id) AS tasks ${UNREAD_FROM}`)
-					.get({ userId, spaceIds: JSON.stringify(spaces.map((space) => space.id)) }),
-			);
+			.parse(this.core.db.query(`SELECT count(DISTINCT t.id) AS tasks ${UNREAD_FROM}`).get({ userId }));
 		return tasks;
 	}
 
@@ -51,7 +43,7 @@ export class NotificationService {
 			.run({ userId, taskId, upToEventId });
 	}
 
-	/** Delete every unread row of the user, the hidden ones of spaces they cannot read now included. */
+	/** Delete every unread row of the user, the hidden ones of tasks they no longer read included. */
 	markAllNotificationsRead(userId: number): void {
 		this.core.db.query("DELETE FROM notifications WHERE user_id = $userId").run({ userId });
 	}
