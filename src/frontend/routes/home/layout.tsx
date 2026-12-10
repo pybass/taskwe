@@ -14,11 +14,12 @@ export const Route = createFileRoute("/_auth/_home")({
 });
 
 /**
- * Two columns: the menu and the page. The menu has Notifications, Tasks, and Activity, then every tag of the tag list
- * in its order with the open tasks the user reads that carry it, then the version at the bottom. Notifications shows
- * while something is unread or while it is the page open. On the task list the item of the page's title is current:
- * Tasks with no tag in the filter, else the first tag's, whatever the other filters. Tasks and a tag keep the tab of
- * the task list open, so a tag on My shows the user's tasks with it.
+ * Two columns: the menu and the page. The menu has Notifications, Tasks, and Activity, then the tags of the tag list
+ * in its order with the open tasks the user reads that carry each, then the version at the bottom. A tag shows while
+ * it has an open task or is the current item. Notifications shows while something is unread or while it is the page
+ * open. On the task list the item of the page's title is current: Tasks with no tag in the filter, else the first
+ * tag's, whatever the other filters. Tasks and a tag keep the tab of the task list open, so a tag on My shows the
+ * user's tasks with it.
  */
 function HomeLayout() {
 	const counts = useSuspenseQuery(api.queries.getTaskCounts()).data;
@@ -33,6 +34,10 @@ function HomeLayout() {
 	});
 	const taskListTag = taskList?.tag;
 	const current = (on: boolean) => (on ? "" : undefined);
+	// The current tag stays at 0, so closing its last task does not take away the item the user is on.
+	const menuTags = tags
+		.map((tag) => ({ ...tag, open: counts.tags.find((entry) => entry.name === tag.name)?.open ?? 0 }))
+		.filter((tag) => tag.open > 0 || tag.name === taskListTag);
 	return (
 		<div className="home-layout">
 			<nav className="home-menu">
@@ -55,8 +60,8 @@ function HomeLayout() {
 					<IconActivity size={18} />
 					<span className="home-menu-label">Activity</span>
 				</Link>
-				{tags.length > 0 && <div className="home-menu-heading">Tags</div>}
-				{tags.map((tag) => (
+				{menuTags.length > 0 && <div className="home-menu-heading">Tags</div>}
+				{menuTags.map((tag) => (
 					<Link
 						key={tag.name}
 						to="/"
@@ -69,7 +74,7 @@ function HomeLayout() {
 						</span>
 						<span className="home-menu-label">{tag.name}</span>
 						<span className="home-menu-count" data-dimmed="">
-							{counts.tags.find((entry) => entry.name === tag.name)?.open ?? 0}
+							{tag.open}
 						</span>
 					</Link>
 				))}
