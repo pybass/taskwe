@@ -4,7 +4,7 @@ import { createFileRoute, Navigate, redirect } from "@tanstack/react-router";
 import type { Task } from "#shared/task.ts";
 import { api } from "@/api/index.ts";
 import { addDays, today } from "@/utils/format.ts";
-import { MyTaskRow } from "./-local/MyTaskRow.tsx";
+import { HomeTaskRow } from "../-shared/HomeTaskRow.tsx";
 
 export const Route = createFileRoute("/_auth/_home/my")({
 	// The cached counts decide, so the page opens at once and offline; the auth layout keeps them fresh, and the page
@@ -42,7 +42,7 @@ function MyTasksPage() {
 			) : (
 				<div className="task-list">
 					{tasks.map((task) => (
-						<MyTaskRow key={task.id} task={task} day={day} />
+						<HomeTaskRow key={task.id} task={task} day={day} />
 					))}
 				</div>
 			)}

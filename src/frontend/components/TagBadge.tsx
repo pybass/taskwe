@@ -25,14 +25,14 @@ export function TagBadge({ tag }: { tag: Pick<Tag, "name" | "color"> | string })
 	);
 }
 
-/** The dot of a tag's color; grey for a bare name (`null`). */
-export function TagDot({ color }: { color: string | null }) {
+/** The dot of a tag's color, `size` px wide; grey for a bare name (`null`). */
+export function TagDot({ color, size = 8 }: { color: string | null; size?: number }) {
 	return (
 		<Box
 			component="span"
 			display="inline-block"
-			w={8}
-			h={8}
+			w={size}
+			h={size}
 			bdrs="50%"
 			flex="0 0 auto"
 			bg={color ?? "var(--mantine-color-gray-4)"}

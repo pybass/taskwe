@@ -204,8 +204,8 @@ Nothing runs on a schedule: the app makes a backup when asked, and at start befo
 ## Pages
 
 The header, on every page: the logo, the search box, New task, and the user menu. The home pages, `/my`,
-`/notifications`, and `/activity`, have a left column: Notifications and My tasks, each hidden while empty, All
-tasks, Activity, then every tag with the count of its open tasks the user reads.
+`/notifications`, `/activity`, and `/tasks`, have a left column: Notifications and My tasks, each hidden while empty,
+All tasks, Activity, then every tag with the count of its open tasks the user reads.
 
 The due date of an open task shows as "3 days late" in red, "Today" in orange, a weekday and a day within the next 7
 days ("Sat 12"), else a day and a month ("10 Mar"), with the year when more than 12 months away.
@@ -216,7 +216,7 @@ days ("Sat 12"), else a day and a month ("10 Mar"), with the year when more than
 | `/my`            | My tasks, the user's open tasks as one list, the due within 3 days first, not paged. Leads to `/tasks` while the user has none.                                                                                    |
 | `/notifications` | The user's unread notifications, and the push switch of the device.                                                                                                                                                |
 | `/activity`      | What changed lately in the user's tasks.                                                                                                                                                                           |
-| `/tasks`         | Every task the user reads, filtered and sorted by the URL, `?tag=family&tag=car`, so a view is a link. Each tag in the menu opens it filtered by that tag.                                                         |
+| `/tasks`         | Every task the user reads, filtered and sorted by the URL, `?tag=family&tag=car`, so a view is a link. A menu tag filters it and becomes its title. The other filters sit behind one button.                       |
 | `/t/{number}`    | One task: its body, its members, its events with the comments, and the update form.                                                                                                                                |
 | `/search`        | The search results over the user's tasks, by status and tags, as a link.                                                                                                                                           |
 | `/t/new`         | A new task: the author is its manager and its assignee, and adds members there. The header's "New task" leads here from every page; the task list presets its tags.                                                |

@@ -42,8 +42,9 @@
 	background: var(--mantine-color-gray-2);
 	color: var(--mantine-color-text);
 }
-/* The router marks the link of the page open. */
-.home-menu-item[data-status="active"] {
+/* The layout marks the item of the page open: the router's own mark would match the plain /tasks link on every
+   filtered list. */
+.home-menu-item[data-current] {
 	background: var(--mantine-color-pine-1);
 	color: var(--mantine-color-pine-9);
 	font-weight: 600;

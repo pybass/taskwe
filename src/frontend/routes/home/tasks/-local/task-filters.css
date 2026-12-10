@@ -1,0 +1,97 @@
+/* Open and Closed as two joined links inside one outline; the current one filled in the light primary. */
+.task-filters-status {
+	display: inline-flex;
+	border: 1px solid var(--mantine-color-default-border);
+	border-radius: var(--mantine-radius-md);
+	overflow: hidden;
+}
+.task-filters-status-link {
+	display: flex;
+	align-items: center;
+	gap: 0.4em;
+	padding: 0.35em var(--mantine-spacing-sm);
+	color: var(--mantine-color-gray-7);
+	text-decoration: none;
+	font-size: var(--mantine-font-size-sm);
+	font-variant-numeric: tabular-nums;
+}
+.task-filters-status-link + .task-filters-status-link {
+	border-left: 1px solid var(--mantine-color-default-border);
+}
+.task-filters-status-link:hover {
+	background: var(--mantine-color-gray-1);
+	color: var(--mantine-color-text);
+}
+.task-filters-status-link[data-current] {
+	background: var(--mantine-color-pine-1);
+	color: var(--mantine-color-pine-9);
+	font-weight: 600;
+}
+.task-filters-status-count {
+	font-weight: 400;
+	color: var(--mantine-color-dimmed);
+}
+
+.task-filters-section {
+	margin-bottom: var(--mantine-spacing-md);
+}
+.task-filters-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+.task-filters-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.45em;
+	padding: 0.2em 0.7em;
+	border-radius: 99px;
+	color: var(--mantine-color-gray-7);
+	font-size: var(--mantine-font-size-xs);
+	line-height: 1.5;
+}
+.task-filters-chip:hover {
+	background: var(--mantine-color-gray-2);
+	color: var(--mantine-color-text);
+}
+.task-filters-chip[data-selected] {
+	background: var(--mantine-color-pine-1);
+	color: var(--mantine-color-pine-9);
+	font-weight: 600;
+}
+.task-filters-sort {
+	display: flex;
+	align-items: center;
+	gap: var(--mantine-spacing-xs);
+	width: 100%;
+	padding: 0.3em var(--mantine-spacing-xs);
+	border-radius: var(--mantine-radius-sm);
+	font-size: var(--mantine-font-size-sm);
+}
+.task-filters-sort:hover {
+	background: var(--mantine-color-gray-1);
+}
+.task-filters-sort-check {
+	display: flex;
+	width: 16px; /* the size of the check */
+	color: var(--mantine-primary-color-filled);
+}
+
+/* The filters set beyond the title's tag, as removable plaques in the light primary. */
+.task-filters-plaques {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin-bottom: var(--mantine-spacing-md);
+}
+.task-filters-plaque {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	padding-left: 0.75em;
+	border-radius: 99px;
+	background: var(--mantine-color-pine-1);
+	color: var(--mantine-color-pine-9);
+	font-size: var(--mantine-font-size-sm);
+}
