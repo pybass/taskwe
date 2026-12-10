@@ -2,7 +2,7 @@ import { Alert, Box, Center, Container, Flex, Loader } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconWifiOff } from "@tabler/icons-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Outlet, redirect, useLocation, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect, useLocation, useMatch, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { api, useOffline } from "../../api/index.ts";
 import { canPush, syncPushSubscription } from "../../utils/push.ts";
@@ -16,8 +16,8 @@ export const Route = createFileRoute("/_auth")({
 		if (currentUser === null) throw redirect({ to: "/login", search: { redirect: location.href } });
 		return { currentUser };
 	},
-	// Every page shows users in pickers or tag badges, and the header's tasks menu shows the tags with the task
-	// counts, so all three load here, once for every page.
+	// Every page shows users in pickers or tag badges, and the home pages' menu shows the tags with the task counts,
+	// so all three load here, once for every page.
 	loader: async ({ context }) => {
 		await Promise.all([
 			context.load(api.queries.listUsers()),
@@ -39,6 +39,7 @@ function AuthLayout() {
 	const queryClient = useQueryClient();
 	const navigate = useNavigate();
 	const href = useLocation({ select: (location) => location.href });
+	const inHome = useMatch({ from: "/_auth/_home", shouldThrow: false }) !== undefined;
 	// The user query never goes stale, so this is the one call of /api/me per open of the app: it renews the cookie and
 	// shows an admin flag change. Offline it fails and the cached user stays. A user restored from the
 	// persisted copy is older than this page load; one beforeLoad just fetched is not, and is not fetched again.
@@ -52,11 +53,14 @@ function AuthLayout() {
 	useEffect(() => {
 		if (currentUser === null) navigate({ to: "/login", search: { redirect: href } });
 	}, [currentUser, navigate, href]);
-	// The installed app's icon shows the Notifications tab's number. The query is stale at once and refetches when the
-	// app comes to the foreground, and every task write and read invalidates it, so the badge follows the tab.
+	// The installed app's icon shows the Notifications menu entry's number. The query is stale at once and refetches when the
+	// app comes to the foreground, and every task write and read invalidates it, so the badge follows the menu.
 	// `setAppBadge` is typed as always present, but Firefox lacks it, and Android Chrome accepts the call and ignores it:
 	// there the launcher counts the notifications in the tray instead.
 	const unread = useQuery({ ...api.queries.countUnreadTasks(), enabled: currentUser !== null }).data?.tasks;
+	// Observed on every page, so a task write refetches the counts at once: /my decides its redirect on the cached
+	// copy, and an inactive query would keep a stale zero that sends the user away from their tasks.
+	useQuery({ ...api.queries.getTaskCounts(), enabled: currentUser !== null });
 	useEffect(() => {
 		if (unread !== undefined) navigator.setAppBadge?.(unread);
 	}, [unread]);
@@ -82,7 +86,7 @@ function AuthLayout() {
 			(error: unknown) => {
 				console.error("Push subscription lost", error);
 				notifications.show({
-					message: "Push to this device stopped working. Turn it on again on the Notifications tab.",
+					message: "Push to this device stopped working. Turn it on again on the Notifications page.",
 					color: "red",
 				});
 			},
@@ -90,22 +94,27 @@ function AuthLayout() {
 	}, [pushConfig, sendPushSubscription]);
 	// Null only for the moment before the navigation above; pages never see it.
 	if (currentUser === null) return null;
+	// The header and the home pages span the window; every other page is a centered column with the footer under it.
 	return (
-		<Container size="md">
-			{/* Below `sm` room under the footer for the floating New task button, 56px: at the end of the page it covers
-			    none of the content, and only the empty right end of the footer's short line. */}
-			<Flex direction="column" mih="100vh" pb={{ base: "3.5rem", sm: 0 }}>
-				<Header user={currentUser} />
-				{offline && (
-					<Alert color="yellow" icon={<IconWifiOff size={18} />} py="xs" mt="md">
-						No connection. The pages show what they loaded last; a change cannot be saved.
-					</Alert>
-				)}
-				<Box component="main" flex={1} py="md">
-					<Outlet />
-				</Box>
-				<Footer />
-			</Flex>
-		</Container>
+		// Below `sm` room under the page for the floating New task button, 56px: at the end of the page it covers none
+		// of the content, and only the empty right end of the footer's short line.
+		<Flex direction="column" mih="100vh" pb={{ base: "3.5rem", sm: 0 }}>
+			<Header user={currentUser} />
+			{offline && (
+				<Alert color="yellow" icon={<IconWifiOff size={18} />} py="xs" radius={0}>
+					No connection. The pages show what they loaded last; a change cannot be saved.
+				</Alert>
+			)}
+			{inHome ? (
+				<Outlet />
+			) : (
+				<Container size="md" w="100%" flex={1} display="flex" style={{ flexDirection: "column" }}>
+					<Box component="main" flex={1} py="md">
+						<Outlet />
+					</Box>
+					<Footer />
+				</Container>
+			)}
+		</Flex>
 	);
 }

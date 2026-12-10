@@ -5,7 +5,7 @@ import type { Task } from "#shared/task.ts";
 import { DueDate } from "@/components/DueDate.tsx";
 import { TaskTags } from "@/components/TagBadge.tsx";
 import { Username } from "@/components/Username.tsx";
-import { dueUrgency, formatRepeat, formatShortDate } from "@/utils/format.ts";
+import { formatRepeat, formatShortDate } from "@/utils/format.ts";
 
 function Property({ label, children }: { label: string; children: ReactNode }) {
 	return (
@@ -36,11 +36,7 @@ export function TaskProperties({ task }: { task: Task }) {
 						None
 					</Text>
 				) : (
-					<DueDate
-						day={task.dueDate}
-						repeats={task.repeatDays !== null}
-						urgency={task.closedAt === null ? dueUrgency(task.dueDate) : undefined}
-					/>
+					<DueDate day={task.dueDate} repeats={task.repeatDays !== null} current={task.closedAt === null} />
 				)}
 				{task.repeatDays !== null && (
 					<Text span inherit c="dimmed">

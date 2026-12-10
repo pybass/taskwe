@@ -191,7 +191,7 @@ export class Api {
 
 	/**
 	 * Every open task the user is a member of and assigned to, due soonest first, then the undated by last update,
-	 * newest first; the home page's My tasks tab, which re-sorts them around the browser's day, so there is no paging.
+	 * newest first; the My tasks page, which re-sorts them around the browser's day, so there is no paging.
 	 * Any user may call.
 	 */
 	listMyTasks(token: string): Task[] {
@@ -288,7 +288,7 @@ export class Api {
 	}
 
 	/**
-	 * The activity of the home page: the newest 300 events over the tasks the user is a member of, each with its task as
+	 * The Activity page: the newest 300 events over the tasks the user is a member of, each with its task as
 	 * it is now, `ActivityEntry` in event.ts, newest first. Any user may call.
 	 */
 	listActivity(token: string): ActivityEntry[] {

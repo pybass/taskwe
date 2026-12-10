@@ -2,7 +2,7 @@ import { IconMessage } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { Task } from "#shared/task.ts";
-import { dueUrgency, formatShortDate } from "@/utils/format.ts";
+import { formatShortDate } from "@/utils/format.ts";
 import { DueDate } from "./DueDate.tsx";
 import { TaskTags } from "./TagBadge.tsx";
 import { TaskTitle } from "./TaskTitle.tsx";
@@ -27,11 +27,7 @@ export function TaskRow({ task, hash, children }: { task: Task; hash?: string; c
 			</span>
 			<span className="task-row-facts">
 				{task.dueDate !== null && (
-					<DueDate
-						day={task.dueDate}
-						repeats={task.repeatDays !== null}
-						urgency={task.closedAt === null ? dueUrgency(task.dueDate) : undefined}
-					/>
+					<DueDate day={task.dueDate} repeats={task.repeatDays !== null} current={task.closedAt === null} />
 				)}
 				{task.commentCount > 0 && (
 					<span>

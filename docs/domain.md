@@ -128,7 +128,7 @@ change, any other event. Newest first or oldest first, comments only by default,
 comment is shown only through its events: no read returns a comment row, and the page takes a text's history and its
 current version from the same chain of edits.
 
-The home page's Activity tab is the newest 300 events over every task the user reads, grouped by task, newest first,
+The Activity page is the newest 300 events over every task the user reads, grouped by task, newest first,
 each with an excerpt of the text it added.
 
 ## Notifications
@@ -137,12 +137,12 @@ The actor says who should know. Creating and updating a task each take a list of
 them, never the actor; the app adds nobody. The picker lists the task's members without the actor; the form ticks a
 new assignee and a person added to the members, and the user unticks or adds. An unread notification is one event for
 one user. It lives until the user opens the task, which clears the task's notifications up to the newest event shown,
-or presses "Mark all read"; nothing is kept after that, so the app never knows who was told. The Notifications tab on
-the home page lists the unread in the Activity tab's shape, newest first, over the tasks the user reads now: a user
-taken off a task loses its rows from view, and they come back when the user is added again. The tab's count is of
-tasks, not events. Editing a comment and removing a done notify nobody.
+or presses "Mark all read"; nothing is kept after that, so the app never knows who was told. The Notifications page
+lists the unread in the Activity page's shape, newest first, over the tasks the user reads now: a user taken off a
+task loses its rows from view, and they come back when the user is added again. The count in the menu is of tasks,
+not events. Editing a comment and removing a done notify nobody.
 
-A user gets the same notifications as pushes on a phone: the Notifications tab has an Enable button on a device that
+A user gets the same notifications as pushes on a phone: the Notifications page has a switch on a device that
 can receive them, the installed app on iOS, and the phone shows each one while the app is closed, "#42 Clean the
 pool", "alice commented: ...", the first 100 characters of a comment, one per task, and sets the app icon's badge to
 the unread task count. The subscription belongs to the session, so it ends with it: on logout, on a password change,
@@ -203,10 +203,20 @@ Nothing runs on a schedule: the app makes a backup when asked, and at start befo
 
 ## Pages
 
+The header, on every page: the logo, the search box, New task, and the user menu. The home pages, `/my`,
+`/notifications`, and `/activity`, have a left column: Notifications and My tasks, each hidden while empty, All
+tasks, Activity, then every tag with the count of its open tasks the user reads.
+
+The due date of an open task shows as "3 days late" in red, "Today" in orange, a weekday and a day within the next 7
+days ("Sat 12"), else a day and a month ("10 Mar"), with the year when more than 12 months away.
+
 | Page             | Shows                                                                                                                                                                                                              |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/`              | Home, three tabs: My tasks, the user's open tasks as one list, the due within 3 days first, not paged; Notifications, the user's unread; Activity, what changed lately in the user's tasks.                        |
-| `/tasks`         | Every task the user reads, filtered and sorted by the URL, so a view is a link. Each tag in the menu opens it filtered by that tag.                                                                                |
+| `/`              | Leads to `/my`.                                                                                                                                                                                                    |
+| `/my`            | My tasks, the user's open tasks as one list, the due within 3 days first, not paged. Leads to `/tasks` while the user has none.                                                                                    |
+| `/notifications` | The user's unread notifications, and the push switch of the device.                                                                                                                                                |
+| `/activity`      | What changed lately in the user's tasks.                                                                                                                                                                           |
+| `/tasks`         | Every task the user reads, filtered and sorted by the URL, `?tag=family&tag=car`, so a view is a link. Each tag in the menu opens it filtered by that tag.                                                         |
 | `/t/{number}`    | One task: its body, its members, its events with the comments, and the update form.                                                                                                                                |
 | `/search`        | The search results over the user's tasks, by status and tags, as a link.                                                                                                                                           |
 | `/t/new`         | A new task: the author is its manager and its assignee, and adds members there. The header's "New task" leads here from every page; the task list presets its tags.                                                |

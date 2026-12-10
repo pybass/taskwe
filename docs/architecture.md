@@ -106,6 +106,9 @@ CSS, in this order:
 - Colors, spacing, and sizes are `var(--mantine-*)`. A breakpoint is Mantine's step in `em`, with a comment naming
   it. A raw `px` is for a hairline or the geometry of one drawing, with a comment.
 
+The search params are plain query parameters, `?tag=family&tag=car`, not the router's JSON: every value reaches
+`validateSearch` as a string, or an array of strings for a repeated key, so each schema coerces and wraps.
+
 A route's loader prefetches its data, and the page reads the same query. The auth layout's loader loads the users,
 the tags, and the task counts once, so every page under it reads them with no request. A loader reads through
 `context.load`: the cached data when there is any, however old, else a fetch; the page's own query then refetches on

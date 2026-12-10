@@ -46,28 +46,27 @@ export function TagDot({ color }: { color: string | null }) {
  * and wrap one by one.
  */
 export function TaskTags({ tags, inline = false }: { tags: string[]; inline?: boolean }) {
-	const known = api.cache.useTags().filter((tag) => tags.includes(tag.name));
+	const ordered = useOrderedTags(tags);
 	if (tags.length === 0) return null;
-	const others = tags.filter((name) => !known.some((tag) => tag.name === name)).sort();
 	// The space is what separates the badges in running text; a flex container drops whitespace-only text, so the
 	// Group below is unaffected by it.
 	const badges = (
 		<>
-			{known.map((tag) => (
-				<Fragment key={tag.name}>
+			{ordered.map((tag) => (
+				<Fragment key={typeof tag === "string" ? tag : tag.name}>
 					{" "}
 					<TagBadge tag={tag} />
-				</Fragment>
-			))}
-			{others.map((name) => (
-				<Fragment key={name}>
-					{" "}
-					<TagBadge tag={name} />
 				</Fragment>
 			))}
 		</>
 	);
 	return inline ? badges : <Group gap={4}>{badges}</Group>;
+}
+
+/** A task's tag names in the order every page shows them: the ones the tag list has, in its order, then the bare names sorted. */
+export function useOrderedTags(names: string[]): (Tag | string)[] {
+	const known = api.cache.useTags().filter((tag) => names.includes(tag.name));
+	return [...known, ...names.filter((name) => !known.some((tag) => tag.name === name)).sort()];
 }
 
 /** Tag names from an event, in running text: a name the tag list has gets its badge, any other the grey one, since an event keeps the name of the moment. */

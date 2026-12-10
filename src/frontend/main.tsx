@@ -16,9 +16,34 @@ import { routeTree } from "./routeTree.gen.ts";
 /** What sw.js posts to a page: the task a push was about, and `open` when the user tapped its notification. */
 const WorkerMessage = z.object({ taskId: z.int(), open: z.boolean().default(false) });
 
+/**
+ * The search params as plain query parameters, `?tag=family&tag=car`, so a view is a link a person can read and type.
+ * Every value comes out a string, and a key given twice or more an array: each route's schema coerces and wraps.
+ */
+function parseSearch(text: string): Record<string, unknown> {
+	const search: Record<string, string | string[]> = {};
+	for (const [key, value] of new URLSearchParams(text)) {
+		const previous = search[key];
+		search[key] = previous === undefined ? value : [...(Array.isArray(previous) ? previous : [previous]), value];
+	}
+	return search;
+}
+
+/** The inverse of `parseSearch`: an array as its key repeated, any other value as its text; `undefined` is left out. */
+function stringifySearch(search: Record<string, unknown>): string {
+	const params = new URLSearchParams();
+	for (const [key, value] of Object.entries(search)) {
+		for (const item of Array.isArray(value) ? value : [value]) if (item !== undefined) params.append(key, String(item));
+	}
+	const text = params.toString();
+	return text === "" ? "" : `?${text}`;
+}
+
 const router = createRouter({
 	routeTree,
 	context: { queryClient, load },
+	parseSearch,
+	stringifySearch,
 	// Links preload on hover. TanStack Query decides what is fresh, so the router's own preload cache is off.
 	defaultPreload: "intent",
 	defaultPreloadStaleTime: 0,

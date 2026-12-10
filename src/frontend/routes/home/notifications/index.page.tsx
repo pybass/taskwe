@@ -1,16 +1,27 @@
-import { Button, Group } from "@mantine/core";
+import { Button, Group, Title } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { useSuspenseQuery } from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
 import { api } from "@/api/index.ts";
-import { ActivityList } from "./ActivityList.tsx";
-import { PushSwitch } from "./PushSwitch.tsx";
+import { ActivityList } from "../-shared/ActivityList.tsx";
+import { PushSwitch } from "./-local/PushSwitch.tsx";
 
-/** The Notifications tab: what others chose to tell the user, unread, in the activity list's shape, under a toolbar of the push switch and "Mark all read". */
-export function Notifications() {
+export const Route = createFileRoute("/_auth/_home/notifications")({
+	loader: async ({ context }) => {
+		await Promise.all([context.load(api.queries.listUnreadNotifications()), context.load(api.queries.getPushConfig())]);
+	},
+	component: NotificationsPage,
+});
+
+/** What others chose to tell the user, unread, in the activity list's shape, under a toolbar of the push switch and "Mark all read". */
+function NotificationsPage() {
 	const entries = useSuspenseQuery(api.queries.listUnreadNotifications()).data;
 	const markAllMutation = api.mutations.useMarkAllNotificationsRead();
 	return (
 		<>
+			<Title order={2} mb="md">
+				Notifications
+			</Title>
 			<Group mb="md">
 				<PushSwitch />
 				{entries.length > 0 && (

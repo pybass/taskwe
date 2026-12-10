@@ -34,7 +34,7 @@ function TasksPage() {
 	const navigate = Route.useNavigate();
 	const filterCount = countTaskFilters(search);
 	// Open when the URL arrives with filters other than the tags, so a shared link shows what it filters; the tags show
-	// in the menu and on every row.
+	// on every row.
 	const [filtersOpened, setFiltersOpened] = useState(countTaskFilters({ ...search, tag: [] }) > 0);
 	const setSearch = (patch: Partial<TaskListQuery>) =>
 		navigate({ to: "/tasks", search: (prev) => ({ ...prev, page: 1, ...patch }) });

@@ -1,0 +1,59 @@
+/* A row of My tasks, a link laid out as a grid: the title over the facts on the left, the due day at the right end,
+   centered on both. A hairline between rows; an overdue row is a tinted block instead. */
+.my-task-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	grid-template-areas:
+		"title due"
+		"facts due";
+	column-gap: var(--mantine-spacing-lg);
+	padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+	border-bottom: 1px solid var(--mantine-color-default-border);
+	color: inherit;
+	text-decoration: none;
+	line-height: var(--mantine-line-height);
+}
+.my-task-row:hover {
+	background: var(--mantine-color-gray-1);
+}
+.my-task-row[data-late] {
+	background: var(--mantine-color-red-light);
+	border-bottom-color: transparent;
+	border-radius: var(--mantine-radius-md);
+}
+.my-task-row-title {
+	grid-area: title;
+	font-size: var(--mantine-font-size-md);
+}
+.my-task-row-repeat {
+	vertical-align: -0.125em;
+	margin-right: 0.35em;
+	color: var(--mantine-primary-color-filled);
+}
+.my-task-row-facts {
+	grid-area: facts;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25em var(--mantine-spacing-md);
+	margin-top: 0.15em;
+	font-size: var(--mantine-font-size-xs);
+	color: var(--mantine-color-dimmed);
+}
+.my-task-row-number {
+	font-variant-numeric: tabular-nums;
+}
+.my-task-row-tag {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4em;
+}
+.my-task-row-icon {
+	vertical-align: -0.125em;
+	margin-right: 0.25em;
+}
+.my-task-row-due {
+	grid-area: due;
+	align-self: center;
+	white-space: nowrap;
+}

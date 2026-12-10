@@ -5,8 +5,13 @@ import { index, layout, rootRoute, route } from "@tanstack/virtual-file-routes";
 export const routes = rootRoute("root.layout.tsx", [
 	route("/login", "login.page.tsx"),
 	route("/setup", "setup.page.tsx"),
+	index("index.page.tsx"),
 	layout("auth", "auth/layout.tsx", [
-		index("home/index.page.tsx"),
+		layout("home", "home/layout.tsx", [
+			route("/my", "home/my/index.page.tsx"),
+			route("/notifications", "home/notifications/index.page.tsx"),
+			route("/activity", "home/activity/index.page.tsx"),
+		]),
 		route("/tasks", "tasks/index.page.tsx"),
 		route("/t/new", "t/new/index.page.tsx"),
 		route("/t/$taskId", "t/_taskId_/index.page.tsx"),

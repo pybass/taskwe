@@ -36,10 +36,24 @@ export function parseTypedDay(text: string): string | null {
 	return d.getDate() === Number(match[1]) && d.getMonth() === Number(match[2]) - 1 ? toDay(d) : null;
 }
 
-/** A "YYYY-MM-DD" day at list size: "4 Sep" this year, "4 Sep 2025" before or after. */
-export function formatShortDay(day: string): string {
+/**
+ * A "YYYY-MM-DD" due day against `now`, today by default: "Today"; a weekday and a day within the next 7 days, "Sat
+ * 12", whose weekdays differ from each other, today's included; else a day and a month, "10 Mar", with the year more than 12 months away. With `late`, the due state of an
+ * open task, a past day is "3 days late"; without it, as in a history sentence, a past day is a date like any other.
+ */
+export function formatDueDay(day: string, late = false, now = today()): string {
 	const d = parseDay(day);
-	return d.getFullYear() === new Date().getFullYear() ? dayMonth(d) : `${dayMonth(d)} ${d.getFullYear()}`;
+	if (day === now) return "Today";
+	if (late && day < now) {
+		// Rounded: a day across a DST change is 23 or 25 hours.
+		const days = Math.round((parseDay(now).getTime() - d.getTime()) / 86_400_000);
+		return days === 1 ? "1 day late" : `${days} days late`;
+	}
+	if (day > now && day <= addDays(now, 7)) return `${d.toLocaleDateString("en-US", { weekday: "short" })} ${d.getDate()}`;
+	// The same day a year away; as text, since the format sorts as text.
+	const year = Number(now.slice(0, 4));
+	const far = day > `${year + 1}${now.slice(4)}` || day < `${year - 1}${now.slice(4)}`;
+	return far ? `${dayMonth(d)} ${d.getFullYear()}` : dayMonth(d);
 }
 
 function toDay(d: Date): string {
@@ -51,18 +65,7 @@ export function today(): string {
 	return toDay(new Date());
 }
 
-export type DueUrgency = "overdue" | "soon" | "later";
-
-/**
- * How pressing a due day is against `now`, today by default: before it is overdue, within the next 3 days is soon,
- * so the same cut for every mark and list. The format sorts as text.
- */
-export function dueUrgency(day: string, now = today()): DueUrgency {
-	if (day < now) return "overdue";
-	return day <= addDays(now, 3) ? "soon" : "later";
-}
-
-/** The day `days` after `day`. */
+/** The day `days` after `day`; both "YYYY-MM-DD", which sorts as text. */
 export function addDays(day: string, days: number): string {
 	const d = parseDay(day);
 	d.setDate(d.getDate() + days);

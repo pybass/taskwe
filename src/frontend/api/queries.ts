@@ -72,7 +72,7 @@ export function listTags() {
 	});
 }
 
-/** The open and assigned counts, in all and per tag, for the menu and the home tab; every task write invalidates it. */
+/** The open and assigned counts, in all and per tag, for the home pages' menu and the redirect of /my; every task write invalidates it. */
 export function getTaskCounts() {
 	return queryOptions({
 		queryKey: ["tasks", "counts"],
@@ -80,7 +80,7 @@ export function getTaskCounts() {
 	});
 }
 
-/** The home page's My tasks list; under the tasks key like the counts, so every task write invalidates it. */
+/** The My tasks list; under the tasks key like the counts, so every task write invalidates it. */
 export function listMyTasks() {
 	return queryOptions({
 		queryKey: ["tasks", "mine"],
@@ -126,7 +126,7 @@ export function searchTasks(query: SearchQuery) {
 	});
 }
 
-/** The activity of the home page: the newest events over the tasks the user reads; under the tasks key, so every task write invalidates it. */
+/** The Activity page: the newest events over the tasks the user reads; under the tasks key, so every task write invalidates it. */
 export function listActivity() {
 	return queryOptions({
 		queryKey: ["tasks", "activity"],
@@ -150,7 +150,7 @@ export function listUnreadNotifications() {
 	});
 }
 
-/** How many tasks have unread notifications; the count on the Notifications tab. */
+/** How many tasks have unread notifications; the count on the Notifications menu entry. */
 export function countUnreadTasks() {
 	return queryOptions({
 		queryKey: ["notifications", "count"],

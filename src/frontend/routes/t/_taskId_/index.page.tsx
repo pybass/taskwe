@@ -17,7 +17,8 @@ import "./task-page.css";
 
 export const Route = createFileRoute("/_auth/t/$taskId")({
 	// `changes` shows the activity's events without a comment; the default keeps them hidden and stays out of the URL.
-	validateSearch: z.object({ changes: z.boolean().default(false) }),
+	// A boolean from a link, "true" from the URL.
+	validateSearch: z.object({ changes: z.union([z.boolean(), z.stringbool()]).default(false) }),
 	search: { middlewares: [stripSearchParams({ changes: false })] },
 	// `$taskId` is a positive integer in the params and links; anything else in the URL is not found.
 	params: {

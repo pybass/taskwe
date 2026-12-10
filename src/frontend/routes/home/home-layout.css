@@ -1,0 +1,80 @@
+/* The home pages: the menu in a column as wide as the header's logo block, so the search box starts over the page,
+   and the page beside it, set off by a hairline. Full width, like the header. */
+.home-layout {
+	flex: 1;
+	display: grid;
+	grid-template-columns: var(--app-menu-width) minmax(0, 1fr);
+}
+.home-menu {
+	display: flex;
+	flex-direction: column;
+	gap: 2px; /* a hairline between the hover backgrounds */
+	padding: var(--mantine-spacing-lg) var(--mantine-spacing-md);
+}
+.home-main {
+	min-width: 0;
+	padding: var(--mantine-spacing-lg) var(--mantine-spacing-xl) var(--mantine-spacing-xl);
+	border-left: 1px solid var(--mantine-color-default-border);
+}
+/* Below Mantine's `sm` the menu stacks over the page. */
+@media (max-width: 47.99em) {
+	.home-layout {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.home-main {
+		padding: var(--mantine-spacing-md);
+		border-left: 0;
+		border-top: 1px solid var(--mantine-color-default-border);
+	}
+}
+.home-menu-item {
+	display: flex;
+	align-items: center;
+	gap: var(--mantine-spacing-sm);
+	padding: calc(var(--mantine-spacing-xs) * 0.7) var(--mantine-spacing-sm);
+	border-radius: var(--mantine-radius-md);
+	color: var(--mantine-color-gray-8);
+	text-decoration: none;
+	font-size: var(--mantine-font-size-sm);
+	line-height: 1.4;
+}
+.home-menu-item:hover {
+	background: var(--mantine-color-gray-2);
+	color: var(--mantine-color-text);
+}
+/* The router marks the link of the page open. */
+.home-menu-item[data-status="active"] {
+	background: var(--mantine-color-pine-1);
+	color: var(--mantine-color-pine-9);
+	font-weight: 600;
+}
+.home-menu-label {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.home-menu-count {
+	font-variant-numeric: tabular-nums;
+}
+.home-menu-count[data-dimmed] {
+	color: var(--mantine-color-dimmed);
+	font-size: var(--mantine-font-size-xs);
+}
+/* A tag's dot centered in the width of the icons above it, so the names line up. */
+.home-menu-dot {
+	display: flex;
+	justify-content: center;
+	width: 18px; /* the size of the icons */
+}
+.home-menu-heading {
+	margin: var(--mantine-spacing-xl) var(--mantine-spacing-sm) var(--mantine-spacing-xs);
+	font-size: var(--mantine-font-size-xs);
+	font-weight: 600;
+	color: var(--mantine-color-dimmed);
+}
+.home-menu-version {
+	margin-top: auto;
+	padding: var(--mantine-spacing-xl) var(--mantine-spacing-sm) 0;
+}

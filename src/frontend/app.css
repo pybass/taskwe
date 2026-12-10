@@ -1,6 +1,12 @@
 /* The classes no one component owns: the shells a page lays its components in. main.tsx imports this file after
    Mantine's styles. Everything else is styled in the component's own file, next to it. */
 
+/* The width of the home pages' menu column; the header's logo block takes the same, so the search box starts over
+   the page beside the menu. */
+:root {
+	--app-menu-width: 15rem;
+}
+
 /* The toolbar of a list page: the tabs, and any toggle beside them. */
 .list-toolbar {
 	display: flex;

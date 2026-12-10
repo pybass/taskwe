@@ -8,7 +8,7 @@ import { Id } from "#shared/base.ts";
 // shape, over the tasks the user is a member of now: a user taken off a task's list loses its rows from view, and
 // they come back when the user is added again. Never the actor's own writes.
 
-/** How many tasks have unread events for the caller: tasks, not events. The count on the Notifications tab. */
+/** How many tasks have unread events for the caller: tasks, not events. The count on the Notifications menu entry. */
 export const UnreadCount = z.object({ tasks: z.int() });
 export type UnreadCount = z.infer<typeof UnreadCount>;
 

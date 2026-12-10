@@ -75,7 +75,7 @@ export const TaskEvent = z.object({
 export type TaskEvent = z.infer<typeof TaskEvent>;
 
 /**
- * One entry of the activity, the home page's Activity tab: an event with its task as the task is now, the fields a
+ * One entry of the activity, the Activity page: an event with its task as the task is now, the fields a
  * heading needs. The activity is the newest 300 events over the tasks the caller reads, newest first, no paging; a
  * page groups them by task.
  */
