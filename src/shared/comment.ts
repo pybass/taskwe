@@ -1,7 +1,7 @@
 // Reference file: a comment on a task, and the body that edits one.
 
 import { z } from "zod";
-import { Id, Timestamp } from "#shared/base.ts";
+import { Id, ItemNumber, Timestamp, Username } from "#shared/base.ts";
 
 /** The text of a comment: markdown, same rule as a task body in task.ts, but never empty. */
 export const CommentBody = z.string().trim().min(1).max(10_000);
@@ -15,9 +15,11 @@ export const CommentBody = z.string().trim().min(1).max(10_000);
  * current one. A comment is never deleted: a mistake is edited.
  */
 export const Comment = z.object({
-	id: Id,
 	taskId: Id,
-	authorId: Id, // never changes
+	// The key within the task: 1 for its first comment, then one more each. The task page shows it at /t/{taskId}#c{number}.
+	// A restore of an older backup may give a lost comment's number to the next new one of the task.
+	number: ItemNumber,
+	author: Username, // never changes
 	body: CommentBody,
 	createdAt: Timestamp, // the task's `updatedAt` becomes this on add
 });

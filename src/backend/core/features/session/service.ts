@@ -18,26 +18,30 @@ export class SessionService {
 	/** Start a session; null for a wrong username or password. Expired sessions of every user are deleted on the way. */
 	login(username: string, password: string): { user: User; token: string } | null {
 		const user = this.core.services.user.authenticate(username, password);
-		if (user === null) return null;
+		return user === null ? null : { user, token: this.createSession(user.username) };
+	}
+
+	/** A new session of the user, with its token. Expired sessions of every user are deleted on the way. */
+	createSession(username: string): string {
 		const token = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
 		const now = Date.now();
 		this.core.db.transaction(() => {
 			this.core.db.query("DELETE FROM sessions WHERE expires_at <= $now").run({ now: new Date(now).toISOString() });
 			this.core.db
-				.query("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($hash, $userId, $expires)")
-				.run({ hash: hashToken(token), userId: user.id, expires: new Date(now + SESSION_MS).toISOString() });
+				.query("INSERT INTO sessions (token_hash, username, expires_at) VALUES ($hash, $username, $expires)")
+				.run({ hash: hashToken(token), username, expires: new Date(now + SESSION_MS).toISOString() });
 		})();
-		return { user, token };
+		return token;
 	}
 
 	/** The user behind a live token, or null. Moves the expiry forward from now, at most once a day. */
 	getUserByToken(token: string): User | null {
 		const hash = hashToken(token);
 		const row = this.core.db
-			.query("SELECT user_id AS userId, expires_at AS expiresAt FROM sessions WHERE token_hash = $hash")
+			.query("SELECT username, expires_at AS expiresAt FROM sessions WHERE token_hash = $hash")
 			.get({ hash });
 		if (row === null) return null;
-		const session = z.object({ userId: z.int(), expiresAt: z.iso.datetime() }).parse(row);
+		const session = z.object({ username: z.string(), expiresAt: z.iso.datetime() }).parse(row);
 		const now = Date.now();
 		const expiresAt = Date.parse(session.expiresAt);
 		if (expiresAt <= now) return null;
@@ -47,7 +51,7 @@ export class SessionService {
 				.query("UPDATE sessions SET expires_at = $expires WHERE token_hash = $hash")
 				.run({ expires: new Date(now + SESSION_MS).toISOString(), hash });
 		}
-		return this.core.services.user.getUser(session.userId);
+		return this.core.services.user.getUser(session.username);
 	}
 
 	/** End the session behind the token; an unknown token is a no-op. */
@@ -82,16 +86,16 @@ export class SessionService {
 	}
 
 	/** The subscriptions of the user's live sessions, one per device that enabled push. An expired row waits for a login to be deleted, so it is skipped here. */
-	listPushSubscriptions(userId: number): PushDevice[] {
+	listPushSubscriptions(username: string): PushDevice[] {
 		return z
 			.array(z.object({ endpoint: z.string(), p256dh: z.string(), auth: z.string() }))
 			.parse(
 				this.core.db
 					.query(
 						`SELECT push_endpoint AS endpoint, push_p256dh AS p256dh, push_auth AS auth FROM sessions
-						WHERE user_id = $userId AND push_endpoint IS NOT NULL AND expires_at > $now`,
+						WHERE username = $username AND push_endpoint IS NOT NULL AND expires_at > $now`,
 					)
-					.all({ userId, now: new Date().toISOString() }),
+					.all({ username, now: new Date().toISOString() }),
 			)
 			.map(({ endpoint, p256dh, auth }) => ({ endpoint, keys: { p256dh, auth } }));
 	}
@@ -104,9 +108,9 @@ export class SessionService {
 	}
 
 	/** End the user's sessions except the one behind `keepToken`; call inside the caller's transaction. */
-	deleteOtherSessions(userId: number, keepToken: string): void {
+	deleteOtherSessions(username: string, keepToken: string): void {
 		this.core.db
-			.query("DELETE FROM sessions WHERE user_id = $userId AND token_hash <> $keep")
-			.run({ userId, keep: hashToken(keepToken) });
+			.query("DELETE FROM sessions WHERE username = $username AND token_hash <> $keep")
+			.run({ username, keep: hashToken(keepToken) });
 	}
 }

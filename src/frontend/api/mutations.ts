@@ -5,7 +5,7 @@ import type { MarkTaskRead } from "#shared/notification.ts";
 import type { PushDevice } from "#shared/push.ts";
 import { type NewTag, Tag, type TagPatch } from "#shared/tag.ts";
 import { type NewTask, Task, type TaskPatch } from "#shared/task.ts";
-import { type Credentials, type NewUser, type PasswordChange, type PasswordSet, User, type UserRename } from "#shared/user.ts";
+import { type Credentials, type NewUser, type PasswordChange, type PasswordSet, type Setup, User } from "#shared/user.ts";
 import { subscribeToPush, unsubscribeFromPush } from "../utils/push.ts";
 import { httpClient } from "./httpClient.ts";
 import { forgetSession } from "./queryClient.ts";
@@ -45,38 +45,36 @@ export function useLogout() {
 	});
 }
 
+/** Creates the first admin of an empty database and logs them in, as `useLogin` does. Refused once any user exists. */
+export function useSetup() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (input: Setup): Promise<User> => User.parse(await httpClient.post("/api/setup", input)),
+		onSuccess: (user) => {
+			queryClient.removeQueries();
+			queryClient.setQueryData(["currentUser"], user);
+		},
+	});
+}
+
 /** Changes the current user's password; nothing cached changes, and this session stays. */
 export function useChangePassword() {
 	return useMutation({ mutationFn: (input: PasswordChange) => httpClient.put("/api/me/password", input) });
 }
 
-/** Renames a user; admin only. The admin may be renaming themselves. */
-export function useRenameUser(userId: number) {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: async (input: UserRename): Promise<User> =>
-			User.parse(await httpClient.put(`/api/users/${userId}/username`, input)),
-		onSuccess: () =>
-			Promise.all([
-				queryClient.invalidateQueries({ queryKey: ["users"] }),
-				queryClient.invalidateQueries({ queryKey: ["currentUser"] }),
-			]),
-	});
-}
-
 /** Sets another user's admin flag; admin only. */
-export function useSetAdmin(userId: number) {
+export function useSetAdmin(username: string) {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: async (admin: boolean): Promise<User> =>
-			User.parse(await httpClient.put(`/api/users/${userId}/admin`, { admin })),
+		mutationFn: async (isAdmin: boolean): Promise<User> =>
+			User.parse(await httpClient.put(`/api/users/${username}/admin`, { isAdmin })),
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["users"] }),
 	});
 }
 
 /** Sets any user's password; admin only. That user is logged out everywhere. */
-export function useSetPassword(userId: number) {
-	return useMutation({ mutationFn: (input: PasswordSet) => httpClient.put(`/api/users/${userId}/password`, input) });
+export function useSetPassword(username: string) {
+	return useMutation({ mutationFn: (input: PasswordSet) => httpClient.put(`/api/users/${username}/password`, input) });
 }
 
 export function useCreateUser() {
@@ -99,20 +97,23 @@ export function useCreateTag() {
 	});
 }
 
-/** Renames, recolors, or moves the tag; a new name is renamed on every task that carries the old one. */
-export function useUpdateTag(tagId: number) {
+// A tag name may hold spaces and `/`, so a path carries it encoded.
+
+/** Renames, recolors, or moves the tag `name`; a new name is renamed on every task that carries the old one. */
+export function useUpdateTag(name: string) {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: async (patch: TagPatch): Promise<Tag> => Tag.parse(await httpClient.patch(`/api/tags/${tagId}`, patch)),
+		mutationFn: async (patch: TagPatch): Promise<Tag> =>
+			Tag.parse(await httpClient.patch(`/api/tags/${encodeURIComponent(name)}`, patch)),
 		onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: ["tags"] }), invalidateTaskQueries(queryClient)]),
 	});
 }
 
-/** Takes the tag off the list; the tasks keep its name, shown in grey. */
+/** Takes the tag of the name given off the list; the tasks keep its name, shown in grey. */
 export function useDeleteTag() {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: (tagId: number) => httpClient.delete(`/api/tags/${tagId}`),
+		mutationFn: (name: string) => httpClient.delete(`/api/tags/${encodeURIComponent(name)}`),
 		onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: ["tags"] }), invalidateTaskQueries(queryClient)]),
 	});
 }
@@ -130,12 +131,12 @@ export function useCreateTask() {
  * task's own queries are only marked stale: their refetch would fail, and the failed task query unmounts the page
  * before the per-call `onSuccess` runs.
  */
-export function useUpdateTask(task: Task, callerId: number) {
+export function useUpdateTask(task: Task, caller: string) {
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: async (patch: TaskPatch): Promise<Task> => Task.parse(await httpClient.patch(`/api/tasks/${task.id}`, patch)),
 		onSuccess: (updated) => {
-			if (updated.members.some((member) => member.userId === callerId)) return invalidateTaskQueries(queryClient);
+			if (updated.members.some((member) => member.username === caller)) return invalidateTaskQueries(queryClient);
 			return Promise.all([
 				queryClient.invalidateQueries({ queryKey: ["tasks", task.id], refetchType: "none" }),
 				queryClient.invalidateQueries({ queryKey: ["tasks"], predicate: (query) => query.queryKey[1] !== task.id }),
@@ -203,12 +204,12 @@ export function useRemoveRepeatDone(task: Task) {
 	});
 }
 
-/** Replaces the comment's text; the task's `updatedAt` moves, so its queries go stale like on a task write. */
-export function useUpdateComment(commentId: number) {
+/** Replaces the text of comment `number` of the task; the task's `updatedAt` moves, so its queries go stale like on a task write. */
+export function useUpdateComment(taskId: number, number: number) {
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: async (patch: CommentPatch): Promise<Comment> =>
-			Comment.parse(await httpClient.patch(`/api/comments/${commentId}`, patch)),
+			Comment.parse(await httpClient.patch(`/api/tasks/${taskId}/comments/${number}`, patch)),
 		onSuccess: () => invalidateTaskQueries(queryClient),
 	});
 }

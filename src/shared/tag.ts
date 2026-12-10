@@ -1,12 +1,18 @@
 // Reference file: a tag, the bodies that create and change tags, and the order both sides show.
 
 import { z } from "zod";
-import { Id, Timestamp } from "#shared/base.ts";
+import { Timestamp } from "#shared/base.ts";
 
 /** `#rrggbb`, lowercase hex. */
 const TagColor = z.string().regex(/^#[0-9a-f]{6}$/);
 
-export const TagName = z.string().trim().min(1).max(32);
+export const TagName = z
+	.string()
+	.trim()
+	.min(1)
+	.max(32)
+	// A URL drops `.` and `..` as path segments, even encoded, so the tag's path could not reach such a name.
+	.refine((name) => name !== "." && name !== "..", "`.` and `..` cannot name a tag");
 
 /**
  * A named, colored tag, like a GitHub issue label. Tags are the whole organization of the tasks: an area of life
@@ -21,8 +27,8 @@ export const TagName = z.string().trim().min(1).max(32);
  * There is no priority field: tags such as `urgent` or `low`, put first, do that.
  */
 export const Tag = z.object({
-	id: Id,
-	name: TagName, // unique, exact match
+	// The key, unique, exact match. Any text but `.` and `..`, spaces and `/` included: a path that names a tag encodes it.
+	name: TagName,
 	color: TagColor,
 	// The place in every list and on every task: smaller first, ties by name. Any integer; typed by the admin.
 	position: z.int(),

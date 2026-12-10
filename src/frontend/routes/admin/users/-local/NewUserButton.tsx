@@ -13,15 +13,21 @@ type FormProps = { pending: boolean; error: Error | null; onSubmit: (input: NewU
 function NewUserForm({ pending, error, onSubmit }: FormProps) {
 	const form = useForm({
 		mode: "uncontrolled",
-		initialValues: { username: "", password: "", admin: false },
+		initialValues: { username: "", password: "", isAdmin: false },
 		validate: zodResolver(NewUser),
 	});
 	return (
 		<form onSubmit={form.onSubmit(onSubmit)}>
 			<Stack>
-				<TextInput label="Username" autoComplete="off" data-autofocus {...form.getInputProps("username")} />
+				<TextInput
+					label="Username"
+					description="Cannot be changed later."
+					autoComplete="off"
+					data-autofocus
+					{...form.getInputProps("username")}
+				/>
 				<PasswordInput label="Password" autoComplete="new-password" {...form.getInputProps("password")} />
-				<Checkbox label="Admin" {...form.getInputProps("admin", { type: "checkbox" })} />
+				<Checkbox label="Admin" {...form.getInputProps("isAdmin", { type: "checkbox" })} />
 				<ErrorMessage error={error} />
 				<Group justify="flex-end">
 					<Button type="submit" loading={pending}>

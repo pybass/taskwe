@@ -27,7 +27,7 @@ export function TagTable({ tags }: { tags: Tag[] }) {
 					</Table.Thead>
 					<Table.Tbody>
 						{tags.map((tag) => (
-							<Table.Tr key={tag.id}>
+							<Table.Tr key={tag.name}>
 								<Table.Td>
 									<Text span size="sm" c="dimmed" ff="monospace">
 										{tag.position}
@@ -48,7 +48,7 @@ export function TagTable({ tags }: { tags: Tag[] }) {
 											title="Delete tag"
 											message={`Delete the tag "${tag.name}"? The tasks keep the name, in grey.`}
 											onConfirm={() =>
-												deleteMutation.mutate(tag.id, {
+												deleteMutation.mutate(tag.name, {
 													onSuccess: () => notifications.show({ message: "Tag deleted", color: "green" }),
 													onError: (error) => notifications.show({ message: error.message, color: "red" }),
 												})

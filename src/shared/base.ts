@@ -7,14 +7,19 @@ import { z } from "zod";
 //   SQLite is parsed with the same schemas, so a value that leaves core has passed them.
 // - A limit counts characters of the trimmed text where a field says it is trimmed.
 
+// Keys: a task and an event are an id; a user is its username, a tag its name, and a comment its task and its
+// `number`. Guessable keys are fine: access is decided by membership, never by secrecy.
+
 /**
- * An id: the INTEGER PRIMARY KEY of a row, never reused after a delete. Ids are the keys in the API too. Guessable ids
- * are fine: access is decided by membership, never by secrecy.
- * The field `id` exists only on an object that is a row of its table, in full or picked: `Task`, `Tag`, `User`...
- * Every other field, parameter, or variable holding an id is named after its entity: `taskId`, `tagId`, never a
- * bare `id`. So an object that is not a row, such as a change in an event, says which table its id names.
+ * An id: the INTEGER PRIMARY KEY of a task or an event, unique over the whole table and never reused after a delete.
+ * The field `id` exists only on an object that is a row of its table, in full or picked: `Task`, `TaskEvent`. Every
+ * other field, parameter, or variable holding an id is named after its entity: `taskId`, `eventId`, never a bare
+ * `id`. So an object that is not a row, such as a change in an event, says which table its id names.
  */
 export const Id = z.int();
+
+/** A number within its parent, from 1: a comment's within its task. Unique only together with the parent's id. */
+export const ItemNumber = z.int().min(1);
 
 /** ISO 8601 in UTC, set by the server. */
 export const Timestamp = z.iso.datetime();
@@ -23,12 +28,14 @@ export const Timestamp = z.iso.datetime();
 export const Day = z.iso.date();
 
 /**
- * A name fit for a URL, used for a username. Trimmed; 1–32 characters of lowercase letters and digits, with single
- * hyphens between them, as in `alice-smith`.
+ * A user's key and name, fit for a URL. Trimmed; 1–32 characters of lowercase letters and digits, with single hyphens
+ * between them, as in `alice-smith`. Never `none`, which the task list's assignee filter uses for "unassigned". A
+ * field that names a user is named by the role the user holds, `author`, `assignee`, `actor`, else `username`.
  */
-export const Slug = z
+export const Username = z
 	.string()
 	.trim()
 	.min(1)
 	.max(32)
-	.regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+	.regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+	.refine((username) => username !== "none", "`none` is reserved");

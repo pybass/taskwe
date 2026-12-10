@@ -3,14 +3,14 @@ import type { User } from "#shared/user.ts";
 import { Username } from "@/components/Username.tsx";
 
 type Props<P> = Omit<P, "data" | "renderOption"> & {
-	/** The users to offer, in the order shown; a value is the user's id as a string. */
+	/** The users to offer, in the order shown; a value is the username. */
 	users: User[];
-	/** Entries before the users, such as "Me" or "Unassigned", shown as plain text; their values must not repeat a user's id. */
+	/** Entries before the users, such as "Me" or "Unassigned", shown as plain text; their values must not be a username. */
 	before?: ComboboxItem[];
 };
 
 function toData(users: User[], before: ComboboxItem[]): ComboboxItem[] {
-	return [...before, ...users.map((user) => ({ value: String(user.id), label: user.username }))];
+	return [...before, ...users.map((user) => ({ value: user.username, label: user.username }))];
 }
 
 /** A user picker: each option is the `Username` mark. The closed field shows the bare name, as Mantine's Select does. */
@@ -43,6 +43,5 @@ export function UserMultiSelect({ users, ...props }: Omit<Props<MultiSelectProps
 }
 
 function UserOption({ users, value, label }: { users: User[]; value: string; label: string }) {
-	const user = users.find((user) => String(user.id) === value);
-	return user === undefined ? <span>{label}</span> : <Username userId={user.id} />;
+	return users.some((user) => user.username === value) ? <Username username={value} /> : <span>{label}</span>;
 }

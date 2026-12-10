@@ -4,6 +4,7 @@ import { index, layout, rootRoute, route } from "@tanstack/virtual-file-routes";
 // is not a route, so -shared/ and -local/ folders can sit next to the pages.
 export const routes = rootRoute("root.layout.tsx", [
 	route("/login", "login.page.tsx"),
+	route("/setup", "setup.page.tsx"),
 	layout("auth", "auth/layout.tsx", [
 		index("home/index.page.tsx"),
 		route("/tasks", "tasks/index.page.tsx"),

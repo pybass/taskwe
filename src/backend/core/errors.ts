@@ -6,7 +6,7 @@ export class CoreError extends Error {
 	}
 }
 
-/** A record was asked for by id, slug, or number and does not exist. */
+/** A record was asked for by id, username, name, or number and does not exist. */
 export class NotFoundError extends CoreError {}
 
 /** The operation would break a rule of the model. */

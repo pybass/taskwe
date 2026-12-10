@@ -1,7 +1,7 @@
 // Reference file: the events of a task, one per write, each carrying the changes of that write as one object.
 
 import { z } from "zod";
-import { Day, Id, Timestamp } from "#shared/base.ts";
+import { Day, Id, ItemNumber, Timestamp, Username } from "#shared/base.ts";
 import { CommentBody } from "#shared/comment.ts";
 import { TagName } from "#shared/tag.ts";
 import { RepeatDays, RepeatDone, Task, TaskBody, TaskMember, TaskTitle } from "#shared/task.ts";
@@ -15,7 +15,7 @@ const Change = <T extends z.ZodType>(value: T) => z.object({ from: value, to: va
  * past-participle key holds something that happened. Tags are names, a snapshot: a page looks the name up in the tag
  * list of the moment for a color, and a renamed or deleted tag shows as plain text.
  * - Every change of a task, its members, its tags, its dones, or its comments writes an event, so the rows of
- *   `tasks`, `task_members`, `task_tags`, `repeat_dones`, and `comments` can be rebuilt from the events alone: start
+ *   `tasks`, `task_members`, `task_tags`, `task_dones`, and `task_comments` can be rebuilt from the events alone: start
  *   from `created`, then apply each event's keys in id order as its action's shape says. The author and the creation
  *   time of a task or a comment are the actor and the time of the event that made it.
  * - Every event moves the task's `updatedAt` to its time, so `updatedAt` is the time of the newest event.
@@ -29,7 +29,7 @@ export const TaskChanges = z.discriminatedUnion("action", [
 		action: z.literal("created"),
 		title: TaskTitle,
 		body: TaskBody,
-		assigneeId: Id.nullable(),
+		assignee: Username.nullable(),
 		members: z.array(TaskMember),
 		tags: z.array(TagName),
 		dueDate: Day.nullable(),
@@ -38,24 +38,24 @@ export const TaskChanges = z.discriminatedUnion("action", [
 	// `Api.updateTask`: the keys of the parts of the patch that differ from the task, then the done and the comment
 	// when the patch has them. At least one key besides `action`: a patch that changes nothing is rejected before the
 	// write. A done writes `dueDate` only when the day differs; the event's id is the done's `eventId` in `repeatDones`.
-	// A member list that clears the assignee writes `assigneeId` too.
+	// A member list that clears the assignee writes `assignee` too.
 	z.object({
 		action: z.literal("updated"),
 		closedAt: Change(Timestamp.nullable()).optional(), // `to` set: closed; null: reopened, `from` says when it was closed
 		title: Change(TaskTitle).optional(),
 		body: Change(TaskBody).optional(),
-		assigneeId: Change(Id.nullable()).optional(),
-		members: Change(z.array(TaskMember)).optional(), // the whole lists, sorted by user id
+		assignee: Change(Username.nullable()).optional(),
+		members: Change(z.array(TaskMember)).optional(), // the whole lists, sorted by username
 		dueDate: Change(Day.nullable()).optional(),
 		tags: z.object({ added: z.array(TagName), removed: z.array(TagName) }).optional(), // not both empty
 		repeatDays: Change(RepeatDays.nullable()).optional(), // null drops the dones too; their events stay
 		repeatDoneRecorded: z.literal(true).optional(), // the done is the event: its id, actor, and time
-		commentAdded: z.object({ commentId: Id, body: CommentBody }).optional(), // the row's id and the text as written
+		commentAdded: z.object({ number: ItemNumber, body: CommentBody }).optional(), // the comment's number and the text as written
 	}),
 	// `Api.removeRepeatDone`: the done as it was.
 	z.object({ action: z.literal("repeatDoneRemoved"), done: RepeatDone }),
-	// `Api.updateComment`.
-	z.object({ action: z.literal("commentUpdated"), commentId: Id, body: Change(CommentBody) }),
+	// `Api.updateComment`: the comment's number within the task.
+	z.object({ action: z.literal("commentUpdated"), number: ItemNumber, body: Change(CommentBody) }),
 ]);
 export type TaskChanges = z.infer<typeof TaskChanges>;
 
@@ -63,12 +63,12 @@ export type TaskChanges = z.infer<typeof TaskChanges>;
  * One write of a task, immutable, written in the same transaction as the change with the write's time; a write that
  * changes nothing writes no event. Read by a member of the task, oldest first by id, no paging. The record of a task
  * is its row plus its events. A comment is shown only through its events: its text as written in `commentAdded`,
- * the current one in the last `commentUpdated` with its id.
+ * the current one in the last `commentUpdated` with its number.
  */
 export const TaskEvent = z.object({
-	id: Id, // the order within a task, and the key of the done it recorded
+	id: Id, // one order over every task, and the key of the done it recorded
 	taskId: Id,
-	actorId: Id,
+	actor: Username,
 	changes: TaskChanges,
 	createdAt: Timestamp, // the write's time; the clock may step back, so the order is the id
 });

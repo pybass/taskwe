@@ -16,7 +16,7 @@ export const Route = createFileRoute("/_auth")({
 		if (currentUser === null) throw redirect({ to: "/login", search: { redirect: location.href } });
 		return { currentUser };
 	},
-	// Every page shows a login for a user id or tag badges, and the header's tasks menu shows the tags with the task
+	// Every page shows users in pickers or tag badges, and the header's tasks menu shows the tags with the task
 	// counts, so all three load here, once for every page.
 	loader: async ({ context }) => {
 		await Promise.all([
@@ -40,7 +40,7 @@ function AuthLayout() {
 	const navigate = useNavigate();
 	const href = useLocation({ select: (location) => location.href });
 	// The user query never goes stale, so this is the one call of /api/me per open of the app: it renews the cookie and
-	// shows a rename or an admin flag change. Offline it fails and the cached user stays. A user restored from the
+	// shows an admin flag change. Offline it fails and the cached user stays. A user restored from the
 	// persisted copy is older than this page load; one beforeLoad just fetched is not, and is not fetched again.
 	useEffect(() => {
 		const state = queryClient.getQueryState(["currentUser"]);

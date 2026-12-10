@@ -1,17 +1,17 @@
-// Reference file: a user, the login body, and the create body.
+// Reference file: a user, the login body, the create body, and the setup of the first admin.
 
 import { z } from "zod";
-import { Id, Slug, Timestamp } from "#shared/base.ts";
+import { Timestamp, Username } from "#shared/base.ts";
 
 /**
- * A username and a password. There is no self-registration: only an admin adds users. Every user sees the list of
- * all users. The app never deletes a user, so a task or a comment always has its author; only a script can. This is
- * the row without the password hash, which is never sent.
+ * A username and a password. There is no self-registration: only an admin adds users, apart from the first admin made
+ * at setup, see `Setup`. Every user sees the list of all users. The app never renames or deletes a user, so a task or
+ * a comment always has its author; only a script can, with both apps stopped, see schema.sql. This is the row without
+ * the password hash, which is never sent.
  */
 export const User = z.object({
-	id: Id,
-	username: Slug, // unique; shown as the user's name everywhere. Only an admin renames it, see `UserRename`
-	admin: z.boolean(), // no role in any task: the admin pages, users, tags, and backups
+	username: Username, // the key; shown as the user's name everywhere; the same person has the same username in aiwe
+	isAdmin: z.boolean(), // no role in any task: the admin pages, users, tags, and backups
 	createdAt: Timestamp,
 });
 export type User = z.infer<typeof User>;
@@ -32,11 +32,25 @@ export type Credentials = z.infer<typeof Credentials>;
 
 /** The create body, admin only. A taken username is rejected. */
 export const NewUser = z.object({
-	username: Slug,
+	username: Username,
 	password: Password,
-	admin: z.boolean().default(false),
+	isAdmin: z.boolean().default(false),
 });
 export type NewUser = z.infer<typeof NewUser>;
+
+/**
+ * Whether the database has no user yet: then the app opens `/setup` instead of the login. Anyone may read it, logged
+ * in or not.
+ */
+export const SetupState = z.object({ needed: z.boolean() });
+export type SetupState = z.infer<typeof SetupState>;
+
+/**
+ * The setup body: the first user, an admin, who is logged in at once. Anyone may send it, but only while the database
+ * has no user; after that it is rejected. Whoever opens a fresh server first becomes its admin.
+ */
+export const Setup = NewUser.omit({ isAdmin: true });
+export type Setup = z.infer<typeof Setup>;
 
 /**
  * The body a user sends to change their own password. `currentPassword` must match the password in force; a mismatch
@@ -48,12 +62,8 @@ export const PasswordChange = z.object({
 });
 export type PasswordChange = z.infer<typeof PasswordChange>;
 
-/** The body an admin sends to rename a user. The new username must be free, else rejected. Sessions stay. */
-export const UserRename = z.object({ username: Slug });
-export type UserRename = z.infer<typeof UserRename>;
-
 /** The body that sets a user's admin flag. Admin only; an admin cannot clear their own, see `Api.setAdmin`. */
-export const AdminFlag = z.object({ admin: z.boolean() });
+export const AdminFlag = z.object({ isAdmin: z.boolean() });
 export type AdminFlag = z.infer<typeof AdminFlag>;
 
 /** The body an admin sends to set any user's password. No current password: this is the recovery path. */

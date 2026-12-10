@@ -27,7 +27,7 @@ function Property({ label, children }: { label: string; children: ReactNode }) {
 export function TaskProperties({ task }: { task: Task }) {
 	const [expanded, setExpanded] = useState(false);
 	// "Unassigned" is a state worth a glance, so it stays on the short line like a name.
-	const assignee = <Username userId={task.assigneeId} assignee />;
+	const assignee = <Username username={task.assignee} assignee />;
 	const dueDate =
 		task.dueDate === null && task.repeatDays === null ? undefined : (
 			<>
@@ -61,14 +61,14 @@ export function TaskProperties({ task }: { task: Task }) {
 			{dueDate !== undefined && <Property label="Due date">{dueDate}</Property>}
 			{task.repeatDones[0] !== undefined && (
 				<Property label="Last done">
-					{formatShortDate(task.repeatDones[0].doneAt)} by <Username userId={task.repeatDones[0].actorId} />
+					{formatShortDate(task.repeatDones[0].doneAt)} by <Username username={task.repeatDones[0].actor} />
 				</Property>
 			)}
 			<Property label="Members">
 				<Stack gap={2}>
 					{task.members.map((member) => (
-						<span key={member.userId}>
-							<Username userId={member.userId} />
+						<span key={member.username}>
+							<Username username={member.username} />
 							<Text span inherit c="dimmed">
 								{" "}
 								{member.role}
@@ -78,7 +78,7 @@ export function TaskProperties({ task }: { task: Task }) {
 				</Stack>
 			</Property>
 			<Property label="Author">
-				<Username userId={task.authorId} />
+				<Username username={task.author} />
 			</Property>
 			{/* No status row: the title shows it. The times go in the order they happen; closing is an update, so Closed
 			    never comes after Updated. */}

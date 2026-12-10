@@ -60,20 +60,20 @@ export class PushService {
 	}
 
 	/**
-	 * Send the write of `changes` on task `taskId` by `actorId` to every subscribed device of each of `userIds`, the
+	 * Send the write of `changes` on task `taskId` by `actor` to every subscribed device of each of `usernames`, the
 	 * users the write notified. Call after the transaction committed, without awaiting: the task row and the unread
 	 * rows are read at once, and the sends run on their own. Never rejects: a failed push is logged, since the write
 	 * is done and nobody waits for the push, and a 404 or 410 forgets the subscription.
 	 */
-	async sendTaskPush(actorId: number, taskId: number, changes: TaskChanges, userIds: number[]): Promise<void> {
-		if (userIds.length === 0) return;
+	async sendTaskPush(actor: string, taskId: number, changes: TaskChanges, usernames: string[]): Promise<void> {
+		if (usernames.length === 0) return;
 		const title = `#${taskId} ${this.core.services.task.getTask(taskId).title}`;
-		const body = `${this.core.services.user.getUser(actorId).username} ${describe(changes)}`;
+		const body = `${actor} ${describe(changes)}`;
 		const vapidDetails = { subject: this.core.siteUrl, ...this.getVapidKeys() };
-		const sends = userIds.flatMap((userId) => {
-			const subscriptions = this.core.services.session.listPushSubscriptions(userId);
+		const sends = usernames.flatMap((username) => {
+			const subscriptions = this.core.services.session.listPushSubscriptions(username);
 			if (subscriptions.length === 0) return [];
-			const unread = this.core.services.notification.countUnreadTasks(userId);
+			const unread = this.core.services.notification.countUnreadTasks(username);
 			const payload: PushPayload = { taskId, title, body, unread };
 			return subscriptions.map((subscription) => ({ subscription, payload: JSON.stringify(payload) }));
 		});

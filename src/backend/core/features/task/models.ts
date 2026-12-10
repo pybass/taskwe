@@ -5,14 +5,14 @@ import { jsonText } from "../../db/json.ts";
 
 /** The tag names of the task `taskId` as one JSON array, sorted; '[]' for none. `taskId` is a column reference. */
 export function tagsJson(taskId: string): string {
-	return `(SELECT json_group_array(name ORDER BY name) FROM task_tags WHERE task_id = ${taskId})`;
+	return `(SELECT json_group_array(tag ORDER BY tag) FROM task_tags WHERE task_id = ${taskId})`;
 }
 
 /**
- * The tasks `$userId` is a member of, any role, as a subquery of task ids: `tasks.id IN (${READABLE_TASKS})`. Every
+ * The tasks `$username` is a member of, any role, as a subquery of task ids: `tasks.id IN (${READABLE_TASKS})`. Every
  * read over many tasks limits itself with it.
  */
-export const READABLE_TASKS = "SELECT task_id FROM task_members WHERE user_id = $userId";
+export const READABLE_TASKS = "SELECT task_id FROM task_members WHERE username = $username";
 
 /**
  * The columns of a task row aliased to the JSON names, with its members, its tags, its dones, and its comment count
@@ -20,13 +20,13 @@ export const READABLE_TASKS = "SELECT task_id FROM task_members WHERE user_id = 
  * read.
  */
 export const TASK_COLUMNS = `id, title, body, closed_at AS closedAt, due_date AS dueDate,
-	assignee_id AS assigneeId, author_id AS authorId, created_at AS createdAt, updated_at AS updatedAt,
-	(SELECT json_group_array(json_object('userId', user_id, 'role', role) ORDER BY user_id)
+	assignee, author, created_at AS createdAt, updated_at AS updatedAt,
+	(SELECT json_group_array(json_object('username', username, 'role', role) ORDER BY username)
 		FROM task_members WHERE task_id = tasks.id) AS members,
 	${tagsJson("tasks.id")} AS tags, repeat_days AS repeatDays,
-	(SELECT json_group_array(json_object('eventId', event_id, 'doneAt', done_at, 'actorId', actor_id) ORDER BY event_id DESC)
-		FROM repeat_dones WHERE task_id = tasks.id) AS repeatDones,
-	(SELECT count(*) FROM comments WHERE task_id = tasks.id) AS commentCount`;
+	(SELECT json_group_array(json_object('eventId', event_id, 'doneAt', done_at, 'actor', actor) ORDER BY event_id DESC)
+		FROM task_dones WHERE task_id = tasks.id) AS repeatDones,
+	(SELECT count(*) FROM task_comments WHERE task_id = tasks.id) AS commentCount`;
 
 /** A row of `TASK_COLUMNS`; `members`, `tags`, and `repeatDones` are JSON text. */
 export const TaskRow = Task.extend({
@@ -40,7 +40,10 @@ export function normalizeTags(tags: Iterable<string>): string[] {
 	return [...new Set(tags)].sort();
 }
 
-/** A member list as the API and the events carry it: sorted by user id, so two equal lists compare equal. */
+/**
+ * A member list as the API and the events carry it: sorted by username, so two equal lists compare equal. The order
+ * is SQLite's, by code point, as `ORDER BY username` in `TASK_COLUMNS` gives it.
+ */
 export function normalizeMembers(members: TaskMember[]): TaskMember[] {
-	return [...members].sort((a, b) => a.userId - b.userId);
+	return [...members].sort((a, b) => (a.username < b.username ? -1 : a.username > b.username ? 1 : 0));
 }

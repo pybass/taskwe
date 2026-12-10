@@ -6,14 +6,14 @@ import { Username } from "@/components/Username.tsx";
 import { formatShortDate } from "@/utils/format.ts";
 
 /** One text a record had, with the event that set it. */
-type Version = { eventId: number; actorId: number; at: string; body: string };
+type Version = { eventId: number; actor: string; at: string; body: string };
 
 /** Every text a record had, newest first: `textOf` reads the text an event set on it, undefined for any other event. */
 function versionsOf(events: TaskEvent[], textOf: (event: TaskEvent) => string | undefined): Version[] {
 	return events
 		.flatMap((event) => {
 			const body = textOf(event);
-			return body === undefined ? [] : [{ eventId: event.id, actorId: event.actorId, at: event.createdAt, body }];
+			return body === undefined ? [] : [{ eventId: event.id, actor: event.actor, at: event.createdAt, body }];
 		})
 		.reverse();
 }
@@ -25,12 +25,12 @@ export function bodyVersions(events: TaskEvent[]): Version[] {
 	);
 }
 
-/** A comment's versions: its text as written, then each edit's result; the first is its author and date. */
-export function commentVersions(events: TaskEvent[], commentId: number): Version[] {
+/** A comment's versions, by its number in the task: its text as written, then each edit's result; the first is its author and date. */
+export function commentVersions(events: TaskEvent[], number: number): Version[] {
 	return versionsOf(events, ({ changes }) =>
-		changes.action === "updated" && changes.commentAdded?.commentId === commentId
+		changes.action === "updated" && changes.commentAdded?.number === number
 			? changes.commentAdded.body
-			: changes.action === "commentUpdated" && changes.commentId === commentId
+			: changes.action === "commentUpdated" && changes.number === number
 				? changes.body.to
 				: undefined,
 	);
@@ -53,7 +53,7 @@ export function TextHistoryLink({ versions, title, text, emptyText }: Props) {
 						<Paper key={version.eventId} p="sm" withBorder>
 							<Group gap="sm" align="center" mb={4}>
 								<Text size="sm">
-									<Username userId={version.actorId} />
+									<Username username={version.actor} />
 								</Text>
 								<Text size="xs" c="dimmed">
 									{index === versions.length - 1 ? "created" : "edited"} {formatShortDate(version.at)}

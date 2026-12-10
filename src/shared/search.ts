@@ -1,7 +1,7 @@
 // Reference file: a text search over the tasks, its query and its answer.
 
 import { z } from "zod";
-import { Id } from "#shared/base.ts";
+import { ItemNumber, Username } from "#shared/base.ts";
 import { TagName } from "#shared/tag.ts";
 import { Task } from "#shared/task.ts";
 
@@ -37,12 +37,12 @@ export const Snippet = z.array(SnippetPart);
 /**
  * Where a result was found, the best place first: `title`, every word in the title; `body`, every word in the title
  * and the body together, with the body's snippet; `comment`, the rest, with the snippet of the comment that matches
- * the most words, the newest of equals. A comment is shown at /t/{taskId}#c{commentId}.
+ * the most words, the newest of equals. A comment is shown at /t/{taskId}#c{number}.
  */
 export const SearchFound = z.discriminatedUnion("in", [
 	z.object({ in: z.literal("title") }),
 	z.object({ in: z.literal("body"), snippet: Snippet }),
-	z.object({ in: z.literal("comment"), snippet: Snippet, commentId: Id, authorId: Id }),
+	z.object({ in: z.literal("comment"), snippet: Snippet, number: ItemNumber, author: Username }),
 ]);
 export type SearchFound = z.infer<typeof SearchFound>;
 

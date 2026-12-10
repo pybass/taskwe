@@ -31,29 +31,30 @@ export function TaskForm({ initialTags, submitLabel, pending, error, onSubmit }:
 	const users = api.cache.useUsers();
 	const currentUser = api.cache.useCurrentUser();
 	const tagNames = api.cache.useTags().map((tag) => tag.name);
-	// The assignee id is a string here and a number on submit. The schema check skips it, the members, and the due
-	// date, which live outside the form: their editors are controlled.
+	// The schema check skips the assignee, the members, and the due date, which live outside the form or are checked
+	// against the members: their editors are controlled.
 	const form = useForm({
 		mode: "uncontrolled",
-		initialValues: { title: "", body: "", assigneeId: String(currentUser.id) as string | null, tags: initialTags },
-		validate: zodResolver(NewTask.omit({ dueDate: true, assigneeId: true, repeatDays: true, members: true })),
+		initialValues: { title: "", body: "", assignee: currentUser.username as string | null, tags: initialTags },
+		validate: zodResolver(NewTask.omit({ dueDate: true, assignee: true, repeatDays: true, members: true })),
 	});
-	const [members, setMembers] = useState<TaskMember[]>([{ userId: currentUser.id, role: "manager" }]);
+	const [members, setMembers] = useState<TaskMember[]>([{ username: currentUser.username, role: "manager" }]);
 	const [dueDate, setDueDate] = useState<DueDateValue>({ dueDate: null, invalidDay: false, repeatDays: null });
 	const [dueDateError, setDueDateError] = useState<string | undefined>(undefined);
 	// Picking an assignee or adding a person ticks them; the user may untick. Never the user: the picker does not show them.
-	const [notifyUserIds, setNotifyUserIds] = useState<number[]>([]);
-	const tick = (userId: number) => {
-		if (userId !== currentUser.id) setNotifyUserIds((userIds) => (userIds.includes(userId) ? userIds : [...userIds, userId]));
+	const [notify, setNotify] = useState<string[]>([]);
+	const tick = (username: string) => {
+		if (username !== currentUser.username)
+			setNotify((usernames) => (usernames.includes(username) ? usernames : [...usernames, username]));
 	};
-	form.watch("assigneeId", ({ value }) => {
-		if (value !== null) tick(Number(value));
+	form.watch("assignee", ({ value }) => {
+		if (value !== null) tick(value);
 	});
-	const assignable = (list: TaskMember[]) => list.filter((member) => member.role !== "viewer").map((member) => member.userId);
+	const assignable = (list: TaskMember[]) => list.filter((member) => member.role !== "viewer").map((member) => member.username);
 	const changeMembers = (next: TaskMember[]) => {
-		for (const member of next) if (!members.some((old) => old.userId === member.userId)) tick(member.userId);
-		const assigneeId = form.getValues().assigneeId;
-		if (assigneeId !== null && !assignable(next).includes(Number(assigneeId))) form.setFieldValue("assigneeId", null);
+		for (const member of next) if (!members.some((old) => old.username === member.username)) tick(member.username);
+		const assignee = form.getValues().assignee;
+		if (assignee !== null && !assignable(next).includes(assignee)) form.setFieldValue("assignee", null);
 		setMembers(next);
 	};
 	return (
@@ -72,11 +73,10 @@ export function TaskForm({ initialTags, submitLabel, pending, error, onSubmit }:
 					onSubmit({
 						...values,
 						dueDate: dueDate.dueDate,
-						assigneeId: values.assigneeId === null ? null : Number(values.assigneeId),
 						// The server makes the author a manager whatever the list says, so the list carries the others.
-						members: members.filter((member) => member.userId !== currentUser.id),
+						members: members.filter((member) => member.username !== currentUser.username),
 						repeatDays: repeatDays === null ? null : repeatDays.data,
-						notifyUserIds: notifyUserIds.filter((userId) => members.some((member) => member.userId === userId)),
+						notify: notify.filter((username) => members.some((member) => member.username === username)),
 					});
 				})}
 			>
@@ -87,15 +87,15 @@ export function TaskForm({ initialTags, submitLabel, pending, error, onSubmit }:
 						<TagMultiSelect key={form.key("tags")} label="Tags" names={tagNames} {...form.getInputProps("tags")} />
 					)}
 					<Input.Wrapper label="Members" description="Who sees the task. Only they find it, in lists and in search.">
-						<TaskMembersEditor value={members} onChange={changeMembers} lockedUserId={currentUser.id} />
+						<TaskMembersEditor value={members} onChange={changeMembers} locked={currentUser.username} />
 					</Input.Wrapper>
 					<UserSelect
-						key={form.key("assigneeId")}
+						key={form.key("assignee")}
 						label="Assignee"
 						placeholder="Nobody"
-						users={users.filter((user) => assignable(members).includes(user.id))}
+						users={users.filter((user) => assignable(members).includes(user.username))}
 						clearable
-						{...form.getInputProps("assigneeId")}
+						{...form.getInputProps("assignee")}
 					/>
 					<DueDateField
 						value={dueDate}
@@ -107,7 +107,7 @@ export function TaskForm({ initialTags, submitLabel, pending, error, onSubmit }:
 					/>
 					<ErrorMessage error={error} />
 					<Group gap="xs" wrap="nowrap">
-						<NotifyUsersPicker members={members} value={notifyUserIds} onChange={setNotifyUserIds} />
+						<NotifyUsersPicker members={members} value={notify} onChange={setNotify} />
 						<Button type="submit" loading={pending} ml="auto" style={{ flexShrink: 0 }}>
 							{submitLabel}
 						</Button>

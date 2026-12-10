@@ -7,9 +7,9 @@ import "./notify-users-picker.css";
 type Props = {
 	/** The member list the task will have after the write. */
 	members: TaskMember[];
-	/** Members other than the current user; an id outside `members` is not shown, and the form drops it on send. */
-	value: number[];
-	onChange: (userIds: number[]) => void;
+	/** Usernames of members other than the current user; a name outside `members` is not shown, and the form drops it on send. */
+	value: string[];
+	onChange: (usernames: string[]) => void;
 };
 
 /**
@@ -23,9 +23,9 @@ export function NotifyUsersPicker({ members, value, onChange }: Props) {
 	const currentUser = api.cache.useCurrentUser();
 	const users = api.cache
 		.useUsers()
-		.filter((user) => user.id !== currentUser.id && members.some((member) => member.userId === user.id));
+		.filter((user) => user.username !== currentUser.username && members.some((member) => member.username === user.username));
 	if (users.length === 0) return null;
-	const picked = users.filter((user) => value.includes(user.id));
+	const picked = users.filter((user) => value.includes(user.username));
 	return (
 		<Popover position="top-start" shadow="md">
 			<Popover.Target>
@@ -40,10 +40,10 @@ export function NotifyUsersPicker({ members, value, onChange }: Props) {
 				)}
 			</Popover.Target>
 			<Popover.Dropdown>
-				<Checkbox.Group value={value.map(String)} onChange={(userIds) => onChange(userIds.map(Number))}>
+				<Checkbox.Group value={value} onChange={onChange}>
 					<Stack gap="xs">
 						{users.map((user) => (
-							<Checkbox key={user.id} size="sm" value={String(user.id)} label={user.username} />
+							<Checkbox key={user.username} size="sm" value={user.username} label={user.username} />
 						))}
 					</Stack>
 				</Checkbox.Group>

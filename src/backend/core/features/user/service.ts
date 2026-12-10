@@ -6,9 +6,10 @@ import { UserRow } from "./models.ts";
 
 /** Owner of the `users` table. Reads come from `users` and `hashes`, a copy of the table; see `updateUsersCache`. */
 export class UserService {
-	private users = new Map<number, User>();
+	/** Keyed by username. */
+	private users = new Map<string, User>();
 	// Kept out of `users`, which go into responses as they are: a hash must never travel with one.
-	private hashes = new Map<number, string>();
+	private hashes = new Map<string, string>();
 
 	constructor(private readonly core: Core) {}
 
@@ -17,21 +18,29 @@ export class UserService {
 		const rows = z
 			.array(UserRow.extend({ passwordHash: z.string() }))
 			.parse(
-				this.core.db.query("SELECT id, username, admin, created_at AS createdAt, password_hash AS passwordHash FROM users").all(),
+				this.core.db
+					.query("SELECT username, is_admin AS isAdmin, created_at AS createdAt, password_hash AS passwordHash FROM users")
+					.all(),
 			);
-		this.users = new Map(rows.map(({ passwordHash: _, ...user }) => [user.id, user]));
-		this.hashes = new Map(rows.map((row) => [row.id, row.passwordHash]));
+		this.users = new Map(rows.map(({ passwordHash: _, ...user }) => [user.username, user]));
+		this.hashes = new Map(rows.map((row) => [row.username, row.passwordHash]));
 	}
 
-	getUser(userId: number): User {
-		const user = this.users.get(userId);
-		if (user === undefined) throw new NotFoundError(`No user ${userId}`);
+	/** The user `username`; an unknown one is a NotFoundError. */
+	getUser(username: string): User {
+		const user = this.users.get(username);
+		if (user === undefined) throw new NotFoundError(`No user "${username}"`);
 		return user;
 	}
 
-	findUserByUsername(username: string): User | null {
-		for (const user of this.users.values()) if (user.username === username) return user;
-		return null;
+	/** Whether a user `username` exists. */
+	hasUser(username: string): boolean {
+		return this.users.has(username);
+	}
+
+	/** Whether the database has no user yet, so the first admin is made at setup. */
+	isEmpty(): boolean {
+		return this.users.size === 0;
 	}
 
 	listUsers(): User[] {
@@ -40,63 +49,52 @@ export class UserService {
 
 	/** Check a username and password; null when either is wrong, so a caller cannot tell which. */
 	authenticate(username: string, password: string): User | null {
-		const user = this.findUserByUsername(username);
-		return user !== null && this.checkPassword(user.id, password) ? user : null;
+		const user = this.users.get(username);
+		return user !== undefined && this.checkPassword(username, password) ? user : null;
 	}
 
-	/** Whether `password` is the user's password in force; false for an unknown id. */
-	checkPassword(userId: number, password: string): boolean {
-		const hash = this.hashes.get(userId);
+	/** Whether `password` is the user's password in force; false for an unknown user. */
+	checkPassword(username: string, password: string): boolean {
+		const hash = this.hashes.get(username);
 		return hash !== undefined && Bun.password.verifySync(password, hash);
 	}
 
 	/** Create the user. A taken username is an InvalidOperationError. */
 	createUser(input: NewUser): User {
-		this.assertUsernameFree(input.username);
-		const { lastInsertRowid } = this.core.db
-			.query("INSERT INTO users (username, password_hash, admin, created_at) VALUES ($username, $hash, $admin, $now)")
+		// Checked before the insert, so the answer is an InvalidOperationError rather than the key's constraint error.
+		if (this.users.has(input.username)) throw new InvalidOperationError(`The username "${input.username}" is taken`);
+		this.core.db
+			.query("INSERT INTO users (username, password_hash, is_admin, created_at) VALUES ($username, $hash, $isAdmin, $now)")
 			.run({
 				username: input.username,
 				hash: Bun.password.hashSync(input.password),
-				admin: input.admin ? 1 : 0,
+				isAdmin: input.isAdmin ? 1 : 0,
 				now: new Date().toISOString(),
 			});
 		this.updateUsersCache();
-		return this.getUser(Number(lastInsertRowid));
+		return this.getUser(input.username);
 	}
 
-	/** Rename the user. A taken username, the current one included, is an InvalidOperationError. */
-	renameUser(userId: number, username: string): User {
-		this.getUser(userId);
-		this.assertUsernameFree(username);
-		this.core.db.query("UPDATE users SET username = $username WHERE id = $userId").run({ username, userId });
+	setAdmin(username: string, isAdmin: boolean): User {
+		this.getUser(username);
+		this.core.db
+			.query("UPDATE users SET is_admin = $isAdmin WHERE username = $username")
+			.run({ isAdmin: isAdmin ? 1 : 0, username });
 		this.updateUsersCache();
-		return this.getUser(userId);
-	}
-
-	setAdmin(userId: number, admin: boolean): User {
-		this.getUser(userId);
-		this.core.db.query("UPDATE users SET admin = $admin WHERE id = $userId").run({ admin: admin ? 1 : 0, userId });
-		this.updateUsersCache();
-		return this.getUser(userId);
+		return this.getUser(username);
 	}
 
 	/** Set a new password. Ends the user's other sessions; `currentToken` stays. */
-	setPassword(userId: number, password: string, currentToken: string): void {
-		this.getUser(userId);
+	setPassword(username: string, password: string, currentToken: string): void {
+		this.getUser(username);
 		this.core.db.transaction(() => {
 			this.core.db
-				.query("UPDATE users SET password_hash = $hash WHERE id = $userId")
-				.run({ hash: Bun.password.hashSync(password), userId });
+				.query("UPDATE users SET password_hash = $hash WHERE username = $username")
+				.run({ hash: Bun.password.hashSync(password), username });
 			// When an admin sets another user's password, the admin's own token is not among that user's sessions,
 			// so every session of that user ends.
-			this.core.services.session.deleteOtherSessions(userId, currentToken);
+			this.core.services.session.deleteOtherSessions(username, currentToken);
 		})();
 		this.updateUsersCache();
-	}
-
-	/** Checked before the insert, so the answer is an InvalidOperationError rather than the UNIQUE constraint's error. */
-	private assertUsernameFree(username: string): void {
-		if (this.findUserByUsername(username) !== null) throw new InvalidOperationError(`The username "${username}" is taken`);
 	}
 }

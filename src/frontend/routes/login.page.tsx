@@ -1,8 +1,8 @@
 import { Button, Center, Paper, PasswordInput, Stack, TextInput, Title } from "@mantine/core";
 import { useForm } from "@mantine/form";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
-import { api } from "../api/index.ts";
+import { api, NetworkError } from "../api/index.ts";
 import { ErrorMessage } from "../components/ErrorMessage.tsx";
 
 export const Route = createFileRoute("/login")({
@@ -13,6 +13,14 @@ export const Route = createFileRoute("/login")({
 			.regex(/^\/(?!\/)/)
 			.optional(),
 	}),
+	// A database with no user has no one to log in: its first admin is made at /setup. Offline the login shows anyway.
+	beforeLoad: async ({ context }) => {
+		const state = await context.queryClient.fetchQuery(api.queries.getSetupState()).catch((e: unknown) => {
+			if (e instanceof NetworkError) return { needed: false };
+			throw e;
+		});
+		if (state.needed) throw redirect({ to: "/setup" });
+	},
 	component: LoginPage,
 });
 

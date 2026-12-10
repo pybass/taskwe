@@ -2,7 +2,7 @@
 // queries of the task routes.
 
 import { z } from "zod";
-import { Day, Id, Timestamp } from "#shared/base.ts";
+import { Day, Id, Timestamp, Username } from "#shared/base.ts";
 import { CommentBody } from "#shared/comment.ts";
 import { TagName } from "#shared/tag.ts";
 import type { User } from "#shared/user.ts";
@@ -22,13 +22,13 @@ export type TaskRole = z.infer<typeof TaskRole>;
 export const TASK_ROLES = TaskRole.options;
 
 /** One entry of a task's member list. */
-export const TaskMember = z.object({ userId: Id, role: TaskRole });
+export const TaskMember = z.object({ username: Username, role: TaskRole });
 export type TaskMember = z.infer<typeof TaskMember>;
 
 /** A member list: each user once. */
 const TaskMembers = z
 	.array(TaskMember)
-	.refine((members) => new Set(members.map((member) => member.userId)).size === members.length, "A user is listed once");
+	.refine((members) => new Set(members.map((member) => member.username)).size === members.length, "A user is listed once");
 
 /**
  * How often a task repeats, in days: "every N days". A helper for the due date, not a rule: Done suggests today plus
@@ -37,11 +37,11 @@ const TaskMembers = z
  */
 export const RepeatDays = z.int().min(1);
 
-/** One press of Done. The event that recorded it is its key; `doneAt` and `actorId` repeat that event's time and actor. */
+/** One press of Done. The event that recorded it is its key; `doneAt` and `actor` repeat that event's time and actor. */
 export const RepeatDone = z.object({
 	eventId: Id,
 	doneAt: Timestamp,
-	actorId: Id, // the user who pressed
+	actor: Username, // the user who pressed
 });
 export type RepeatDone = z.infer<typeof RepeatDone>;
 
@@ -70,11 +70,11 @@ export const Task = z.object({
 	dueDate: Day.nullable(), // kept on close
 	// An editor or a manager of the task when set. Taking the assignee off the list, or making them a viewer, clears it
 	// in the same write.
-	assigneeId: Id.nullable(),
-	authorId: Id, // never changes; a member only while the list holds them
+	assignee: Username.nullable(),
+	author: Username, // never changes; a member only while the list holds them
 	createdAt: Timestamp,
 	updatedAt: Timestamp, // last change to the task or its comments, a done included; lists sort by it, newest first
-	// The member list, sorted by user id; always at least one manager.
+	// The member list, sorted by username; always at least one manager.
 	members: z.array(TaskMember),
 	// Names, sorted, each once. A page shows the ones the tag list has in its order, then the others in grey: they
 	// stayed after a delete.
@@ -91,7 +91,7 @@ export type Task = z.infer<typeof Task>;
  * cannot do with the same call. The page never decides; a hidden button is a 403 saved.
  */
 export function hasTaskRole(user: User, task: Pick<Task, "members">, minRole: TaskRole): boolean {
-	const role = task.members.find((member) => member.userId === user.id)?.role;
+	const role = task.members.find((member) => member.username === user.username)?.role;
 	return role !== undefined && TASK_ROLES.indexOf(role) >= TASK_ROLES.indexOf(minRole);
 }
 
@@ -103,14 +103,14 @@ export const TaskMention = Task.pick({ id: true, title: true, closedAt: true });
 export type TaskMention = z.infer<typeof TaskMention>;
 
 /**
- * The users to notify of a write: members of the task after the write, any role, each once; the caller is rejected.
+ * The usernames to notify of a write: members of the task after the write, any role, each once; the caller is rejected.
  * The server adds nobody: a browser preselects a new assignee and a user added to the list, and the user unticks or
  * adds. Not a change of the task: a patch with only this key is still rejected. An unread notification per user and
  * event lives until the user opens the task; the rest of the contract is in notification.ts.
  */
-export const NotifyUserIds = z
-	.array(Id)
-	.refine((userIds) => new Set(userIds).size === userIds.length, "A user is named once")
+export const NotifyUsers = z
+	.array(Username)
+	.refine((usernames) => new Set(usernames).size === usernames.length, "A user is named once")
 	.default([]);
 
 /**
@@ -122,11 +122,11 @@ export const NewTask = z.object({
 	title: TaskTitle,
 	body: TaskBody.default(""),
 	dueDate: Day.nullable().default(null),
-	assigneeId: Id.nullable().default(null),
+	assignee: Username.nullable().default(null),
 	members: TaskMembers.default([]),
 	tags: z.array(TagName).default([]),
 	repeatDays: RepeatDays.nullable().default(null),
-	notifyUserIds: NotifyUserIds,
+	notify: NotifyUsers,
 });
 export type NewTask = z.infer<typeof NewTask>;
 
@@ -141,10 +141,10 @@ export const TaskPatch = z
 		title: TaskTitle.optional(),
 		body: TaskBody.optional(),
 		dueDate: Day.nullable().optional(), // null clears it
-		assigneeId: Id.nullable().optional(), // null clears it
+		assignee: Username.nullable().optional(), // null clears it
 		// The whole new member list, for a manager of the task only: a user leaves by being left out. Each user once, at
 		// least one manager, no unknown user. An assignee the list leaves out or makes a viewer is cleared, unless
-		// `assigneeId` picks another.
+		// `assignee` picks another.
 		members: TaskMembers.optional(),
 		// Applied to the names the task carries at the write, so two users' tag changes add up. A name added must be in
 		// the tag list unless the task carries it already, so one in grey is kept or removed, never added. A name added
@@ -160,7 +160,7 @@ export const TaskPatch = z
 		// which the browser suggests from the days and the user may change. The server never computes a date.
 		recordRepeatDone: z.literal(true).optional(),
 		comment: CommentBody.optional(), // added by the caller, after the changes
-		notifyUserIds: NotifyUserIds,
+		notify: NotifyUsers,
 	})
 	.refine((patch) => patch.recordRepeatDone === undefined || patch.dueDate !== undefined, "A done sets the next due date")
 	.refine((patch) => patch.recordRepeatDone === undefined || patch.closed === undefined, "A done keeps the task open")
@@ -187,8 +187,9 @@ export function defaultTaskOrder(sort: TaskSort): "asc" | "desc" {
 export const TaskListQuery = z.object({
 	status: z.enum(["open", "closed"]).catch("open").default("open"), // the tabs of the list; an old link's other value falls back to open
 	page: z.coerce.number().int().min(1).default(1),
-	authorId: z.coerce.number().int().optional(), // a user who wrote nothing matches nothing
-	assigneeId: z.union([z.literal("none"), z.coerce.number().int()]).optional(), // `none` for unassigned
+	// Coerced: a page URL may carry a username of digits, such as `?author=42`, as a number.
+	author: z.coerce.string().optional(), // a username; one who wrote nothing, or no user, matches nothing
+	assignee: z.coerce.string().optional(), // a username, or `none` for unassigned, a name no user can have
 	// Only the tasks that carry every one of these names; sent as `tag=music&tag=buy`. Any name goes, one the list
 	// does not have included; a name no task carries matches nothing.
 	tag: z.preprocess((value) => (value === undefined || Array.isArray(value) ? value : [value]), z.array(TagName).default([])),

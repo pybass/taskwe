@@ -2,6 +2,9 @@
 
 A simple task management system for families and small teams. One binary, one SQLite file, your own server.
 
+taskwe is built for a close integration with aiwe, up to merging the two projects into one: the same person has the
+same username in both.
+
 - Each task has its own members, each a manager, an editor, or a viewer. Nobody else sees it.
 - Tasks with a markdown body, comments, tags, an assignee, a due date, and "every N days" repeats.
 - One task list, filtered by tags, so a view is a link. The full history of every change. Notifications, with Web
@@ -26,7 +29,8 @@ variables:
 | `PORT`      | `3000`              | The port to listen on.                                                                   |
 | `SITE_URL`  | `https://localhost` | The public address: `https:` makes the session cookie `Secure`, and every push names it. |
 
-The first start creates the database with the user `admin`, password `admin`. Change it after the first login.
+The first start creates an empty database. Until it has a user, the site opens `/setup`, which creates the first
+admin: open it right after the start, since whoever opens it first becomes the admin.
 [Deployment](docs/deployment.md) puts the binary on a host behind Caddy with one command.
 
 ## Development

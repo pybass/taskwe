@@ -92,7 +92,7 @@ function SearchResults({ search }: { search: SearchQuery }) {
 			) : (
 				<div className="task-list">
 					{page.results.map(({ task, found }) => (
-						<TaskRow key={task.id} task={task} hash={found.in === "comment" ? `c${found.commentId}` : undefined}>
+						<TaskRow key={task.id} task={task} hash={found.in === "comment" ? `c${found.number}` : undefined}>
 							{found.in === "title" ? undefined : <SearchSnippet found={found} />}
 						</TaskRow>
 					))}

@@ -9,8 +9,8 @@ const ROLE_OPTIONS = TASK_ROLES.map((role) => ({ value: role, label: role }));
 type Props = {
 	value: TaskMember[];
 	onChange: (members: TaskMember[]) => void;
-	/** A user whose row has no role picker and no remove button: the author of a new task, always its manager. */
-	lockedUserId?: number;
+	/** The username whose row has no role picker and no remove button: the author of a new task, always its manager. */
+	locked?: string;
 	size?: "xs" | "sm";
 };
 
@@ -19,24 +19,24 @@ type Props = {
  * adds any other user as an editor, whose role the new row then changes. A controlled list: nothing is sent until the
  * form is.
  */
-export function TaskMembersEditor({ value, onChange, lockedUserId, size = "sm" }: Props) {
+export function TaskMembersEditor({ value, onChange, locked, size = "sm" }: Props) {
 	const users = api.cache.useUsers();
 	const currentUser = api.cache.useCurrentUser();
-	const others = users.filter((user) => !value.some((member) => member.userId === user.id));
+	const others = users.filter((user) => !value.some((member) => member.username === user.username));
 	return (
 		<Stack gap={6}>
-			{value.map(({ userId, role }) => (
-				<Group key={userId} gap="sm" wrap="nowrap">
+			{value.map(({ username, role }) => (
+				<Group key={username} gap="sm" wrap="nowrap">
 					<Text size={size} flex={1} miw={0} truncate>
-						<Username userId={userId} />
-						{userId === currentUser.id && (
+						<Username username={username} />
+						{username === currentUser.username && (
 							<Text span c="dimmed" inherit>
 								{" "}
 								(you)
 							</Text>
 						)}
 					</Text>
-					{userId === lockedUserId ? (
+					{username === locked ? (
 						<Text size={size} c="dimmed" w={110}>
 							{role}
 						</Text>
@@ -45,7 +45,9 @@ export function TaskMembersEditor({ value, onChange, lockedUserId, size = "sm" }
 							data={ROLE_OPTIONS}
 							value={role}
 							onChange={(next) =>
-								onChange(value.map((member) => (member.userId === userId ? { userId, role: TaskRole.parse(next) } : member)))
+								onChange(
+									value.map((member) => (member.username === username ? { username, role: TaskRole.parse(next) } : member)),
+								)
 							}
 							allowDeselect={false}
 							size={size}
@@ -54,9 +56,9 @@ export function TaskMembersEditor({ value, onChange, lockedUserId, size = "sm" }
 					)}
 					<CloseButton
 						size={size}
-						disabled={userId === lockedUserId}
-						style={{ visibility: userId === lockedUserId ? "hidden" : undefined }}
-						onClick={() => onChange(value.filter((member) => member.userId !== userId))}
+						disabled={username === locked}
+						style={{ visibility: username === locked ? "hidden" : undefined }}
+						onClick={() => onChange(value.filter((member) => member.username !== username))}
 					/>
 				</Group>
 			))}
@@ -66,8 +68,8 @@ export function TaskMembersEditor({ value, onChange, lockedUserId, size = "sm" }
 					placeholder="Add a person"
 					users={others}
 					value={null}
-					onChange={(userId) => {
-						if (userId !== null) onChange([...value, { userId: Number(userId), role: "editor" }]);
+					onChange={(username) => {
+						if (username !== null) onChange([...value, { username, role: "editor" }]);
 					}}
 					size={size}
 				/>

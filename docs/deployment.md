@@ -105,14 +105,15 @@ works in `just dev`. Put the file under `DATA_PATH` or add the path to `ReadWrit
 when missing: `taskwe.db` and `backups/`. `HOST` is the address to listen on; the unit leaves it at its default,
 `127.0.0.1`, and a container sets `0.0.0.0`. `PORT` is the one given at the first deploy. `SITE_URL` is the site's address,
 which every push to a phone names as the sender's contact, as Web Push requires; when it starts with `https:`, the
-session cookie gets the `Secure` flag, since the app itself sees only Caddy's plain HTTP. The first start creates the
-database with the user `admin`, password `admin`.
+session cookie gets the `Secure` flag, since the app itself sees only Caddy's plain HTTP. The first start creates an
+empty database, with no user.
 
 ```sh
 journalctl -u taskwe -f    # expect "Listening on http://127.0.0.1:<port>"
 ```
 
-Open the site, log in as `admin`, and change the password at `/password`.
+Open the site at once: it shows `/setup`, which creates the first admin and logs them in. Whoever opens a fresh server
+first becomes its admin.
 
 ## Logs
 

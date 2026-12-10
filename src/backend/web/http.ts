@@ -60,6 +60,13 @@ export function parseId(param: string, name = "id"): number {
 	return result.data;
 }
 
+/** A route parameter checked by `schema`, such as a username or a tag name; a failure is a 400 that names it. */
+export function parseParam<T>(param: string, schema: z.ZodType<T>, name: string): T {
+	const result = schema.safeParse(param);
+	if (!result.success) throw new HttpError(400, `The ${name} is not valid.`);
+	return result.data;
+}
+
 /** Parse the search params with `schema`, a repeated param as a list when `lists` names it. A schema failure is 400. */
 export function readQuery<T>(req: Request, schema: z.ZodType<T>, lists: string[] = []): T {
 	const params = new URL(req.url).searchParams;

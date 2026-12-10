@@ -1,4 +1,4 @@
-import { Credentials, PasswordChange } from "#shared/user.ts";
+import { Credentials, PasswordChange, Setup } from "#shared/user.ts";
 import type { Api } from "../../core/api.ts";
 import { SESSION_MS } from "../../core/features/session/service.ts";
 import { errorResponse, HttpError, handle, readJson, routes, SESSION_COOKIE, withToken } from "../http.ts";
@@ -49,6 +49,17 @@ export function createAuthRoutes(api: Api, secureCookie: boolean) {
 				loginFailures.delete(username);
 				return Response.json(result.user, {
 					headers: { "Set-Cookie": sessionCookie(secureCookie, result.token, SESSION_MS / 1000) },
+				});
+			}),
+		},
+		"/api/setup": {
+			// No session: read before the first user exists.
+			GET: handle(() => Response.json(api.getSetupState())),
+			POST: handle(async (req) => {
+				const { user, token } = api.setup(await readJson(req, Setup));
+				return Response.json(user, {
+					status: 201,
+					headers: { "Set-Cookie": sessionCookie(secureCookie, token, SESSION_MS / 1000) },
 				});
 			}),
 		},

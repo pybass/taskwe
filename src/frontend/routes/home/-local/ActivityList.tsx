@@ -55,7 +55,7 @@ function TaskBlock({ task, entries }: Block) {
 					<div key={entry.event.id} className="activity-block-event">
 						<span className="activity-block-date">{formatShortDate(entry.event.createdAt)}</span>
 						<div className="activity-block-body">
-							<Username userId={entry.event.actorId} /> <ChangeSentence event={entry.event} brief />
+							<Username username={entry.event.actor} /> <ChangeSentence event={entry.event} brief />
 							{text !== "" && (
 								<div className="activity-block-quote">
 									<Markdown fz="xs" c="dimmed" compact>

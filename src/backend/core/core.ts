@@ -3,7 +3,7 @@ import { copyFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { migrate, openDatabase, readSchemaVersion } from "./db/db.ts";
-import { BASE_VERSION, SCHEMA_VERSION } from "./db/migrations.ts";
+import { SCHEMA_VERSION } from "./db/migrations.ts";
 import { InvalidOperationError } from "./errors.ts";
 import { BackupService } from "./features/backup/service.ts";
 import { CommentService } from "./features/comment/service.ts";
@@ -68,7 +68,7 @@ export class Core {
 	 */
 	private migrateDatabase(): void {
 		const version = readSchemaVersion(this.db);
-		if (this.dataPath !== null && version > BASE_VERSION && version < SCHEMA_VERSION) {
+		if (this.dataPath !== null && version > 0 && version < SCHEMA_VERSION) {
 			this.services.backup.createBackup(`before-v${version + 1}`);
 		}
 		migrate(this.db);

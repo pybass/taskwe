@@ -33,7 +33,7 @@ function SetPasswordForm({ pending, error, onSubmit }: FormProps) {
 
 /** A key icon that opens a modal to set the user's password without the current one. */
 export function SetPasswordButton({ user }: { user: User }) {
-	const setMutation = api.mutations.useSetPassword(user.id);
+	const setMutation = api.mutations.useSetPassword(user.username);
 	const [opened, setOpened] = useState(false);
 	const close = () => {
 		setOpened(false);

@@ -1,6 +1,5 @@
 import type { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
-import { z } from "zod";
 import { Core } from "../src/backend/core/core.ts";
 import { openDatabase } from "../src/backend/core/db/db.ts";
 import { MIGRATIONS, SCHEMA_VERSION } from "../src/backend/core/db/migrations.ts";
@@ -37,12 +36,12 @@ test("a new database gets the latest schema with foreign keys on", () => {
 		"comment_search_data",
 		"comment_search_docsize",
 		"comment_search_idx",
-		"comments",
 		"notifications",
-		"repeat_dones",
 		"sessions",
 		"settings",
 		"tags",
+		"task_comments",
+		"task_dones",
 		"task_events",
 		"task_members",
 		"task_search",
@@ -57,12 +56,8 @@ test("a new database gets the latest schema with foreign keys on", () => {
 	core.close();
 });
 
-test("a new database has the admin user", () => {
+test("a new database has no user, so the first admin is made at setup", () => {
 	const core = new Core(":memory:");
-	const rows = core.db.query("SELECT username, admin, password_hash AS passwordHash FROM users").all();
-	const row = z.object({ username: z.string(), admin: z.number(), passwordHash: z.string() });
-	const [admin] = z.tuple([row]).parse(rows);
-	expect(admin).toMatchObject({ username: "admin", admin: 1 });
-	expect(Bun.password.verifySync("admin", admin.passwordHash)).toBe(true);
+	expect(core.db.query("SELECT count(*) AS users FROM users").get()).toEqual({ users: 0 });
 	core.close();
 });

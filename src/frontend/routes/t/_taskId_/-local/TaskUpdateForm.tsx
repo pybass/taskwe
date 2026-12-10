@@ -52,12 +52,13 @@ const Values = NewTask.pick({ title: true, body: true }).extend({ comment: z.str
 
 /** A member list in one order, so two lists compare as strings. */
 function membersKey(members: TaskMember[]): string {
-	return JSON.stringify([...members].sort((a, b) => a.userId - b.userId));
+	// Each username is once in a list, so the comparison never ties.
+	return JSON.stringify([...members].sort((a, b) => (a.username < b.username ? -1 : 1)));
 }
 
-/** The users of the list who may be the assignee: its editors and managers. */
-function assignableIds(members: TaskMember[]): number[] {
-	return members.filter((member) => member.role !== "viewer").map((member) => member.userId);
+/** The usernames of the list who may be the assignee: its editors and managers. */
+function assignableUsernames(members: TaskMember[]): string[] {
+	return members.filter((member) => member.role !== "viewer").map((member) => member.username);
 }
 
 /** The form's starting values from the task as the server last answered it. */
@@ -65,8 +66,7 @@ function formValues(task: Task) {
 	return {
 		title: task.title,
 		body: task.body,
-		// A select holds strings, so the assignee id is a string here and a number in the patch.
-		assigneeId: task.assigneeId === null ? null : (String(task.assigneeId) as string | null),
+		assignee: task.assignee as string | null,
 		tags: task.tags,
 		comment: "",
 	};
@@ -96,7 +96,7 @@ export function TaskUpdateForm({
 	const currentUser = api.cache.useCurrentUser();
 	const navigate = useNavigate();
 	const manages = hasTaskRole(currentUser, task, "manager");
-	const updateMutation = api.mutations.useUpdateTask(task, currentUser.id);
+	const updateMutation = api.mutations.useUpdateTask(task, currentUser.username);
 	// A comment is a short message, so the box starts plain; the editor is a pick, for this form's life.
 	const [formatting, setFormatting] = useState(false);
 	// The form is uncontrolled, so a change does not render; the buttons need the values, hence the tick.
@@ -121,23 +121,24 @@ export function TaskUpdateForm({
 	const [shown, setShown] = useState<TaskField[]>([]);
 	// Picking a new assignee or adding a member ticks them; the user may untick. Never the user: the picker does not show
 	// them. Not part of `changes`: a pick alone does not make the form dirty.
-	const [notifyUserIds, setNotifyUserIds] = useState<number[]>([]);
-	const tickNotify = (userId: number) => {
-		if (userId !== currentUser.id) setNotifyUserIds((userIds) => (userIds.includes(userId) ? userIds : [...userIds, userId]));
+	const [notify, setNotify] = useState<string[]>([]);
+	const tickNotify = (username: string) => {
+		if (username !== currentUser.username)
+			setNotify((usernames) => (usernames.includes(username) ? usernames : [...usernames, username]));
 	};
-	form.watch("assigneeId", ({ value }) => {
-		if (value !== null && value !== form.getInitialValues().assigneeId) tickNotify(Number(value));
+	form.watch("assignee", ({ value }) => {
+		if (value !== null && value !== form.getInitialValues().assignee) tickNotify(value);
 	});
 	// A list that drops the assignee picked, or makes them a viewer, clears the pick: the server would refuse it, or
 	// clear the current assignee on its own.
 	// The pick the list cleared, until the user picks in the assignee row: closing the members row puts it back.
 	const listCleared = useRef<string | null>(null);
 	const changeMembers = (next: TaskMember[]) => {
-		for (const member of next) if (!members.some((old) => old.userId === member.userId)) tickNotify(member.userId);
-		const assigneeId = form.getValues().assigneeId;
-		if (assigneeId !== null && !assignableIds(next).includes(Number(assigneeId))) {
-			listCleared.current = assigneeId;
-			form.setFieldValue("assigneeId", null);
+		for (const member of next) if (!members.some((old) => old.username === member.username)) tickNotify(member.username);
+		const assignee = form.getValues().assignee;
+		if (assignee !== null && !assignableUsernames(next).includes(assignee)) {
+			listCleared.current = assignee;
+			form.setFieldValue("assignee", null);
 		}
 		setMembers(next);
 	};
@@ -163,19 +164,19 @@ export function TaskUpdateForm({
 		if (field === "title") form.setFieldValue("title", form.getInitialValues().title);
 		if (field === "body") form.setFieldValue("body", form.getInitialValues().body);
 		if (field === "assignee") {
-			form.setFieldValue("assigneeId", form.getInitialValues().assigneeId);
+			form.setFieldValue("assignee", form.getInitialValues().assignee);
 			listCleared.current = null;
 		}
 		if (field === "tags") form.setFieldValue("tags", form.getInitialValues().tags);
 		if (field === "members") {
 			setMembers(savedMembers);
 			// The assignee the list cleared comes back with the list, unless the user picked one in its own row.
-			const assigneeId = form.getValues().assigneeId;
-			const assignable = assignableIds(savedMembers);
-			if (!shown.includes("assignee")) form.setFieldValue("assigneeId", form.getInitialValues().assigneeId);
-			else if (assigneeId === null && listCleared.current !== null && assignable.includes(Number(listCleared.current)))
-				form.setFieldValue("assigneeId", listCleared.current);
-			else if (assigneeId !== null && !assignable.includes(Number(assigneeId))) form.setFieldValue("assigneeId", null);
+			const assignee = form.getValues().assignee;
+			const assignable = assignableUsernames(savedMembers);
+			if (!shown.includes("assignee")) form.setFieldValue("assignee", form.getInitialValues().assignee);
+			else if (assignee === null && listCleared.current !== null && assignable.includes(listCleared.current))
+				form.setFieldValue("assignee", listCleared.current);
+			else if (assignee !== null && !assignable.includes(assignee)) form.setFieldValue("assignee", null);
 			listCleared.current = null;
 		}
 		if (field === "dueDate") {
@@ -194,11 +195,10 @@ export function TaskUpdateForm({
 	const repeatDays = dueDate.repeatDays === null ? null : RepeatDays.safeParse(dueDate.repeatDays);
 	const savedDays = saved.repeatDays === null ? null : RepeatDays.safeParse(saved.repeatDays);
 	// What the user changed since the last save; an untouched field is not sent, so it cannot undo another's edit.
-	const changes: Omit<TaskPatch, "notifyUserIds"> = {};
+	const changes: Omit<TaskPatch, "notify"> = {};
 	if (values.title !== initial.title) changes.title = values.title;
 	if (values.body !== initial.body) changes.body = values.body;
-	if (values.assigneeId !== initial.assigneeId)
-		changes.assigneeId = values.assigneeId === null ? null : Number(values.assigneeId);
+	if (values.assignee !== initial.assignee) changes.assignee = values.assignee;
 	const tagsAdded = values.tags.filter((name) => !initial.tags.includes(name));
 	const tagsRemoved = initial.tags.filter((name) => !values.tags.includes(name));
 	if (tagsAdded.length > 0 || tagsRemoved.length > 0) changes.tags = { added: tagsAdded, removed: tagsRemoved };
@@ -217,7 +217,7 @@ export function TaskUpdateForm({
 		enableBeforeUnload: () => dirty,
 	});
 	// An open row or a notify pick is not dirty, but it is work the user would lose with the form.
-	const touched = dirty || shown.length > 0 || notifyUserIds.length > 0;
+	const touched = dirty || shown.length > 0 || notify.length > 0;
 	useEffect(() => onTouched?.(touched), [onTouched, touched]);
 
 	/** Validate, then send the rows and the comment as one patch. */
@@ -238,7 +238,7 @@ export function TaskUpdateForm({
 		// Only members after the write may be told: a tick on someone taken off the list is dropped.
 		const patch: TaskPatch = {
 			...changes,
-			notifyUserIds: notifyUserIds.filter((userId) => members.some((member) => member.userId === userId)),
+			notify: notify.filter((username) => members.some((member) => member.username === username)),
 		};
 		let message = "Task updated";
 		if (patch.closed !== undefined) message = patch.closed ? "Task closed" : "Task reopened";
@@ -262,11 +262,11 @@ export function TaskUpdateForm({
 				setNextDue(null);
 				setNextDueInvalid(false);
 				setShown([]);
-				setNotifyUserIds([]);
+				setNotify([]);
 				listCleared.current = null;
 				// Taken off the list by their own write, the user no longer reads the task: its page would only fail. The
 				// blocker still holds this render's dirty state, and nothing is left unsaved, so it is skipped.
-				if (!updated.members.some((member) => member.userId === currentUser.id)) {
+				if (!updated.members.some((member) => member.username === currentUser.username)) {
 					notifications.show({ message: `You left task #${updated.id}`, color: "green" });
 					navigate({ to: "/", ignoreBlocker: true });
 					return;
@@ -279,7 +279,7 @@ export function TaskUpdateForm({
 	// The assignee is an editor or a manager of the list being edited. The tags row needs a tag to offer or one to
 	// drop; the members row is a manager's. Done is for an open repeating task. A done keeps the task open, and the
 	// done row carries the next due day, so the done row excludes the status row and the due date row.
-	const assignable = assignableIds(members);
+	const assignable = assignableUsernames(members);
 	const pickable = (name: TaskField): boolean =>
 		!shown.includes(name) &&
 		(name !== "tags" || tagNames.length > 0 || task.tags.length > 0) &&
@@ -298,17 +298,17 @@ export function TaskUpdateForm({
 			// Plus the current assignee while the list is unchanged: they may not be an editor, and the select would show
 			// "Nobody". After a list change the server keeps only an editor or a manager of the new list.
 			<UserSelect
-				key={form.key("assigneeId")}
+				key={form.key("assignee")}
 				size="sm"
 				placeholder="Nobody"
 				users={users.filter(
-					(user) => assignable.includes(user.id) || (user.id === task.assigneeId && changes.members === undefined),
+					(user) => assignable.includes(user.username) || (user.username === task.assignee && changes.members === undefined),
 				)}
 				clearable
-				{...form.getInputProps("assigneeId")}
+				{...form.getInputProps("assignee")}
 				onChange={(value) => {
 					listCleared.current = null;
-					form.setFieldValue("assigneeId", value);
+					form.setFieldValue("assignee", value);
 				}}
 			/>
 		),
@@ -441,7 +441,7 @@ export function TaskUpdateForm({
 									</Menu.Item>
 								</Menu.Dropdown>
 							</Menu>
-							<NotifyUsersPicker members={members} value={notifyUserIds} onChange={setNotifyUserIds} />
+							<NotifyUsersPicker members={members} value={notify} onChange={setNotify} />
 						</Group>
 						<Button type="submit" disabled={!dirty} loading={updateMutation.isPending} style={{ flexShrink: 0 }}>
 							Update

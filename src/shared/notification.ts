@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { Id } from "#shared/base.ts";
 
-// A notification is an event the actor chose to tell a user about, `notifyUserIds` in task.ts, and it lives only
+// A notification is an event the actor chose to tell a user about, `NotifyUsers` in task.ts, and it lives only
 // while unread: opening the task deletes it, and nothing is kept. The unread list is `ActivityEntry[]`, the activity's
 // shape, over the tasks the user is a member of now: a user taken off a task's list loses its rows from view, and
 // they come back when the user is added again. Never the actor's own writes.

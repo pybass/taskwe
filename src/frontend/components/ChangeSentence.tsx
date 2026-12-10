@@ -11,20 +11,20 @@ type TextEditKey = "body" | "commentUpdated";
 
 type Part = { key: string; node: ReactNode };
 
-function assigned(assigneeId: number): ReactNode {
+function assigned(assignee: string): ReactNode {
 	return (
 		<>
-			assigned it to <Username userId={assigneeId} assignee />
+			assigned it to <Username username={assignee} assignee />
 		</>
 	);
 }
 
-function assigneeChange({ from, to }: { from: number | null; to: number | null }): ReactNode {
-	if (to === null) return <>unassigned {from !== null && <Username userId={from} />}</>;
+function assigneeChange({ from, to }: { from: string | null; to: string | null }): ReactNode {
+	if (to === null) return <>unassigned {from !== null && <Username username={from} />}</>;
 	if (from === null) return assigned(to);
 	return (
 		<>
-			reassigned it from <Username userId={from} /> to <Username userId={to} assignee />
+			reassigned it from <Username username={from} /> to <Username username={to} assignee />
 		</>
 	);
 }
@@ -32,9 +32,9 @@ function assigneeChange({ from, to }: { from: number | null; to: number | null }
 /** "alice as editor, bob as viewer": users with their roles, for a sentence. */
 function withRoles(members: TaskMember[]): ReactNode {
 	return members.map((member, index) => (
-		<Fragment key={member.userId}>
+		<Fragment key={member.username}>
 			{index > 0 && ", "}
-			<Username userId={member.userId} /> as {member.role}
+			<Username username={member.username} /> as {member.role}
 		</Fragment>
 	));
 }
@@ -42,9 +42,9 @@ function withRoles(members: TaskMember[]): ReactNode {
 /** The pieces of a member list change: who was added, who was taken off, and whose role changed. */
 function membersChange(from: TaskMember[], to: TaskMember[]): Part[] {
 	const parts: Part[] = [];
-	const added = to.filter((member) => !from.some((old) => old.userId === member.userId));
-	const removed = from.filter((member) => !to.some((now) => now.userId === member.userId));
-	const changed = to.filter((member) => from.some((old) => old.userId === member.userId && old.role !== member.role));
+	const added = to.filter((member) => !from.some((old) => old.username === member.username));
+	const removed = from.filter((member) => !to.some((now) => now.username === member.username));
+	const changed = to.filter((member) => from.some((old) => old.username === member.username && old.role !== member.role));
 	if (added.length > 0) parts.push({ key: "membersAdded", node: <>shared it with {withRoles(added)}</> });
 	if (removed.length > 0) {
 		parts.push({
@@ -53,9 +53,9 @@ function membersChange(from: TaskMember[], to: TaskMember[]): Part[] {
 				<>
 					took{" "}
 					{removed.map((member, index) => (
-						<Fragment key={member.userId}>
+						<Fragment key={member.username}>
 							{index > 0 && ", "}
-							<Username userId={member.userId} />
+							<Username username={member.username} />
 						</Fragment>
 					))}{" "}
 					off it
@@ -70,9 +70,9 @@ function membersChange(from: TaskMember[], to: TaskMember[]): Part[] {
 				<>
 					made{" "}
 					{changed.map((member, index) => (
-						<Fragment key={member.userId}>
+						<Fragment key={member.username}>
 							{index > 0 && ", "}
-							<Username userId={member.userId} /> {member.role === "editor" ? "an" : "a"} {member.role}
+							<Username username={member.username} /> {member.role === "editor" ? "an" : "a"} {member.role}
 						</Fragment>
 					))}
 				</>
@@ -100,9 +100,9 @@ function describe(
 			parts.push({ key: "created", node: "created the task" });
 			if (brief) break;
 			// The author is always a member of a new task: only the others are news.
-			const others = changes.members.filter((member) => member.userId !== event.actorId);
+			const others = changes.members.filter((member) => member.username !== event.actor);
 			if (others.length > 0) parts.push({ key: "members", node: <>shared it with {withRoles(others)}</> });
-			if (changes.assigneeId !== null) parts.push({ key: "assigneeId", node: assigned(changes.assigneeId) });
+			if (changes.assignee !== null) parts.push({ key: "assignee", node: assigned(changes.assignee) });
 			if (changes.tags.length > 0) {
 				parts.push({
 					key: "tags",
@@ -129,7 +129,7 @@ function describe(
 			break;
 		}
 		case "updated": {
-			const { closedAt, title, body, members, assigneeId, dueDate, tags, repeatDays, repeatDoneRecorded, commentAdded } = changes;
+			const { closedAt, title, body, members, assignee, dueDate, tags, repeatDays, repeatDoneRecorded, commentAdded } = changes;
 			if (closedAt !== undefined)
 				parts.push({ key: "closedAt", node: closedAt.to !== null ? "closed the task" : "reopened the task" });
 			if (title !== undefined) {
@@ -144,7 +144,7 @@ function describe(
 			}
 			if (body !== undefined) parts.push({ key: "body", node: link("body", "edited the description") });
 			if (members !== undefined) parts.push(...membersChange(members.from, members.to));
-			if (assigneeId !== undefined) parts.push({ key: "assigneeId", node: assigneeChange(assigneeId) });
+			if (assignee !== undefined) parts.push({ key: "assignee", node: assigneeChange(assignee) });
 			if (dueDate !== undefined) {
 				if (dueDate.to === null) parts.push({ key: "dueDate", node: "removed the due date" });
 				else if (dueDate.from === null) {
@@ -209,7 +209,7 @@ function describe(
 				key: "repeatDoneRemoved",
 				node: (
 					<>
-						removed the done of {formatShortDate(changes.done.doneAt)} by <Username userId={changes.done.actorId} />
+						removed the done of {formatShortDate(changes.done.doneAt)} by <Username username={changes.done.actor} />
 					</>
 				),
 			});

@@ -7,7 +7,7 @@ import { PushConfig } from "#shared/push.ts";
 import { SearchPage, type SearchQuery } from "#shared/search.ts";
 import { Tag } from "#shared/tag.ts";
 import { Task, TaskCounts, type TaskListQuery, TaskMention, TaskPage } from "#shared/task.ts";
-import { User } from "#shared/user.ts";
+import { SetupState, User } from "#shared/user.ts";
 import { ApiError, httpClient } from "./httpClient.ts";
 
 // A query key follows the API path below /api where it can, so invalidating a prefix hits every query under it.
@@ -29,6 +29,19 @@ export function currentUser() {
 	});
 }
 
+/**
+ * Whether the database has no user yet, so the login page leads to `/setup`. Read fresh on each open of the login or
+ * the setup page, never kept: a second browser may have made the admin meanwhile.
+ */
+export function getSetupState() {
+	return queryOptions({
+		queryKey: ["setup"],
+		queryFn: async () => SetupState.parse(await httpClient.get("/api/setup")),
+		staleTime: 0,
+		gcTime: 0,
+	});
+}
+
 export function listUsers() {
 	return queryOptions({
 		queryKey: ["users"],
@@ -43,8 +56,8 @@ export function listTasks(query: TaskListQuery) {
 		queryFn: async () => {
 			const params = new URLSearchParams({ status: query.status, page: String(query.page), sort: query.sort });
 			if (query.order !== undefined) params.set("order", query.order);
-			if (query.authorId !== undefined) params.set("authorId", String(query.authorId));
-			if (query.assigneeId !== undefined) params.set("assigneeId", String(query.assigneeId));
+			if (query.author !== undefined) params.set("author", query.author);
+			if (query.assignee !== undefined) params.set("assignee", query.assignee);
 			for (const name of query.tag) params.append("tag", name);
 			return TaskPage.parse(await httpClient.get(`/api/tasks?${params}`));
 		},

@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { z } from "zod";
-import { BASE_VERSION, MIGRATIONS, SCHEMA_VERSION } from "./migrations.ts";
+import { MIGRATIONS, SCHEMA_VERSION } from "./migrations.ts";
 import SCHEMA from "./schema.sql" with { type: "text" };
 
 /** Open the database at `path` (`:memory:` in tests), creating its directory. The schema is not touched; see `migrate`. */
@@ -23,8 +23,7 @@ export function readSchemaVersion(db: Database): number {
 /**
  * Bring the database to the latest schema: a new one, version 0, runs schema.sql whole; an older one runs the
  * migrations past its version, each committing together with its version bump. Refused: a database a newer build has
- * migrated, since this build does not know its schema, and a 0.1 one, `BASE_VERSION` or below, which needs the
- * conversion script.
+ * migrated, since this build does not know its schema.
  */
 export function migrate(db: Database): void {
 	const version = readSchemaVersion(db);
@@ -38,10 +37,7 @@ export function migrate(db: Database): void {
 		})();
 		return;
 	}
-	if (version <= BASE_VERSION) {
-		throw new Error(`The database has schema version ${version}, of taskwe 0.1: convert it to 0.2 first`);
-	}
-	for (const [offset, migration] of MIGRATIONS.slice(version - BASE_VERSION).entries()) {
+	for (const [offset, migration] of MIGRATIONS.slice(version).entries()) {
 		db.transaction(() => {
 			migration(db);
 			db.run(`PRAGMA user_version = ${version + offset + 1}`);

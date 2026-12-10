@@ -18,8 +18,8 @@ import { RemoveDoneButton } from "./RemoveDoneButton.tsx";
 import { bodyVersions, commentVersions, TextHistoryLink } from "./TextHistory.tsx";
 import "./comment-entry.css";
 
-function CommentForm({ commentId, body, onDone }: { commentId: number; body: string; onDone: () => void }) {
-	const updateMutation = api.mutations.useUpdateComment(commentId);
+function CommentForm({ taskId, number, body, onDone }: { taskId: number; number: number; body: string; onDone: () => void }) {
+	const updateMutation = api.mutations.useUpdateComment(taskId, number);
 	const form = useForm({ mode: "uncontrolled", initialValues: { body }, validate: zodResolver(CommentPatch) });
 	return (
 		<form onSubmit={form.onSubmit((values) => updateMutation.mutate(values, { onSuccess: onDone }))}>
@@ -54,7 +54,7 @@ type Props = {
 /**
  * A comment as a message: the author, then small and dim the date, what else the same write changed, and "edited"
  * with a link to the versions; under the line the text as it is now. The pencil, faint until hovered, swaps the
- * text for an editor in place. The entry is `#c{commentId}` on the page, tinted while the URL points at it.
+ * text for an editor in place. The entry is `#c{number}` on the page, tinted while the URL points at it.
  */
 export function CommentEntry({ event, task, events, edits, onRemoveRepeatDone }: Props) {
 	const currentUser = api.cache.useCurrentUser();
@@ -64,19 +64,19 @@ export function CommentEntry({ event, task, events, edits, onRemoveRepeatDone }:
 	if (changes.action !== "updated" || changes.commentAdded === undefined) return null;
 	const { action: _action, commentAdded, ...rest } = changes;
 	const hasNote = Object.values(rest).some((value) => value !== undefined);
-	const versions = commentVersions(events, commentAdded.commentId);
+	const versions = commentVersions(events, commentAdded.number);
 	const current = versions[0];
 	// A done the task still holds can be removed; one already removed is history. A done is keyed by its event.
 	const removableDone = rest.repeatDoneRecorded !== undefined && task.repeatDones.some((done) => done.eventId === event.id);
 	return (
 		<Box
-			id={`c${commentAdded.commentId}`}
+			id={`c${commentAdded.number}`}
 			className="comment-entry"
 			data-editable
-			data-target={hash === `c${commentAdded.commentId}` || undefined}
+			data-target={hash === `c${commentAdded.number}` || undefined}
 		>
 			<Text size="sm">
-				<Username userId={event.actorId} />
+				<Username username={event.actor} />
 				<Text span size="xs" c="dimmed">
 					{" "}
 					· {formatShortDate(event.createdAt)}
@@ -109,7 +109,7 @@ export function CommentEntry({ event, task, events, edits, onRemoveRepeatDone }:
 						</>
 					)}
 				</Text>
-				{edits && event.actorId === currentUser.id && !editing && (
+				{edits && event.actor === currentUser.username && !editing && (
 					<ActionIcon
 						variant="subtle"
 						color="gray"
@@ -126,7 +126,7 @@ export function CommentEntry({ event, task, events, edits, onRemoveRepeatDone }:
 			{current !== undefined && (
 				<Box mt={4}>
 					{editing ? (
-						<CommentForm commentId={commentAdded.commentId} body={current.body} onDone={() => setEditing(false)} />
+						<CommentForm taskId={task.id} number={commentAdded.number} body={current.body} onDone={() => setEditing(false)} />
 					) : (
 						<Markdown>{current.body}</Markdown>
 					)}

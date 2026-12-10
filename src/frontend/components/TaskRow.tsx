@@ -41,15 +41,15 @@ export function TaskRow({ task, hash, children }: { task: Task; hash?: string; c
 				)}
 			</span>
 			<span className="task-row-meta">
-				by <Username userId={task.authorId} />
+				by <Username username={task.author} />
 				{", "}
 				{formatShortDate(task.createdAt)}
 				{task.closedAt !== null && <>, closed {formatShortDate(task.closedAt)}</>}
 				{lastDone !== undefined && <>, done {formatShortDate(lastDone.doneAt)}</>}
 			</span>
-			{task.assigneeId !== null && (
+			{task.assignee !== null && (
 				<span className="task-row-aside">
-					<Username userId={task.assigneeId} assignee />
+					<Username username={task.assignee} assignee />
 				</span>
 			)}
 			{children !== undefined && <span className="task-row-extra">{children}</span>}

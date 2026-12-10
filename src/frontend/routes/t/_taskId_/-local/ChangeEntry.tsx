@@ -27,7 +27,7 @@ export function ChangeEntry({ event, task, events, onRemoveRepeatDone }: Props) 
 		task.repeatDones.some((done) => done.eventId === event.id);
 	return (
 		<Text inherit c="dimmed">
-			<Username userId={event.actorId} />{" "}
+			<Username username={event.actor} />{" "}
 			<ChangeSentence
 				event={event}
 				link={(key, text) =>
@@ -40,7 +40,7 @@ export function ChangeEntry({ event, task, events, onRemoveRepeatDone }: Props) 
 						/>
 					) : (
 						<TextHistoryLink
-							versions={changes.action === "commentUpdated" ? commentVersions(events, changes.commentId) : []}
+							versions={changes.action === "commentUpdated" ? commentVersions(events, changes.number) : []}
 							title="Comment history"
 							text={text}
 							emptyText=""

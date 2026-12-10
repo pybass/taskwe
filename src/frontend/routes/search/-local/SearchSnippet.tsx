@@ -12,7 +12,7 @@ export function SearchSnippet({ found }: { found: Exclude<SearchFound, { in: "ti
 		<Text component="span" size="xs" c="dimmed" lineClamp={2} mt={4}>
 			{found.in === "comment" && (
 				<>
-					<IconMessage size="1em" style={{ verticalAlign: "-0.125em" }} /> <Username userId={found.authorId} />:{" "}
+					<IconMessage size="1em" style={{ verticalAlign: "-0.125em" }} /> <Username username={found.author} />:{" "}
 				</>
 			)}
 			{found.snippet.map((part) => {

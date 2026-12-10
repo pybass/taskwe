@@ -7,8 +7,8 @@ import { UserSelect } from "@/components/UserSelect.tsx";
 /** How many settings of the query differ from the default: the figure on the Filter button. Status and page do not count. */
 export function countTaskFilters(query: TaskListQuery): number {
 	return [
-		query.authorId !== undefined,
-		query.assigneeId !== undefined,
+		query.author !== undefined,
+		query.assignee !== undefined,
 		query.tag.length > 0,
 		query.sort !== "updated" || (query.order !== undefined && query.order !== defaultTaskOrder(query.sort)),
 	].filter(Boolean).length;
@@ -48,8 +48,8 @@ export function TaskFilters({
 				<UserSelect
 					placeholder="Any author"
 					users={users}
-					value={query.authorId === undefined ? null : String(query.authorId)}
-					onChange={(value) => onChange({ authorId: value === null ? undefined : Number(value) })}
+					value={query.author ?? null}
+					onChange={(value) => onChange({ author: value ?? undefined })}
 					clearable
 					w={{ base: "100%", sm: "10em" }}
 				/>
@@ -57,12 +57,12 @@ export function TaskFilters({
 				<UserSelect
 					placeholder="Any assignee"
 					before={[
-						{ value: String(currentUser.id), label: "Me" },
+						{ value: currentUser.username, label: "Me" },
 						{ value: "none", label: "Unassigned" },
 					]}
-					users={users.filter((user) => user.id !== currentUser.id)}
-					value={query.assigneeId === undefined ? null : String(query.assigneeId)}
-					onChange={(value) => onChange({ assigneeId: value === null ? undefined : value === "none" ? "none" : Number(value) })}
+					users={users.filter((user) => user.username !== currentUser.username)}
+					value={query.assignee ?? null}
+					onChange={(value) => onChange({ assignee: value ?? undefined })}
 					clearable
 					w={{ base: "100%", sm: "10em" }}
 				/>
@@ -94,7 +94,7 @@ export function TaskFilters({
 						component="button"
 						type="button"
 						size="sm"
-						onClick={() => onChange({ authorId: undefined, assigneeId: undefined, tag: [], sort: "updated", order: undefined })}
+						onClick={() => onChange({ author: undefined, assignee: undefined, tag: [], sort: "updated", order: undefined })}
 					>
 						Clear
 					</Anchor>

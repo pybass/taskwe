@@ -8,8 +8,8 @@ import { ACTIVITY_COLUMNS, ActivityRow, EVENT_COLUMNS, EventRow } from "./models
 export class EventService {
 	constructor(private readonly core: Core) {}
 
-	/** The newest 300 events of the tasks `userId` reads, each with its task, newest first. */
-	listActivity(userId: number): ActivityEntry[] {
+	/** The newest 300 events of the tasks `username` reads, each with its task, newest first. */
+	listActivity(username: string): ActivityEntry[] {
 		return z.array(ActivityRow).parse(
 			this.core.db
 				.query(
@@ -17,7 +17,7 @@ export class EventService {
 					WHERE t.id IN (${READABLE_TASKS})
 					ORDER BY task_events.id DESC LIMIT 300`,
 				)
-				.all({ userId }),
+				.all({ username }),
 		);
 	}
 
@@ -36,10 +36,10 @@ export class EventService {
 	 * Insert one task event and return its id; call inside the transaction of the write it records, with the write's
 	 * time. The one insert point of a task event.
 	 */
-	recordTaskEvent(actorId: number, taskId: number, changes: TaskChanges, createdAt: string): number {
+	recordTaskEvent(actor: string, taskId: number, changes: TaskChanges, createdAt: string): number {
 		const { lastInsertRowid } = this.core.db
-			.query("INSERT INTO task_events (actor_id, task_id, changes, created_at) VALUES ($actorId, $taskId, $changes, $createdAt)")
-			.run({ actorId, taskId, changes: JSON.stringify(changes), createdAt });
+			.query("INSERT INTO task_events (actor, task_id, changes, created_at) VALUES ($actor, $taskId, $changes, $createdAt)")
+			.run({ actor, taskId, changes: JSON.stringify(changes), createdAt });
 		return Number(lastInsertRowid);
 	}
 }

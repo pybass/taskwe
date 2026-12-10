@@ -4,9 +4,16 @@ import { parseId, readJson, routes, withToken } from "../http.ts";
 
 export function createCommentRoutes(api: Api) {
 	return routes({
-		"/api/comments/:commentId": {
+		"/api/tasks/:taskId/comments/:number": {
 			PATCH: withToken(async (token, req) =>
-				Response.json(api.updateComment(token, parseId(req.params.commentId), await readJson(req, CommentPatch))),
+				Response.json(
+					api.updateComment(
+						token,
+						parseId(req.params.taskId),
+						parseId(req.params.number, "comment number"),
+						await readJson(req, CommentPatch),
+					),
+				),
 			),
 		},
 	});

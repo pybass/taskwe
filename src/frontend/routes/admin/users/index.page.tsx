@@ -4,12 +4,11 @@ import { api } from "@/api/index.ts";
 import { PageHeader } from "@/components/PageHeader.tsx";
 import { AdminSwitch } from "./-local/AdminSwitch.tsx";
 import { NewUserButton } from "./-local/NewUserButton.tsx";
-import { RenameUserButton } from "./-local/RenameUserButton.tsx";
 import { SetPasswordButton } from "./-local/SetPasswordButton.tsx";
 
 export const Route = createFileRoute("/_auth/_admin/admin/users")({ component: UsersPage });
 
-/** Every user with the admin flag, each to rename or give a new password. */
+/** Every user with the admin flag, each to give a new password. A username never changes. */
 function UsersPage() {
 	const users = api.cache.useUsers();
 	return (
@@ -26,7 +25,7 @@ function UsersPage() {
 					</Table.Thead>
 					<Table.Tbody>
 						{users.map((user) => (
-							<Table.Tr key={user.id}>
+							<Table.Tr key={user.username}>
 								<Table.Td>
 									<Text span fw={500}>
 										{user.username}
@@ -37,7 +36,6 @@ function UsersPage() {
 								</Table.Td>
 								<Table.Td>
 									<Group justify="flex-end" gap="xs">
-										<RenameUserButton user={user} />
 										<SetPasswordButton user={user} />
 									</Group>
 								</Table.Td>

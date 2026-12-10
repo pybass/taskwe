@@ -8,7 +8,7 @@ import { TagModal } from "./TagModal.tsx";
 
 /** A pencil that opens the tag modal on the tag and saves its changes; `tags` is the tag list, for the color suggestion. */
 export function EditTagButton({ tag, tags }: { tag: Tag; tags: Tag[] }) {
-	const updateMutation = api.mutations.useUpdateTag(tag.id);
+	const updateMutation = api.mutations.useUpdateTag(tag.name);
 	const [opened, setOpened] = useState(false);
 	const close = () => {
 		setOpened(false);

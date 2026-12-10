@@ -5,10 +5,12 @@ This is the summary. Every rule lives in a reference file in the code, listed in
 
 ## Users
 
-- No self-registration. Only an admin adds users. Every user sees the list of all users.
-- A user is a username and a password. The username is the name every page shows. An admin is a user with the
-  `admin` flag. An admin sets the flag of any other user and cannot clear their own, so the app always keeps at least
-  one admin.
+- No self-registration. Only an admin adds users, apart from the first admin. Every user sees the list of all users.
+- A new database has no user. Until it has one, the app opens `/setup` instead of the login: a username and a
+  password that create the first admin and log them in. Whoever opens a fresh server first becomes its admin.
+- A user is a username and a password. The username is the user's key and the name every page shows; the same
+  person has the same username in aiwe. An admin is a user with the admin flag. An admin sets the flag of any other
+  user and cannot clear their own, so the app always keeps at least one admin.
 - The admin flag gives no access to any task: an admin reads a task only as one of its members, like anyone. What the
   flag adds is the admin pages: users, tags, and backups. An admin is a trusted operator: a backup holds the whole
   database.
@@ -17,8 +19,8 @@ This is the summary. Every rule lives in a reference file in the code, listed in
 - A session lasts 30 days from the last use.
 - After 5 wrong passwords for a username within 15 minutes, its logins are refused until the window has passed. The
   count is in memory: a restart clears it.
-- An admin renames a user to a free username. Sessions stay.
-- The app never deletes a user.
+- The app never renames or deletes a user. A rename, very rare, is a job for a separate tool while both apps are
+  stopped: it must also rewrite the usernames inside the events.
 
 ## Tasks
 
@@ -29,7 +31,9 @@ This is the summary. Every rule lives in a reference file in the code, listed in
 - A task is open or closed. Nobody deletes a task.
 - Fields: title, body, author, members, assignee, tags, an optional due date (a day, with no time), and the repeat
   below.
-- A task has comments. The body and the comments are markdown, GitHub flavor.
+- A task has comments. The body and the comments are markdown, GitHub flavor. A comment has a number within its
+  task, from 1, and its link is `/t/42#c3`. A restore of an older backup may give a lost comment's number to the next
+  new comment of the task, so an old link then shows another comment of the same task.
 - Every change of a task is one write: the fields, the members, close or reopen, the Done of a repeating task, and a
   new comment go in one patch, so one press of the user is one change. A patch that changes nothing is rejected. Apart
   from it, a task is only created. A patch names the tags added and removed, not the whole set, so two users' tag
@@ -161,7 +165,7 @@ finds both.
 The results rank by where the words were found: all in the title first, then all in the title and the body together,
 then the rest, which needs the comments. Within each, the open before the closed, then by last update. A result found
 in the body shows an excerpt of it; one found in a comment shows the comment's excerpt with its author and links to
-the comment on the task page, `/t/42#c17`. The page has tabs for all, open, and closed, and a filter by tags.
+the comment on the task page, `/t/42#c3`. The page has tabs for all, open, and closed, and a filter by tags.
 
 The header's search box is on every page, an icon below a tablet's width. A number alone, `42` or `#42`, opens that
 task instead.
@@ -187,7 +191,8 @@ the list, so it can be inspected before a restore.
 An admin restores a backup from the list, and the app keeps running. In this order: the file is checked, a backup of
 the current database is made, and the file replaces `taskwe.db`. The check refuses a file that is not a SQLite
 database, is damaged, or has a schema version other than the running build's; then nothing changes and no backup is
-made. The restored file brings its own sessions: every session ends, the admin's included, and everyone logs in again
+made. 0.2 does not tell a 0.1 file apart: it fails to start on a 0.1 database, and a 0.1 backup passes the check and
+leaves the app failing until a restore by hand. Keep 0.1 files away from 0.2. The restored file brings its own sessions: every session ends, the admin's included, and everyone logs in again
 with the passwords of that time. The number counters do not go back: a task written after the backup is lost, but its
 number is not given to a new task, so a link or a `#42` in a chat never names a second task. Only a restore by hand
 onto a lost database can reuse numbers.
@@ -195,9 +200,6 @@ onto a lost database can reuse numbers.
 Nothing runs on a schedule: the app makes a backup when asked, and at start before a migration, named
 `taskwe-2026-09-12T10-30-00Z-before-v3.db`. When the app cannot start, a restore is by hand on the host, see
 [deployment.md](deployment.md).
-
-Version 0.2 has no migration from 0.1, which had spaces: it refuses to open a 0.1 database or restore a 0.1 backup. A
-separate script converts a 0.1 database.
 
 ## Pages
 
@@ -210,5 +212,6 @@ separate script converts a 0.1 database.
 | `/t/new`         | A new task: the author is its manager and its assignee, and adds members there. The header's "New task" leads here from every page; the task list presets its tags.                                                |
 | `/password`      | Change your own password.                                                                                                                                                                                          |
 | `/admin/tags`    | The tags, for an admin.                                                                                                                                                                                            |
-| `/admin/users`   | Users: add, rename, set the admin flag, set a password.                                                                                                                                                            |
+| `/setup`         | The first admin of a database with no user; once a user exists, it leads to the login.                                                                                                                             |
+| `/admin/users`   | Users: add, set the admin flag, set a password.                                                                                                                                                                    |
 | `/admin/backups` | Backups: whether the database matches the build's schema; the files with what they hold and whether each matches it too, each to rename, download, restore, or delete; a button to make one, a form to upload one. |

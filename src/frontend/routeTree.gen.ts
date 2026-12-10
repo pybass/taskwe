@@ -9,6 +9,7 @@
 import { Route as rootRouteImport } from "./routes/root.layout.tsx";
 import { Route as authLayoutRouteImport } from "./routes/auth/layout.tsx";
 import { Route as loginDotpageRouteImport } from "./routes/login.page.tsx";
+import { Route as setupDotpageRouteImport } from "./routes/setup.page.tsx";
 import { Route as homeIndexDotpageRouteImport } from "./routes/home/index.page.tsx";
 import { Route as adminLayoutRouteImport } from "./routes/admin/layout.tsx";
 import { Route as passwordDotpageRouteImport } from "./routes/password.page.tsx";
@@ -27,6 +28,11 @@ const authLayoutRoute = authLayoutRouteImport.update({
 const loginDotpageRoute = loginDotpageRouteImport.update({
   id: "/login",
   path: "/login",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const setupDotpageRoute = setupDotpageRouteImport.update({
+  id: "/setup",
+  path: "/setup",
   getParentRoute: () => rootRouteImport,
 } as any);
 const homeIndexDotpageRoute = homeIndexDotpageRouteImport.update({
@@ -83,6 +89,7 @@ const adminUsersIndexDotpageRoute = adminUsersIndexDotpageRouteImport.update({
 export interface FileRoutesByFullPath {
   "/": typeof homeIndexDotpageRoute;
   "/login": typeof loginDotpageRoute;
+  "/setup": typeof setupDotpageRoute;
   "/password": typeof passwordDotpageRoute;
   "/search": typeof searchIndexDotpageRoute;
   "/tasks": typeof tasksIndexDotpageRoute;
@@ -94,6 +101,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   "/login": typeof loginDotpageRoute;
+  "/setup": typeof setupDotpageRoute;
   "/": typeof homeIndexDotpageRoute;
   "/password": typeof passwordDotpageRoute;
   "/search": typeof searchIndexDotpageRoute;
@@ -108,6 +116,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/_auth": typeof authLayoutRouteWithChildren;
   "/login": typeof loginDotpageRoute;
+  "/setup": typeof setupDotpageRoute;
   "/_auth/_admin": typeof adminLayoutRouteWithChildren;
   "/_auth/password": typeof passwordDotpageRoute;
   "/_auth/": typeof homeIndexDotpageRoute;
@@ -124,6 +133,7 @@ export interface FileRouteTypes {
   fullPaths:
     | "/"
     | "/login"
+    | "/setup"
     | "/password"
     | "/search"
     | "/tasks"
@@ -135,6 +145,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/login"
+    | "/setup"
     | "/"
     | "/password"
     | "/search"
@@ -148,6 +159,7 @@ export interface FileRouteTypes {
     | "__root__"
     | "/_auth"
     | "/login"
+    | "/setup"
     | "/_auth/_admin"
     | "/_auth/password"
     | "/_auth/"
@@ -163,6 +175,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   authLayoutRoute: typeof authLayoutRouteWithChildren;
   loginDotpageRoute: typeof loginDotpageRoute;
+  setupDotpageRoute: typeof setupDotpageRoute;
 }
 
 declare module "@tanstack/react-router" {
@@ -179,6 +192,13 @@ declare module "@tanstack/react-router" {
       path: "/login";
       fullPath: "/login";
       preLoaderRoute: typeof loginDotpageRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/setup": {
+      id: "/setup";
+      path: "/setup";
+      fullPath: "/setup";
+      preLoaderRoute: typeof setupDotpageRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/_auth/": {
@@ -297,6 +317,7 @@ const authLayoutRouteWithChildren = authLayoutRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   authLayoutRoute: authLayoutRouteWithChildren,
   loginDotpageRoute: loginDotpageRoute,
+  setupDotpageRoute: setupDotpageRoute,
 };
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

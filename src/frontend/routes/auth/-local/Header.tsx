@@ -245,7 +245,7 @@ export function Header({ user }: { user: User }) {
 							<UnstyledButton style={{ flexShrink: 0 }}>
 								<Group gap="xs" wrap="nowrap" mih={34}>
 									<Text fw={500} visibleFrom="sm">
-										<Username userId={user.id} />
+										<Username username={user.username} />
 									</Text>
 									<Box visibleFrom="sm" display="flex">
 										<IconChevronDown size={16} />
@@ -259,9 +259,9 @@ export function Header({ user }: { user: User }) {
 						</Menu.Target>
 						<Menu.Dropdown>
 							<Menu.Label hiddenFrom="sm">
-								<Username userId={user.id} />
+								<Username username={user.username} />
 							</Menu.Label>
-							{user.admin && (
+							{user.isAdmin && (
 								<>
 									<Menu.Label>Admin</Menu.Label>
 									<AdminMenuItems />
