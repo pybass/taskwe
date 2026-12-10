@@ -1,31 +1,32 @@
-import { ActionIcon, Box, Group, Stack, Text } from "@mantine/core";
+import { ActionIcon, Box, Divider, Group, Stack, Text } from "@mantine/core";
 import { IconChevronDown, IconChevronUp } from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
 import type { Task } from "#shared/task.ts";
 import { DueDate } from "@/components/DueDate.tsx";
-import { TaskTags } from "@/components/TagBadge.tsx";
+import { TagDot, TaskTags, useOrderedTags } from "@/components/TagBadge.tsx";
 import { Username } from "@/components/Username.tsx";
 import { formatRepeat, formatShortDate } from "@/utils/format.ts";
 
 function Property({ label, children }: { label: string; children: ReactNode }) {
 	return (
-		<Group gap="sm" wrap="nowrap" align="flex-start">
-			<Text size="xs" c="dimmed" w="5em" style={{ flexShrink: 0 }}>
+		<Group gap="sm" wrap="nowrap" align="baseline">
+			<Text size="xs" c="dimmed" w="6.25em" style={{ flexShrink: 0 }}>
 				{label}
 			</Text>
-			<Box fz="xs">{children}</Box>
+			<Box fz="sm">{children}</Box>
 		</Group>
 	);
 }
 
 /**
  * The sidebar of a task, read-only: every change goes through the update form. Wider than a phone it is a column of
- * labelled rows, the members with their roles among them. On a phone it comes above the body, so it starts as one
- * line of the values that matter to act, each telling what it is by its own mark; a chevron swaps the line for the
- * full rows, which also name what each mark is.
+ * labelled rows, the members with their roles among them, and the author and the times under a line. On a phone it
+ * comes above the body, so it starts as one line of the values that matter to act, each telling what it is by its own
+ * mark; a chevron swaps the line for the full rows, which also name what each mark is.
  */
 export function TaskProperties({ task }: { task: Task }) {
 	const [expanded, setExpanded] = useState(false);
+	const tags = useOrderedTags(task.tags);
 	// "Unassigned" is a state worth a glance, so it stays on the short line like a name.
 	const assignee = <Username username={task.assignee} assignee />;
 	const dueDate =
@@ -49,15 +50,30 @@ export function TaskProperties({ task }: { task: Task }) {
 	const rows = (
 		<>
 			<Property label="Assignee">{assignee}</Property>
-			{task.tags.length > 0 && (
-				<Property label="Tags">
-					<TaskTags tags={task.tags} />
-				</Property>
-			)}
 			{dueDate !== undefined && <Property label="Due date">{dueDate}</Property>}
 			{task.repeatDones[0] !== undefined && (
 				<Property label="Last done">
 					{formatShortDate(task.repeatDones[0].doneAt)} by <Username username={task.repeatDones[0].actor} />
+				</Property>
+			)}
+			{task.tags.length > 0 && (
+				<Property label="Tags">
+					{/* A dot and the name per line, as in My tasks; a name the tag list lacks is grey. */}
+					<Stack gap={2}>
+						{tags.map((tag) =>
+							typeof tag === "string" ? (
+								<Group key={tag} gap={8} wrap="nowrap" c="dimmed">
+									<TagDot color={null} />
+									{tag}
+								</Group>
+							) : (
+								<Group key={tag.name} gap={8} wrap="nowrap">
+									<TagDot color={tag.color} />
+									{tag.name}
+								</Group>
+							),
+						)}
+					</Stack>
 				</Property>
 			)}
 			<Property label="Members">
@@ -73,6 +89,8 @@ export function TaskProperties({ task }: { task: Task }) {
 					))}
 				</Stack>
 			</Property>
+			{/* The record of the task, who made it and when it changed, sits apart from what it holds. */}
+			<Divider />
 			<Property label="Author">
 				<Username username={task.author} />
 			</Property>
@@ -85,7 +103,7 @@ export function TaskProperties({ task }: { task: Task }) {
 	);
 	return (
 		<>
-			<Stack visibleFrom="sm" w={220} gap="xs">
+			<Stack visibleFrom="sm" w={280} gap="sm">
 				{rows}
 			</Stack>
 			{/* The chevron keeps the right end of the first line in both states, so the toggle never moves. */}
@@ -99,7 +117,7 @@ export function TaskProperties({ task }: { task: Task }) {
 						<Group gap={8} fz="xs" align="center">
 							{assignee}
 							{dueDate !== undefined && <span>{dueDate}</span>}
-							<TaskTags tags={task.tags} inline />
+							<TaskTags tags={task.tags} />
 						</Group>
 					)}
 				</Box>

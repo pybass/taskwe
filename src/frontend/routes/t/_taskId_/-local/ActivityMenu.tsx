@@ -32,8 +32,8 @@ type Props = {
 };
 
 /**
- * A dots menu that sorts and filters the task's activity, at the end of the folded form's line: it is rare enough to
- * cost no row of its own. The filter item says how many changes the default view hides.
+ * A dots menu that sorts and filters the task's activity, at the end of the line that says what the activity shows.
+ * The filter item says how many changes the default view hides.
  */
 export function ActivityMenu({ events, order, onOrder, showChanges, onShowChanges }: Props) {
 	const changes = events.filter((event) => !isComment(event)).length;

@@ -26,8 +26,8 @@ function toRuns(events: TaskEvent[]): Run[] {
 
 type Props = {
 	task: Task;
-	/** The update form, folded; it takes the line above the activity whatever the order, and gets the menu to place. */
-	composer?: (menu: ReactNode) => ReactNode;
+	/** The update form, folded; it takes the top of the activity whatever the order. */
+	composer?: ReactNode;
 	/** Whether the current user is an editor or a manager of the task. */
 	edits: boolean;
 	/** With it, a done that the task still holds gets a trash icon; without, the dones are read-only. */
@@ -41,23 +41,31 @@ type Props = {
 
 /**
  * The task's activity, its events as comments and changes: a comment is a message at the left edge, a change a small
- * dim line indented under it with the history icon, and consecutive changes sit close together as one run. One line
- * above the activity holds the folded form and, at its end, the menu that sorts and filters: the line stays at the
- * top with either order, so with the oldest first a new entry appears at the end while it is written at the top. By
- * default only the comments show, whole with what else their write changed, and the menu says how many changes that
- * hides.
+ * dim line indented under it with the history icon, and consecutive changes sit close together as one run. The folded
+ * form comes first, then a line that says what the activity shows, with the menu that sorts and filters at its end:
+ * both stay at the top with either order, so with the oldest first a new entry appears at the end while it is written
+ * at the top. By default only the comments show, whole with what else their write changed, and the menu says how many
+ * changes that hides.
  */
 export function TaskActivity({ task, composer, edits, onRemoveRepeatDone, order, onOrder, showChanges, onShowChanges }: Props) {
 	const events = useSuspenseQuery(api.queries.listTaskEvents(task.id)).data;
-	const shown = showChanges ? [...events] : events.filter(isComment);
+	const comments = events.filter(isComment);
+	const shown = showChanges ? [...events] : comments;
 	if (order === "newest") shown.reverse();
 	const entryProps = { task, events, onRemoveRepeatDone };
-	const menu = (
-		<ActivityMenu events={events} order={order} onOrder={onOrder} showChanges={showChanges} onShowChanges={onShowChanges} />
-	);
+	// What the activity shows, for the line above it: "3 comments, newest first", the changes counted when shown.
+	const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+	const counted = comments.length > 0 ? [count(comments.length, "comment")] : [];
+	if (showChanges && events.length > comments.length) counted.push(count(events.length - comments.length, "change"));
 	return (
 		<Stack gap="lg">
-			{composer !== undefined ? composer(menu) : <Group justify="flex-end">{menu}</Group>}
+			{composer}
+			<Group justify="space-between" gap="xs" wrap="nowrap">
+				<Text size="xs" c="dimmed">
+					{counted.length === 0 ? "No comments yet" : `${counted.join(" and ")}, ${order} first`}
+				</Text>
+				<ActivityMenu events={events} order={order} onOrder={onOrder} showChanges={showChanges} onShowChanges={onShowChanges} />
+			</Group>
 			{toRuns(shown).map((run) =>
 				run.kind === "comment" ? (
 					<CommentEntry key={run.event.id} event={run.event} edits={edits} {...entryProps} />
@@ -73,11 +81,6 @@ export function TaskActivity({ task, composer, edits, onRemoveRepeatDone, order,
 						))}
 					</Stack>
 				),
-			)}
-			{shown.length === 0 && (
-				<Text size="sm" c="dimmed">
-					No comments yet.
-				</Text>
 			)}
 		</Stack>
 	);

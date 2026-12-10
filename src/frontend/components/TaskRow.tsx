@@ -23,7 +23,7 @@ export function TaskRow({ task, hash, children }: { task: Task; hash?: string; c
 			<span className="task-row-number">#{task.id}</span>
 			<span className="task-row-head">
 				<TaskTitle task={task} />
-				<TaskTags tags={task.tags} inline />
+				<TaskTags tags={task.tags} />
 			</span>
 			<span className="task-row-facts">
 				{task.dueDate !== null && (

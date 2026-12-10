@@ -128,7 +128,7 @@ export function CommentEntry({ event, task, events, edits, onRemoveRepeatDone }:
 					{editing ? (
 						<CommentForm taskId={task.id} number={commentAdded.number} body={current.body} onDone={() => setEditing(false)} />
 					) : (
-						<Markdown>{current.body}</Markdown>
+						<Markdown fz="sm">{current.body}</Markdown>
 					)}
 				</Box>
 			)}

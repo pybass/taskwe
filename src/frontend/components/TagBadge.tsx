@@ -1,4 +1,4 @@
-import { Badge, Box, Group } from "@mantine/core";
+import { Badge, Box } from "@mantine/core";
 import { Fragment } from "react";
 import type { Tag } from "#shared/tag.ts";
 import { api } from "@/api/index.ts";
@@ -42,15 +42,12 @@ export function TagDot({ color }: { color: string | null }) {
 
 /**
  * The badges of a task: the ones the tag list has in its order, then the other names sorted in grey; nothing when
- * none. With `inline` they come without a wrapper, so they flow in the parent's line like words, a space before each,
- * and wrap one by one.
+ * none. They come without a wrapper, so they flow in the parent's line like words, a space before each, and wrap one
+ * by one.
  */
-export function TaskTags({ tags, inline = false }: { tags: string[]; inline?: boolean }) {
+export function TaskTags({ tags }: { tags: string[] }) {
 	const ordered = useOrderedTags(tags);
-	if (tags.length === 0) return null;
-	// The space is what separates the badges in running text; a flex container drops whitespace-only text, so the
-	// Group below is unaffected by it.
-	const badges = (
+	return (
 		<>
 			{ordered.map((tag) => (
 				<Fragment key={typeof tag === "string" ? tag : tag.name}>
@@ -60,7 +57,6 @@ export function TaskTags({ tags, inline = false }: { tags: string[]; inline?: bo
 			))}
 		</>
 	);
-	return inline ? badges : <Group gap={4}>{badges}</Group>;
 }
 
 /** A task's tag names in the order every page shows them: the ones the tag list has, in its order, then the bare names sorted. */

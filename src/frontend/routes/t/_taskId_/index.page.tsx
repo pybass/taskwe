@@ -70,7 +70,7 @@ function TaskPage() {
 	return (
 		<>
 			{/* A closed task's heading recedes like its row in a list: dimmed, with the check before the title. */}
-			<Title order={3} mb="lg" c={task.closedAt === null ? undefined : "dimmed"}>
+			<Title order={2} mt="md" mb="xl" maw={900} c={task.closedAt === null ? undefined : "dimmed"}>
 				<Text span inherit c="dimmed" fw={400}>
 					#{task.id}
 				</Text>{" "}
@@ -78,29 +78,31 @@ function TaskPage() {
 				{task.title}
 			</Title>
 			<Grid gap="xl">
-				{/* On a phone the properties come first, so they stay in reach; wider, they sit right of the body. */}
-				<Grid.Col span={{ base: 12, sm: "auto" }} order={{ base: 2, sm: 1 }}>
-					<Stack gap="xl" maw="70ch">
+				{/* On a phone the properties come first, so they stay in reach; wider, they sit right of the body, which
+				    stops at a reading width so the spare room goes to the right end. */}
+				<Grid.Col span={{ base: 12, sm: "auto" }} order={{ base: 2, sm: 1 }} maw={760}>
+					<Stack gap="xl">
 						{/* The description is the task's own text, not a message: no author, and nothing when empty. The title and
 						    the description are edited through the form's "Edit" menu; its versions open from the change line. */}
-						{task.body !== "" && <Markdown>{task.body}</Markdown>}
+						{task.body !== "" && <Markdown fz="sm">{task.body}</Markdown>}
 						<TaskActivity
 							task={task}
 							composer={
-								edits
-									? (menu) => (
-											<ComposerFold aside={menu}>
-												{({ onTouched, onSent }) => <TaskUpdateForm task={task} onTouched={onTouched} onSent={onSent} />}
-											</ComposerFold>
-										)
-									: undefined
+								edits ? (
+									<ComposerFold>
+										{({ onTouched, onSent }) => <TaskUpdateForm task={task} onTouched={onTouched} onSent={onSent} />}
+									</ComposerFold>
+								) : undefined
 							}
 							edits={edits}
 							onRemoveRepeatDone={removeRepeatDone}
 							order={order}
 							onOrder={setOrder}
 							showChanges={changes}
-							onShowChanges={(value) => navigate({ to: "/t/$taskId", params: { taskId }, search: { changes: value } })}
+							// The filter stays on this page and keeps the form's draft, so the form's leave guard does not ask.
+							onShowChanges={(value) =>
+								navigate({ to: "/t/$taskId", params: { taskId }, search: { changes: value }, ignoreBlocker: true })
+							}
 						/>
 					</Stack>
 				</Grid.Col>

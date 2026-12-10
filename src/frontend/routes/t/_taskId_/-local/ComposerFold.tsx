@@ -1,4 +1,4 @@
-import { Group, Input } from "@mantine/core";
+import { Input } from "@mantine/core";
 import { useClickOutside } from "@mantine/hooks";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
@@ -6,8 +6,6 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 export const COMMENT_PLACEHOLDER = "Add a comment or update the task...";
 
 type Props = {
-	/** Shown at the right end of the folded line only: the open form is for writing, and it takes the full width. */
-	aside?: ReactNode;
 	children: (props: { onTouched: (touched: boolean) => void; onSent: () => void }) => ReactNode;
 };
 
@@ -16,7 +14,7 @@ type Props = {
  * than written to. A click outside folds it back only while the form reports itself untouched, so a draft is never
  * folded away; a successful send folds it too, so the next open starts fresh.
  */
-export function ComposerFold({ aside, children }: Props) {
+export function ComposerFold({ children }: Props) {
 	const [opened, setOpened] = useState(false);
 	const touched = useRef(false);
 	const onTouched = useCallback((value: boolean) => {
@@ -39,12 +37,9 @@ export function ComposerFold({ aside, children }: Props) {
 	}, [opened, ref]);
 	if (!opened) {
 		return (
-			<Group gap="xs" wrap="nowrap" align="flex-start">
-				<Input component="button" type="button" pointer flex={1} onClick={() => setOpened(true)}>
-					<Input.Placeholder>{COMMENT_PLACEHOLDER}</Input.Placeholder>
-				</Input>
-				{aside}
-			</Group>
+			<Input component="button" type="button" pointer onClick={() => setOpened(true)}>
+				<Input.Placeholder>{COMMENT_PLACEHOLDER}</Input.Placeholder>
+			</Input>
 		);
 	}
 	return <div ref={ref}>{children({ onTouched, onSent: () => setOpened(false) })}</div>;

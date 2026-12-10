@@ -46,7 +46,7 @@ function TaskBlock({ task, entries }: Block) {
 					<CustomLink to="/t/$taskId" params={{ taskId: task.id }} inherit>
 						<TaskTitle task={task} />
 					</CustomLink>
-					<TaskTags tags={task.tags} inline />
+					<TaskTags tags={task.tags} />
 				</span>
 			</div>
 			{entries.map((entry) => {
