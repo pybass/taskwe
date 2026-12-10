@@ -63,7 +63,7 @@ CREATE TABLE tasks (
 	updated_at  TEXT    NOT NULL                     -- the last change to the task or its comments; the list order
 ) STRICT;
 
--- The open tasks of an assignee, the My tasks page. Partial: the closed ones are never listed this way.
+-- The open tasks of an assignee, the My tab of the task list. Partial: the closed ones are never listed this way.
 CREATE INDEX tasks_assignee_open ON tasks (assignee) WHERE closed_at IS NULL;
 
 -- The members of a task with their roles, one row each; `members` in task.ts. Every read of a task, a list, a search,

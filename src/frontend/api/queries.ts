@@ -72,7 +72,7 @@ export function listTags() {
 	});
 }
 
-/** The open and assigned counts, in all and per tag, for the home pages' menu and the redirect of /my; every task write invalidates it. */
+/** The open and assigned counts, in all and per tag, for the home pages' menu and the My tab; every task write invalidates it. */
 export function getTaskCounts() {
 	return queryOptions({
 		queryKey: ["tasks", "counts"],
@@ -80,7 +80,7 @@ export function getTaskCounts() {
 	});
 }
 
-/** The My tasks list; under the tasks key like the counts, so every task write invalidates it. */
+/** The user's open tasks, for the My tab; under the tasks key like the counts, so every task write invalidates it. */
 export function listMyTasks() {
 	return queryOptions({
 		queryKey: ["tasks", "mine"],

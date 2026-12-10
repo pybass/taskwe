@@ -42,7 +42,7 @@
 	background: var(--mantine-color-gray-2);
 	color: var(--mantine-color-text);
 }
-/* The layout marks the item of the page open: the router's own mark would match the plain /tasks link on every
+/* The layout marks the item of the page open: the router's own mark would match the plain / link on every
    filtered list. */
 .home-menu-item[data-current] {
 	background: var(--mantine-color-pine-1);

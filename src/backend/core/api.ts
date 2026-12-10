@@ -191,7 +191,8 @@ export class Api {
 
 	/**
 	 * Every open task the user is a member of and assigned to, due soonest first, then the undated by last update,
-	 * newest first; the My tasks page, which re-sorts them around the browser's day, so there is no paging.
+	 * newest first; the My tab of the task list, which filters them and re-sorts them around the browser's day, so
+	 * there is no paging.
 	 * Any user may call.
 	 */
 	listMyTasks(token: string): Task[] {

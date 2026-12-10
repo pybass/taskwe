@@ -1,4 +1,4 @@
-/* Open and Closed as two joined links inside one outline; the current one filled in the light primary. */
+/* The tabs, My, Open, and Closed, as joined links inside one outline; the current one filled in the light primary. */
 .task-filters-status {
 	display: inline-flex;
 	border: 1px solid var(--mantine-color-default-border);

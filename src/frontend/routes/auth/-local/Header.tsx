@@ -33,7 +33,7 @@ function useHeaderIconSize() {
 function NewTaskButton() {
 	const pathname = useLocation({ select: (location) => location.pathname });
 	const { tag } = useSearch({ strict: false });
-	const search = pathname === "/tasks" && tag !== undefined && tag.length > 0 ? { tag } : {};
+	const search = pathname === "/" && tag !== undefined && tag.length > 0 ? { tag } : {};
 	return (
 		<>
 			<LinkButton

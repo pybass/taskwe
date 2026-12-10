@@ -29,20 +29,43 @@ function useUserLabel(): (username: string) => string {
 	return (username) => (username === currentUser.username ? "me" : username);
 }
 
-/** Open and Closed with their counts as two joined links; the current one is filled. Each keeps the other filters. */
-export function TaskStatusSwitch({ status, open, closed }: { status: TaskListQuery["status"]; open: number; closed: number }) {
+/**
+ * My, Open, and Closed with their counts as joined links; the current one is filled. `my` is null to leave My out,
+ * while the user has no open task assigned. Each keeps the tags and the author; My drops the assignee and the sort,
+ * which it fixes.
+ */
+export function TaskTabs({
+	tab,
+	my,
+	open,
+	closed,
+}: {
+	tab: "my" | "open" | "closed";
+	my: number | null;
+	open: number;
+	closed: number;
+}) {
+	const tabs: { value: typeof tab; label: string; count: number }[] = [
+		{ value: "open", label: "Open", count: open },
+		{ value: "closed", label: "Closed", count: closed },
+	];
+	if (my !== null) tabs.unshift({ value: "my", label: "My", count: my });
 	return (
 		<span className="task-filters-status">
-			{(["open", "closed"] as const).map((value) => (
+			{tabs.map(({ value, label, count }) => (
 				<Link
 					key={value}
-					to="/tasks"
-					search={(prev) => ({ ...prev, page: 1, status: value })}
+					to="/"
+					search={(prev) =>
+						value === "my"
+							? { ...prev, page: 1, tab: value, assignee: undefined, sort: "updated", order: undefined }
+							: { ...prev, page: 1, tab: value }
+					}
 					className="task-filters-status-link"
-					data-current={status === value ? "" : undefined}
+					data-current={tab === value ? "" : undefined}
 				>
-					{value === "open" ? "Open" : "Closed"}
-					<span className="task-filters-status-count">{value === "open" ? open : closed}</span>
+					{label}
+					<span className="task-filters-status-count">{count}</span>
 				</Link>
 			))}
 		</span>
@@ -50,15 +73,18 @@ export function TaskStatusSwitch({ status, open, closed }: { status: TaskListQue
 }
 
 /**
- * The button that opens every filter but the status: the assignee, the author, the tags, and the sort, each a set of
- * chips or a list that writes the URL on click and stays open for the next choice. A tag picked here joins the filter
- * after the ones there, so the first stays the page's title.
+ * The button that opens every filter but the tab: the assignee, the author, the tags, and the sort, each a set of
+ * chips or a list that writes the URL on click and stays open for the next choice. `mine`, on the My tab, leaves out
+ * the assignee and the sort, which My fixes. A tag picked here joins the filter after the ones there, so the first
+ * stays the page's title.
  */
 export function TaskFilterButton({
 	query,
+	mine,
 	onChange,
 }: {
 	query: TaskListQuery;
+	mine: boolean;
 	onChange: (patch: Partial<TaskListQuery>) => void;
 }) {
 	const users = api.cache.useUsers();
@@ -78,19 +104,21 @@ export function TaskFilterButton({
 				</ActionIcon>
 			</Popover.Target>
 			<Popover.Dropdown p="md">
-				<FilterSection label="Assignee">
-					<FilterChip selected={query.assignee === undefined} onClick={() => onChange({ assignee: undefined })}>
-						anyone
-					</FilterChip>
-					{people.map((name) => (
-						<FilterChip key={name} selected={query.assignee === name} onClick={() => onChange({ assignee: name })}>
-							{userLabel(name)}
+				{!mine && (
+					<FilterSection label="Assignee">
+						<FilterChip selected={query.assignee === undefined} onClick={() => onChange({ assignee: undefined })}>
+							anyone
 						</FilterChip>
-					))}
-					<FilterChip selected={query.assignee === "none"} onClick={() => onChange({ assignee: "none" })}>
-						unassigned
-					</FilterChip>
-				</FilterSection>
+						{people.map((name) => (
+							<FilterChip key={name} selected={query.assignee === name} onClick={() => onChange({ assignee: name })}>
+								{userLabel(name)}
+							</FilterChip>
+						))}
+						<FilterChip selected={query.assignee === "none"} onClick={() => onChange({ assignee: "none" })}>
+							unassigned
+						</FilterChip>
+					</FilterSection>
+				)}
 				<FilterSection label="Author">
 					<FilterChip selected={query.author === undefined} onClick={() => onChange({ author: undefined })}>
 						anyone
@@ -116,22 +144,26 @@ export function TaskFilterButton({
 						);
 					})}
 				</FilterSection>
-				<Text size="xs" fw={600} c="dimmed" mb={4}>
-					Sort
-				</Text>
-				{SORTS.map((entry) => (
-					<UnstyledButton
-						key={entry.label}
-						className="task-filters-sort"
-						onClick={() =>
-							// The default order stays out of the URL.
-							onChange({ sort: entry.sort, order: entry.order === defaultTaskOrder(entry.sort) ? undefined : entry.order })
-						}
-					>
-						<span className="task-filters-sort-check">{entry === sort && <IconCheck size={16} stroke={2.6} />}</span>
-						{entry.label}
-					</UnstyledButton>
-				))}
+				{!mine && (
+					<>
+						<Text size="xs" fw={600} c="dimmed" mb={4}>
+							Sort
+						</Text>
+						{SORTS.map((entry) => (
+							<UnstyledButton
+								key={entry.label}
+								className="task-filters-sort"
+								onClick={() =>
+									// The default order stays out of the URL.
+									onChange({ sort: entry.sort, order: entry.order === defaultTaskOrder(entry.sort) ? undefined : entry.order })
+								}
+							>
+								<span className="task-filters-sort-check">{entry === sort && <IconCheck size={16} stroke={2.6} />}</span>
+								{entry.label}
+							</UnstyledButton>
+						))}
+					</>
+				)}
 			</Popover.Dropdown>
 		</Popover>
 	);

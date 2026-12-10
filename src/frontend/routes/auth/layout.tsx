@@ -59,8 +59,8 @@ function AuthLayout() {
 	// `setAppBadge` is typed as always present, but Firefox lacks it, and Android Chrome accepts the call and ignores it:
 	// there the launcher counts the notifications in the tray instead.
 	const unread = useQuery({ ...api.queries.countUnreadTasks(), enabled: currentUser !== null }).data?.tasks;
-	// Observed on every page, so a task write refetches the counts at once: /my decides its redirect on the cached
-	// copy, and an inactive query would keep a stale zero that sends the user away from their tasks.
+	// Observed on every page, so a task write refetches the counts at once: the task list decides on the cached copy
+	// whether to show My, and an inactive query would keep a stale zero that hides the user's tasks.
 	useQuery({ ...api.queries.getTaskCounts(), enabled: currentUser !== null });
 	useEffect(() => {
 		if (unread !== undefined) navigator.setAppBadge?.(unread);

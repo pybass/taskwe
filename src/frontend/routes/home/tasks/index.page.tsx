@@ -1,46 +1,99 @@
 import { CloseButton, Group, Pagination, Text, Title } from "@mantine/core";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
-import { TASK_PAGE_SIZE, TaskListQuery } from "#shared/task.ts";
+import { z } from "zod";
+import { TASK_PAGE_SIZE, type Task, TaskListQuery } from "#shared/task.ts";
 import { api } from "@/api/index.ts";
 import { TagDot } from "@/components/TagBadge.tsx";
-import { today } from "@/utils/format.ts";
+import { addDays, today } from "@/utils/format.ts";
 import { HomeTaskRow } from "../-shared/HomeTaskRow.tsx";
-import { TaskFilterButton, TaskFilterPlaques, TaskStatusSwitch } from "./-local/TaskFilters.tsx";
+import { TaskFilterButton, TaskFilterPlaques, TaskTabs } from "./-local/TaskFilters.tsx";
 
-export const Route = createFileRoute("/_auth/_home/tasks")({
-	validateSearch: TaskListQuery,
-	// The defaults stay out of the URL: /tasks is the first page of the open tasks.
-	search: { middlewares: [stripSearchParams({ status: "open", page: 1, tag: [], sort: "updated" })] },
+/**
+ * The URL of the task list: the list query with a tab in place of the status. `my` is the user's open tasks, `open`
+ * and `closed` every task the user reads; any other value falls back to `my`.
+ */
+const TaskListSearch = TaskListQuery.omit({ status: true }).extend({
+	tab: z.enum(["my", "open", "closed"]).catch("my").default("my"),
+});
+type TaskListSearch = z.infer<typeof TaskListSearch>;
+type TaskTab = TaskListSearch["tab"];
+
+export const Route = createFileRoute("/_auth/_home/")({
+	validateSearch: TaskListSearch,
+	// The defaults stay out of the URL: / is My tasks.
+	search: { middlewares: [stripSearchParams({ tab: "my", page: 1, tag: [], sort: "updated" })] },
 	loaderDeps: ({ search }) => search,
-	loader: ({ context, deps }) => context.load(api.queries.listTasks(deps)),
+	loader: async ({ context, deps }) => {
+		const counts = await context.load(api.queries.getTaskCounts());
+		await Promise.all([
+			context.load(api.queries.listTasks(apiQuery(deps, shownTab(deps.tab, counts.mine)))),
+			context.load(api.queries.listMyTasks()),
+		]);
+	},
 	component: TasksPage,
 });
 
+/** The tab the page shows: My only while the user has an open task assigned, as its tab is hidden otherwise; then Open. */
+function shownTab(tab: TaskTab, mine: number): TaskTab {
+	return tab === "my" && mine === 0 ? "open" : tab;
+}
+
 /**
- * Every task the user reads, filtered and sorted by the URL. The title is the first tag of the filter, as the menu's
- * tag opens it, with a × that drops it; without one it is "All tasks". Beside it the status and the button of the other
- * filters; the filters set show as plaques under it.
+ * The API query of a tab. On My it fetches no list to show, only the Open and Closed counts under the filters My
+ * applies: the tags and the author, not the assignee or the sort, which My fixes.
+ */
+function apiQuery(search: TaskListSearch, tab: TaskTab): TaskListQuery {
+	return tab === "my"
+		? { ...search, status: "open", page: 1, assignee: undefined, sort: "updated", order: undefined }
+		: { ...search, status: tab };
+}
+
+/**
+ * The user's open tasks that match the tags and the author of `query`, in the order of My: the overdue and the due
+ * within 3 days first, soonest first; the rest by last update, newest first, whatever their due date, so a routine
+ * due in months does not sit above the undated for good. The cut is on the browser's day, hence the sort is here and
+ * not in the API, and the API's order, by due date, holds among the due soon.
+ */
+function myTasks(tasks: readonly Task[], query: TaskListQuery, day: string): Task[] {
+	const soonDay = addDays(day, 3);
+	const dueSoon = ({ dueDate }: Task) => dueDate !== null && dueDate <= soonDay;
+	return tasks
+		.filter(
+			(task) =>
+				query.tag.every((name) => task.tags.includes(name)) && (query.author === undefined || task.author === query.author),
+		)
+		.sort((a, b) => {
+			if (dueSoon(a) !== dueSoon(b)) return dueSoon(a) ? -1 : 1;
+			return dueSoon(a) ? 0 : b.updatedAt.localeCompare(a.updatedAt);
+		});
+}
+
+/**
+ * The home page: the tasks the user reads, filtered by the URL. The title is the first tag of the filter, as the
+ * menu's tag opens it, with a × that drops it; without one it is "Tasks". Beside it the tabs, My, Open, and Closed,
+ * and the button of the other filters; the filters set show as plaques under it. My is not paged.
  */
 function TasksPage() {
 	const search = Route.useSearch();
-	const { status, page } = search;
-	// Typed from this route, so `prev` below is this page's search and not every page's: `status` means other things
-	// elsewhere.
+	// Typed from this route, so `prev` below is this page's search and not every page's.
 	const navigate = Route.useNavigate();
-	const setSearch = (patch: Partial<TaskListQuery>) =>
-		navigate({ to: "/tasks", search: (prev) => ({ ...prev, page: 1, ...patch }) });
-	const taskPage = useSuspenseQuery(api.queries.listTasks(search)).data;
+	const setSearch = (patch: Partial<TaskListQuery>) => navigate({ to: "/", search: (prev) => ({ ...prev, page: 1, ...patch }) });
+	const counts = useSuspenseQuery(api.queries.getTaskCounts()).data;
+	const tab = shownTab(search.tab, counts.mine);
+	const query = apiQuery(search, tab);
+	const taskPage = useSuspenseQuery(api.queries.listTasks(query)).data;
+	const day = today();
+	const mine = myTasks(useSuspenseQuery(api.queries.listMyTasks()).data, query, day);
 	const tags = api.cache.useTags();
 	const titleTag = search.tag[0];
-	const total = taskPage[status];
-	const filtered = search.tag.length > 0 || search.author !== undefined || search.assignee !== undefined;
-	const day = today();
+	const tasks = tab === "my" ? mine : taskPage.tasks;
+	const filtered = query.tag.length > 0 || query.author !== undefined || query.assignee !== undefined;
 	return (
 		<>
 			<Group gap="sm" mb="md" wrap="wrap">
 				{titleTag === undefined ? (
-					<Title order={2}>All tasks</Title>
+					<Title order={2}>Tasks</Title>
 				) : (
 					<Group gap="sm" wrap="nowrap" miw={0}>
 						<TagDot color={tags.find((tag) => tag.name === titleTag)?.color ?? null} size={12} />
@@ -49,27 +102,33 @@ function TasksPage() {
 					</Group>
 				)}
 				<Group gap="xs" ml="auto" wrap="nowrap">
-					<TaskStatusSwitch status={status} open={taskPage.open} closed={taskPage.closed} />
-					<TaskFilterButton query={search} onChange={setSearch} />
+					<TaskTabs tab={tab} my={counts.mine > 0 ? mine.length : null} open={taskPage.open} closed={taskPage.closed} />
+					<TaskFilterButton query={query} mine={tab === "my"} onChange={setSearch} />
 				</Group>
 			</Group>
-			<TaskFilterPlaques query={search} onChange={setSearch} />
-			{taskPage.tasks.length === 0 ? (
+			<TaskFilterPlaques query={query} onChange={setSearch} />
+			{tasks.length === 0 ? (
 				<Text c="dimmed" py="md">
-					{filtered ? "Nothing matches the filter." : status === "open" ? "Nothing open." : "Nothing closed yet."}
+					{filtered
+						? "Nothing matches the filter."
+						: tab === "my"
+							? "Nothing is assigned to you."
+							: tab === "open"
+								? "Nothing open."
+								: "Nothing closed yet."}
 				</Text>
 			) : (
 				<div className="task-list">
-					{taskPage.tasks.map((task) => (
-						<HomeTaskRow key={task.id} task={task} day={day} assignee />
+					{tasks.map((task) => (
+						<HomeTaskRow key={task.id} task={task} day={day} assignee={tab !== "my"} />
 					))}
 				</div>
 			)}
 			{/* The pager stays past the first page even when the total shrank under it, so an empty page has a way back. */}
-			{(page > 1 || total > TASK_PAGE_SIZE) && (
+			{tab !== "my" && (search.page > 1 || taskPage[tab] > TASK_PAGE_SIZE) && (
 				<Pagination
-					total={Math.max(1, Math.ceil(total / TASK_PAGE_SIZE))}
-					value={page}
+					total={Math.max(1, Math.ceil(taskPage[tab] / TASK_PAGE_SIZE))}
+					value={search.page}
 					onChange={(value) => setSearch({ page: value })}
 					mt="md"
 				/>
