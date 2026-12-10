@@ -99,7 +99,7 @@ function AuthLayout() {
 		// Below `sm` room under the page for the floating New task button, 56px: at the end of the page it covers none
 		// of the content, and only the empty right end of the footer's short line.
 		<Flex direction="column" mih="100vh" pb={{ base: "3.5rem", sm: 0 }}>
-			<Header user={currentUser} />
+			<Header user={currentUser} unread={unread ?? 0} />
 			{offline && (
 				<Alert color="yellow" icon={<IconWifiOff size={18} />} py="xs" radius={0}>
 					No connection. The pages show what they loaded last; a change cannot be saved.

@@ -1,0 +1,27 @@
+/* The head of the task list: the title, then the tabs and the filter button at the right end. Below Mantine's `sm`
+   the title and the filter button share the first row, and the tabs take the second across the page. */
+.tasks-page-head {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto auto;
+	grid-template-areas: "title tabs filter";
+	align-items: center;
+	gap: var(--mantine-spacing-sm) var(--mantine-spacing-xs);
+	margin-bottom: var(--mantine-spacing-md);
+}
+.tasks-page-title {
+	grid-area: title;
+}
+.tasks-page-tabs {
+	grid-area: tabs;
+}
+.tasks-page-filter {
+	grid-area: filter;
+}
+@media (max-width: 47.99em) {
+	.tasks-page-head {
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-areas:
+			"title filter"
+			"tabs tabs";
+	}
+}

@@ -31,6 +31,17 @@
 	font-weight: 400;
 	color: var(--mantine-color-dimmed);
 }
+/* Below Mantine's `sm` the tabs span their row in equal parts, each 44px tall, a phone's touch height. */
+@media (max-width: 47.99em) {
+	.task-filters-status {
+		display: flex;
+	}
+	.task-filters-status-link {
+		flex: 1;
+		justify-content: center;
+		min-height: 2.75rem;
+	}
+}
 
 .task-filters-section {
 	margin-bottom: var(--mantine-spacing-md);

@@ -1,0 +1,25 @@
+/* The title's parts, such as a tag's dot and its name, in a row. */
+.home-title {
+	display: flex;
+	align-items: center;
+	gap: var(--mantine-spacing-sm);
+	min-width: 0;
+}
+/* The phone's title button keeps the heading's type; Mantine's reset sets its own size. A 44px row, a phone's
+   touch height. */
+.home-title-button {
+	font: inherit;
+	color: inherit;
+	min-height: 2.75rem;
+}
+.home-title-chevron {
+	flex-shrink: 0;
+	color: var(--mantine-color-dimmed);
+}
+/* The sheet is as tall as the menu, up to 80% of the screen, then scrolls; only its top corners are round. Mantine
+   sizes a bottom drawer by a fixed height, which this replaces; its `flex` is the drawer's width, so it stays. */
+.home-title-sheet {
+	height: auto;
+	max-height: 80dvh;
+	border-radius: var(--mantine-radius-lg) var(--mantine-radius-lg) 0 0;
+}

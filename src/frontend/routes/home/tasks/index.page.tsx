@@ -1,4 +1,4 @@
-import { CloseButton, Group, Pagination, Text, Title } from "@mantine/core";
+import { CloseButton, Group, Pagination, Text } from "@mantine/core";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
 import { z } from "zod";
@@ -7,7 +7,9 @@ import { api } from "@/api/index.ts";
 import { TagDot } from "@/components/TagBadge.tsx";
 import { addDays, today } from "@/utils/format.ts";
 import { HomeTaskRow } from "../-shared/HomeTaskRow.tsx";
+import { HomeTitle } from "../-shared/HomeTitle.tsx";
 import { TaskFilterButton, TaskFilterPlaques, TaskTabs } from "./-local/TaskFilters.tsx";
+import "./tasks-page.css";
 
 /**
  * The URL of the task list: the list query with a tab in place of the status. `my` is the user's open tasks, `open`
@@ -72,7 +74,8 @@ function myTasks(tasks: readonly Task[], query: TaskListQuery, day: string): Tas
 /**
  * The home page: the tasks the user reads, filtered by the URL. The title is the first tag of the filter, as the
  * menu's tag opens it, with a × that drops it; without one it is "Tasks". Beside it the tabs, My, Open, and Closed,
- * and the button of the other filters; the filters set show as plaques under it. My is not paged.
+ * and the button of the other filters; below `sm` the tabs go under them, across the page. The filters set show as
+ * plaques under it. My is not paged.
  */
 function TasksPage() {
 	const search = Route.useSearch();
@@ -91,21 +94,27 @@ function TasksPage() {
 	const filtered = query.tag.length > 0 || query.author !== undefined || query.assignee !== undefined;
 	return (
 		<>
-			<Group gap="sm" mb="md" wrap="wrap">
-				{titleTag === undefined ? (
-					<Title order={2}>Tasks</Title>
-				) : (
-					<Group gap="sm" wrap="nowrap" miw={0}>
-						<TagDot color={tags.find((tag) => tag.name === titleTag)?.color ?? null} size={12} />
-						<Title order={2}>{titleTag}</Title>
-						<CloseButton size="md" c="dimmed" title="Remove this tag" onClick={() => setSearch({ tag: search.tag.slice(1) })} />
-					</Group>
-				)}
-				<Group gap="xs" ml="auto" wrap="nowrap">
-					<TaskTabs tab={tab} my={counts.mine > 0 ? mine.length : null} open={taskPage.open} closed={taskPage.closed} />
-					<TaskFilterButton query={query} mine={tab === "my"} onChange={setSearch} />
+			<div className="tasks-page-head">
+				<Group gap="sm" wrap="nowrap" miw={0} className="tasks-page-title">
+					{titleTag === undefined ? (
+						<HomeTitle>Tasks</HomeTitle>
+					) : (
+						<>
+							<HomeTitle>
+								<TagDot color={tags.find((tag) => tag.name === titleTag)?.color ?? null} size={12} />
+								{titleTag}
+							</HomeTitle>
+							<CloseButton size="md" c="dimmed" title="Remove this tag" onClick={() => setSearch({ tag: search.tag.slice(1) })} />
+						</>
+					)}
 				</Group>
-			</Group>
+				<div className="tasks-page-tabs">
+					<TaskTabs tab={tab} my={counts.mine > 0 ? mine.length : null} open={taskPage.open} closed={taskPage.closed} />
+				</div>
+				<div className="tasks-page-filter">
+					<TaskFilterButton query={query} mine={tab === "my"} onChange={setSearch} />
+				</div>
+			</div>
 			<TaskFilterPlaques query={query} onChange={setSearch} />
 			{tasks.length === 0 ? (
 				<Text c="dimmed" py="md">

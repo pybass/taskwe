@@ -1,9 +1,10 @@
-import { Button, Group, Title } from "@mantine/core";
+import { Button, Group } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { api } from "@/api/index.ts";
 import { ActivityList } from "../-shared/ActivityList.tsx";
+import { HomeTitle } from "../-shared/HomeTitle.tsx";
 import { PushSwitch } from "./-local/PushSwitch.tsx";
 
 export const Route = createFileRoute("/_auth/_home/notifications")({
@@ -19,9 +20,7 @@ function NotificationsPage() {
 	const markAllMutation = api.mutations.useMarkAllNotificationsRead();
 	return (
 		<>
-			<Title order={2} mb="md">
-				Notifications
-			</Title>
+			<HomeTitle mb="md">Notifications</HomeTitle>
 			<Group mb="md">
 				<PushSwitch />
 				{entries.length > 0 && (

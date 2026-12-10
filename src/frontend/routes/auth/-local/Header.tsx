@@ -1,5 +1,6 @@
-import { ActionIcon, Box, Group, Menu, Text, UnstyledButton, useMatches } from "@mantine/core";
+import { ActionIcon, Box, Group, Indicator, Menu, Text, UnstyledButton, useMatches } from "@mantine/core";
 import {
+	IconBell,
 	IconChevronDown,
 	IconDatabase,
 	IconKey,
@@ -98,9 +99,11 @@ function Logo() {
 /**
  * The logo, the search box, then "New task" and the user menu at the right end, across the window. Below `md` the
  * search box is an icon beside New task that opens the search page, which has its own box there. Below `sm` New task
- * floats over the page, and the user menu opens from a user icon, with the username as the menu's first label.
+ * floats over the page, the user menu opens from a user icon, with the username as the menu's first label, and a
+ * bell before the search icon opens Notifications, with `unread`, the count of tasks with unread notifications, on
+ * it. The bell shows even at zero: the push switch is on that page.
  */
-export function Header({ user }: { user: User }) {
+export function Header({ user, unread }: { user: User; unread: number }) {
 	const logoutMutation = api.mutations.useLogout();
 	// On the search page the box keeps the text searched.
 	const { q: searchText } = useSearch({ strict: false });
@@ -113,6 +116,11 @@ export function Header({ user }: { user: User }) {
 			<SearchInput value={searchText ?? ""} visibleFrom="md" flex="1 1 20rem" maw="35rem" />
 			<Group gap="sm" wrap="nowrap" ml="auto" style={{ flexShrink: 0 }}>
 				<NewTaskButton />
+				<Indicator label={unread} size={18} offset={4} disabled={unread === 0} hiddenFrom="sm">
+					<LinkActionIcon to="/notifications" variant="subtle" color="gray" size={iconSize}>
+						<IconBell size={18} />
+					</LinkActionIcon>
+				</Indicator>
 				<LinkActionIcon to="/search" variant="subtle" color="gray" size={iconSize} hiddenFrom="md">
 					<IconSearch size={18} />
 				</LinkActionIcon>

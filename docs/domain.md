@@ -207,7 +207,9 @@ The header, on every page: the logo, the search box, New task, and the user menu
 `/notifications`, and `/activity`, have a left column: Notifications, hidden while empty, Tasks, Activity, then the
 tags, each with the count of its open tasks the user reads. A tag with none is hidden, unless it is the tag of the
 list shown; the filter button still reaches it. Tasks and a tag keep the tab of the task list open. A task,
-`/t/{number}`, has the same column in a window from 1200px wide, with no item marked.
+`/t/{number}`, has the same column in a window from 1200px wide, with no item marked. Below a tablet's width there is
+no column: the title of a home page opens the menu in a sheet from the bottom, without Notifications, which is a bell
+in the header there, shown even with nothing unread.
 
 The due date of an open task shows as "3 days late" in red, "Today" in orange, a weekday and a day within the next 7
 days ("Sat 12"), else a day and a month ("10 Mar"), with the year when more than 12 months away.
