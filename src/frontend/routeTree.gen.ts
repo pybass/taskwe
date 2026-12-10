@@ -17,11 +17,11 @@ import { Route as searchIndexDotpageRouteImport } from "./routes/search/index.pa
 import { Route as homeTasksIndexDotpageRouteImport } from "./routes/home/tasks/index.page.tsx";
 import { Route as homeActivityIndexDotpageRouteImport } from "./routes/home/activity/index.page.tsx";
 import { Route as homeNotificationsIndexDotpageRouteImport } from "./routes/home/notifications/index.page.tsx";
-import { Route as tTaskIdIndexDotpageRouteImport } from "./routes/t/_taskId_/index.page.tsx";
 import { Route as tNewIndexDotpageRouteImport } from "./routes/t/new/index.page.tsx";
 import { Route as adminBackupsIndexDotpageRouteImport } from "./routes/admin/backups/index.page.tsx";
 import { Route as adminTagsIndexDotpageRouteImport } from "./routes/admin/tags/index.page.tsx";
 import { Route as adminUsersIndexDotpageRouteImport } from "./routes/admin/users/index.page.tsx";
+import { Route as tTaskIdIndexDotpageRouteImport } from "./routes/t/_taskId_/index.page.tsx";
 
 const authLayoutRoute = authLayoutRouteImport.update({
   id: "/_auth",
@@ -72,11 +72,6 @@ const homeNotificationsIndexDotpageRoute =
     path: "/notifications",
     getParentRoute: () => homeLayoutRoute,
   } as any);
-const tTaskIdIndexDotpageRoute = tTaskIdIndexDotpageRouteImport.update({
-  id: "/t/$taskId",
-  path: "/t/$taskId",
-  getParentRoute: () => authLayoutRoute,
-} as any);
 const tNewIndexDotpageRoute = tNewIndexDotpageRouteImport.update({
   id: "/t/new",
   path: "/t/new",
@@ -98,6 +93,11 @@ const adminUsersIndexDotpageRoute = adminUsersIndexDotpageRouteImport.update({
   path: "/admin/users",
   getParentRoute: () => adminLayoutRoute,
 } as any);
+const tTaskIdIndexDotpageRoute = tTaskIdIndexDotpageRouteImport.update({
+  id: "/t/$taskId",
+  path: "/t/$taskId",
+  getParentRoute: () => homeLayoutRoute,
+} as any);
 
 export interface FileRoutesByFullPath {
   "/": typeof homeTasksIndexDotpageRoute;
@@ -107,11 +107,11 @@ export interface FileRoutesByFullPath {
   "/search": typeof searchIndexDotpageRoute;
   "/activity": typeof homeActivityIndexDotpageRoute;
   "/notifications": typeof homeNotificationsIndexDotpageRoute;
-  "/t/$taskId": typeof tTaskIdIndexDotpageRoute;
   "/t/new": typeof tNewIndexDotpageRoute;
   "/admin/backups": typeof adminBackupsIndexDotpageRoute;
   "/admin/tags": typeof adminTagsIndexDotpageRoute;
   "/admin/users": typeof adminUsersIndexDotpageRoute;
+  "/t/$taskId": typeof tTaskIdIndexDotpageRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof homeTasksIndexDotpageRoute;
@@ -121,11 +121,11 @@ export interface FileRoutesByTo {
   "/search": typeof searchIndexDotpageRoute;
   "/activity": typeof homeActivityIndexDotpageRoute;
   "/notifications": typeof homeNotificationsIndexDotpageRoute;
-  "/t/$taskId": typeof tTaskIdIndexDotpageRoute;
   "/t/new": typeof tNewIndexDotpageRoute;
   "/admin/backups": typeof adminBackupsIndexDotpageRoute;
   "/admin/tags": typeof adminTagsIndexDotpageRoute;
   "/admin/users": typeof adminUsersIndexDotpageRoute;
+  "/t/$taskId": typeof tTaskIdIndexDotpageRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -139,11 +139,11 @@ export interface FileRoutesById {
   "/_auth/_home/": typeof homeTasksIndexDotpageRoute;
   "/_auth/_home/activity": typeof homeActivityIndexDotpageRoute;
   "/_auth/_home/notifications": typeof homeNotificationsIndexDotpageRoute;
-  "/_auth/t/$taskId": typeof tTaskIdIndexDotpageRoute;
   "/_auth/t/new": typeof tNewIndexDotpageRoute;
   "/_auth/_admin/admin/backups": typeof adminBackupsIndexDotpageRoute;
   "/_auth/_admin/admin/tags": typeof adminTagsIndexDotpageRoute;
   "/_auth/_admin/admin/users": typeof adminUsersIndexDotpageRoute;
+  "/_auth/_home/t/$taskId": typeof tTaskIdIndexDotpageRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
@@ -155,11 +155,11 @@ export interface FileRouteTypes {
     | "/search"
     | "/activity"
     | "/notifications"
-    | "/t/$taskId"
     | "/t/new"
     | "/admin/backups"
     | "/admin/tags"
-    | "/admin/users";
+    | "/admin/users"
+    | "/t/$taskId";
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
@@ -169,11 +169,11 @@ export interface FileRouteTypes {
     | "/search"
     | "/activity"
     | "/notifications"
-    | "/t/$taskId"
     | "/t/new"
     | "/admin/backups"
     | "/admin/tags"
-    | "/admin/users";
+    | "/admin/users"
+    | "/t/$taskId";
   id:
     | "__root__"
     | "/_auth"
@@ -186,11 +186,11 @@ export interface FileRouteTypes {
     | "/_auth/_home/"
     | "/_auth/_home/activity"
     | "/_auth/_home/notifications"
-    | "/_auth/t/$taskId"
     | "/_auth/t/new"
     | "/_auth/_admin/admin/backups"
     | "/_auth/_admin/admin/tags"
-    | "/_auth/_admin/admin/users";
+    | "/_auth/_admin/admin/users"
+    | "/_auth/_home/t/$taskId";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -271,13 +271,6 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof homeNotificationsIndexDotpageRouteImport;
       parentRoute: typeof homeLayoutRoute;
     };
-    "/_auth/t/$taskId": {
-      id: "/_auth/t/$taskId";
-      path: "/t/$taskId";
-      fullPath: "/t/$taskId";
-      preLoaderRoute: typeof tTaskIdIndexDotpageRouteImport;
-      parentRoute: typeof authLayoutRoute;
-    };
     "/_auth/t/new": {
       id: "/_auth/t/new";
       path: "/t/new";
@@ -306,6 +299,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof adminUsersIndexDotpageRouteImport;
       parentRoute: typeof adminLayoutRoute;
     };
+    "/_auth/_home/t/$taskId": {
+      id: "/_auth/_home/t/$taskId";
+      path: "/t/$taskId";
+      fullPath: "/t/$taskId";
+      preLoaderRoute: typeof tTaskIdIndexDotpageRouteImport;
+      parentRoute: typeof homeLayoutRoute;
+    };
   }
 }
 
@@ -329,12 +329,14 @@ interface homeLayoutRouteChildren {
   homeTasksIndexDotpageRoute: typeof homeTasksIndexDotpageRoute;
   homeActivityIndexDotpageRoute: typeof homeActivityIndexDotpageRoute;
   homeNotificationsIndexDotpageRoute: typeof homeNotificationsIndexDotpageRoute;
+  tTaskIdIndexDotpageRoute: typeof tTaskIdIndexDotpageRoute;
 }
 
 const homeLayoutRouteChildren: homeLayoutRouteChildren = {
   homeTasksIndexDotpageRoute: homeTasksIndexDotpageRoute,
   homeActivityIndexDotpageRoute: homeActivityIndexDotpageRoute,
   homeNotificationsIndexDotpageRoute: homeNotificationsIndexDotpageRoute,
+  tTaskIdIndexDotpageRoute: tTaskIdIndexDotpageRoute,
 };
 
 const homeLayoutRouteWithChildren = homeLayoutRoute._addFileChildren(
@@ -346,7 +348,6 @@ interface authLayoutRouteChildren {
   homeLayoutRoute: typeof homeLayoutRouteWithChildren;
   passwordDotpageRoute: typeof passwordDotpageRoute;
   searchIndexDotpageRoute: typeof searchIndexDotpageRoute;
-  tTaskIdIndexDotpageRoute: typeof tTaskIdIndexDotpageRoute;
   tNewIndexDotpageRoute: typeof tNewIndexDotpageRoute;
 }
 
@@ -355,7 +356,6 @@ const authLayoutRouteChildren: authLayoutRouteChildren = {
   homeLayoutRoute: homeLayoutRouteWithChildren,
   passwordDotpageRoute: passwordDotpageRoute,
   searchIndexDotpageRoute: searchIndexDotpageRoute,
-  tTaskIdIndexDotpageRoute: tTaskIdIndexDotpageRoute,
   tNewIndexDotpageRoute: tNewIndexDotpageRoute,
 };
 

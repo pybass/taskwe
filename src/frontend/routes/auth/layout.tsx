@@ -40,7 +40,6 @@ function AuthLayout() {
 	const navigate = useNavigate();
 	const href = useLocation({ select: (location) => location.href });
 	const inHome = useMatch({ from: "/_auth/_home", shouldThrow: false }) !== undefined;
-	const inTask = useMatch({ from: "/_auth/t/$taskId", shouldThrow: false }) !== undefined;
 	// The user query never goes stale, so this is the one call of /api/me per open of the app: it renews the cookie and
 	// shows an admin flag change. Offline it fails and the cached user stays. A user restored from the
 	// persisted copy is older than this page load; one beforeLoad just fetched is not, and is not fetched again.
@@ -95,8 +94,7 @@ function AuthLayout() {
 	}, [pushConfig, sendPushSubscription]);
 	// Null only for the moment before the navigation above; pages never see it.
 	if (currentUser === null) return null;
-	// The header and the home pages span the window; every other page is a centered column with the footer under it,
-	// wider for the task page, whose body and properties sit side by side.
+	// The header and the home pages span the window; every other page is a centered column with the footer under it.
 	return (
 		// Below `sm` room under the page for the floating New task button, 56px: at the end of the page it covers none
 		// of the content, and only the empty right end of the footer's short line.
@@ -110,7 +108,7 @@ function AuthLayout() {
 			{inHome ? (
 				<Outlet />
 			) : (
-				<Container size={inTask ? 1180 : "md"} w="100%" flex={1} display="flex" style={{ flexDirection: "column" }}>
+				<Container size="md" w="100%" flex={1} display="flex" style={{ flexDirection: "column" }}>
 					<Box component="main" flex={1} py="md">
 						<Outlet />
 					</Box>

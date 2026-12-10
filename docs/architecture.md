@@ -93,6 +93,10 @@ swaps the file in on a restore, so `core.db` is read at call time and never kept
 
 No accessibility work: no screen reader support, so no `aria-*` attributes and no hidden text for icon-only controls.
 
+A username on a page is always the `Username` component: the person icon, then the name, in lists, sentences, and
+property rows alike. Only text that must be a plain string, such as a toast, a modal title, or the label of a form
+control, has the bare name.
+
 CSS, in this order:
 
 - Mantine props first (`mb="md"`, `c="dimmed"`, `miw={0}`), then an inline `style` for a single property. A `.css` file

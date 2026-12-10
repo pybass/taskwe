@@ -27,6 +27,18 @@
 		border-top: 1px solid var(--mantine-color-default-border);
 	}
 }
+/* A task shows the menu only from Mantine's `lg`: a narrower window gives all its width to the task. */
+@media (max-width: 74.99em) {
+	.home-layout[data-menu="wide"] {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.home-layout[data-menu="wide"] .home-menu {
+		display: none;
+	}
+	.home-layout[data-menu="wide"] .home-main {
+		border: 0;
+	}
+}
 .home-menu-item {
 	display: flex;
 	align-items: center;

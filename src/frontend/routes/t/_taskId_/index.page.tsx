@@ -15,7 +15,7 @@ import { TaskProperties } from "./-local/TaskProperties.tsx";
 import { TaskUpdateForm } from "./-local/TaskUpdateForm.tsx";
 import "./task-page.css";
 
-export const Route = createFileRoute("/_auth/t/$taskId")({
+export const Route = createFileRoute("/_auth/_home/t/$taskId")({
 	// `changes` shows the activity's events without a comment; the default keeps them hidden and stays out of the URL.
 	// A boolean from a link, "true" from the URL.
 	validateSearch: z.object({ changes: z.union([z.boolean(), z.stringbool()]).default(false) }),

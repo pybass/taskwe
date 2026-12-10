@@ -1,13 +1,13 @@
 import { Badge } from "@mantine/core";
 import { IconActivity, IconBell, IconList } from "@tabler/icons-react";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, Outlet, useLocation, useSearch } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useLocation, useMatch, useSearch } from "@tanstack/react-router";
 import { api } from "@/api/index.ts";
 import { AppVersion } from "@/components/AppVersion.tsx";
 import { TagDot } from "@/components/TagBadge.tsx";
 import "./home-layout.css";
 
-/** Parent of the home pages, the task list, Notifications, and Activity: the left column beside the page. */
+/** Parent of the home pages, the task list, Notifications, Activity, and a task: the left column beside the page. */
 export const Route = createFileRoute("/_auth/_home")({
 	loader: ({ context }) => context.load(api.queries.countUnreadTasks()),
 	component: HomeLayout,
@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_auth/_home")({
  * it has an open task or is the current item. Notifications shows while something is unread or while it is the page
  * open. On the task list the item of the page's title is current: Tasks with no tag in the filter, else the first
  * tag's, whatever the other filters. Tasks and a tag keep the tab of the task list open, so a tag on My shows the
- * user's tasks with it.
+ * user's tasks with it. On a task no item is current, and the menu shows only in a wide window.
  */
 function HomeLayout() {
 	const counts = useSuspenseQuery(api.queries.getTaskCounts()).data;
@@ -33,13 +33,14 @@ function HomeLayout() {
 		select: (search) => ({ tag: search.tag[0] ?? null, tab: search.tab }),
 	});
 	const taskListTag = taskList?.tag;
+	const inTask = useMatch({ from: "/_auth/_home/t/$taskId", shouldThrow: false }) !== undefined;
 	const current = (on: boolean) => (on ? "" : undefined);
 	// The current tag stays at 0, so closing its last task does not take away the item the user is on.
 	const menuTags = tags
 		.map((tag) => ({ ...tag, open: counts.tags.find((entry) => entry.name === tag.name)?.open ?? 0 }))
 		.filter((tag) => tag.open > 0 || tag.name === taskListTag);
 	return (
-		<div className="home-layout">
+		<div className="home-layout" data-menu={inTask ? "wide" : undefined}>
 			<nav className="home-menu">
 				{(unread > 0 || pathname === "/notifications") && (
 					<Link to="/notifications" className="home-menu-item" data-current={current(pathname === "/notifications")}>

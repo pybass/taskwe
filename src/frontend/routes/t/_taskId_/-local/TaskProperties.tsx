@@ -1,6 +1,6 @@
-import { ActionIcon, Box, Divider, Group, Stack, Text } from "@mantine/core";
+import { ActionIcon, Box, Group, Stack, Text } from "@mantine/core";
 import { IconChevronDown, IconChevronUp } from "@tabler/icons-react";
-import { type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import type { Task } from "#shared/task.ts";
 import { DueDate } from "@/components/DueDate.tsx";
 import { TagDot, TaskTags, useOrderedTags } from "@/components/TagBadge.tsx";
@@ -20,7 +20,7 @@ function Property({ label, children }: { label: string; children: ReactNode }) {
 
 /**
  * The sidebar of a task, read-only: every change goes through the update form. Wider than a phone it is a column of
- * labelled rows, the members with their roles among them, and the author and the times under a line. On a phone it
+ * labelled rows, the members a row per role, and the author and the times in dimmed lines at the end. On a phone it
  * comes above the body, so it starts as one line of the values that matter to act, each telling what it is by its own
  * mark; a chevron swaps the line for the full rows, which also name what each mark is.
  */
@@ -47,70 +47,83 @@ export function TaskProperties({ task }: { task: Task }) {
 				)}
 			</>
 		);
+	// Three groups set apart by space alone: what to act on, who is in the task, and the task's record.
 	const rows = (
-		<>
-			<Property label="Assignee">{assignee}</Property>
-			{dueDate !== undefined && <Property label="Due date">{dueDate}</Property>}
-			{task.repeatDones[0] !== undefined && (
-				<Property label="Last done">
-					{formatShortDate(task.repeatDones[0].doneAt)} by <Username username={task.repeatDones[0].actor} />
-				</Property>
-			)}
-			{task.tags.length > 0 && (
-				<Property label="Tags">
-					{/* A dot and the name per line, as in My tasks; a name the tag list lacks is grey. */}
-					<Stack gap={2}>
-						{tags.map((tag) =>
-							typeof tag === "string" ? (
-								<Group key={tag} gap={8} wrap="nowrap" c="dimmed">
-									<TagDot color={null} />
-									{tag}
-								</Group>
-							) : (
-								<Group key={tag.name} gap={8} wrap="nowrap">
-									<TagDot color={tag.color} />
-									{tag.name}
-								</Group>
-							),
-						)}
-					</Stack>
-				</Property>
-			)}
-			<Property label="Members">
-				<Stack gap={2}>
-					{task.members.map((member) => (
-						<span key={member.username}>
-							<Username username={member.username} />
-							<Text span inherit c="dimmed">
-								{" "}
-								{member.role}
-							</Text>
-						</span>
-					))}
-				</Stack>
-			</Property>
-			{/* The record of the task, who made it and when it changed, sits apart from what it holds. */}
-			<Divider />
-			<Property label="Author">
-				<Username username={task.author} />
-			</Property>
-			{/* No status row: the title shows it. The times go in the order they happen; closing is an update, so Closed
-			    never comes after Updated. */}
-			<Property label="Created">{formatShortDate(task.createdAt)}</Property>
-			{task.closedAt !== null && <Property label="Closed">{formatShortDate(task.closedAt)}</Property>}
-			<Property label="Updated">{formatShortDate(task.updatedAt)}</Property>
-		</>
+		<Stack gap="lg">
+			<Stack gap="xs">
+				<Property label="Assignee">{assignee}</Property>
+				{dueDate !== undefined && <Property label="Due date">{dueDate}</Property>}
+				{task.repeatDones[0] !== undefined && (
+					<Property label="Last done">
+						{formatShortDate(task.repeatDones[0].doneAt)} by <Username username={task.repeatDones[0].actor} />
+					</Property>
+				)}
+				{task.tags.length > 0 && (
+					<Property label="Tags">
+						{/* A dot and the name, in a line that wraps by whole tags; a name the tag list lacks is grey. */}
+						<Group style={{ gap: "2px var(--mantine-spacing-sm)" }}>
+							{tags.map((tag) =>
+								typeof tag === "string" ? (
+									<Group key={tag} gap={8} wrap="nowrap" c="dimmed">
+										<TagDot color={null} />
+										{tag}
+									</Group>
+								) : (
+									<Group key={tag.name} gap={8} wrap="nowrap">
+										<TagDot color={tag.color} />
+										{tag.name}
+									</Group>
+								),
+							)}
+						</Group>
+					</Property>
+				)}
+			</Stack>
+			{/* The members by role, highest first, a row per role that has any; the names keep the list's order. */}
+			<Stack gap="xs">
+				{(
+					[
+						["manager", "Managers"],
+						["editor", "Editors"],
+						["viewer", "Viewers"],
+					] as const
+				).map(([role, label]) => {
+					const members = task.members.filter((member) => member.role === role);
+					return (
+						members.length > 0 && (
+							<Property key={role} label={label}>
+								{members.map((member, index) => (
+									<Fragment key={member.username}>
+										{index > 0 && ", "}
+										<Username username={member.username} />
+									</Fragment>
+								))}
+							</Property>
+						)
+					);
+				})}
+			</Stack>
+			{/* A line per time, in the order they happen; closing is an update, so Closed never comes after Updated. No
+			    status: the title shows it. */}
+			<Stack gap={0} fz="xs" c="dimmed">
+				<span>
+					Created by <Username username={task.author} />, {formatShortDate(task.createdAt)}
+				</span>
+				{task.closedAt !== null && <span>Closed {formatShortDate(task.closedAt)}</span>}
+				<span>Updated {formatShortDate(task.updatedAt)}</span>
+			</Stack>
+		</Stack>
 	);
 	return (
 		<>
-			<Stack visibleFrom="sm" w={280} gap="sm">
+			<Box visibleFrom="sm" w={280}>
 				{rows}
-			</Stack>
+			</Box>
 			{/* The chevron keeps the right end of the first line in both states, so the toggle never moves. */}
 			<Group hiddenFrom="sm" gap="xs" wrap="nowrap" align="flex-start">
 				<Box flex={1} style={{ minWidth: 0 }}>
 					{expanded ? (
-						<Stack gap="xs">{rows}</Stack>
+						rows
 					) : (
 						// One gap for all: tight enough that the tag pills read as a group, and each other value carries its own
 						// mark, so they stay apart at that distance too.
