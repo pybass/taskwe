@@ -7,4 +7,4 @@ export const api = { queries, mutations, cache };
 
 export { useOffline } from "./connection.ts";
 export { ApiError, NetworkError } from "./httpClient.ts";
-export { cacheRestored, forgetSession, load, queryClient } from "./queryClient.ts";
+export { cacheRestored, forgetSession, forgetTask, load, queryClient } from "./queryClient.ts";

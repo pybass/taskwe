@@ -8,7 +8,6 @@ import { type NewTask, Task, type TaskPatch } from "#shared/task.ts";
 import { type Credentials, type NewUser, type PasswordChange, type PasswordSet, type Setup, User } from "#shared/user.ts";
 import { subscribeToPush, unsubscribeFromPush } from "../utils/push.ts";
 import { httpClient } from "./httpClient.ts";
-import { forgetSession } from "./queryClient.ts";
 
 // Query keys are written out here, not imported from queries.ts: the two modules stay independent.
 
@@ -36,12 +35,8 @@ export function useLogout() {
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: () => httpClient.post("/api/logout"),
-		// Set to null rather than removed: the auth layout still observes this query until the page navigates away. The
-		// rest goes, and the persisted copy with it.
-		onSuccess: () => {
-			queryClient.setQueryData(["currentUser"], null);
-			forgetSession();
-		},
+		// Set to null rather than removed: the auth layout still observes this query, and forgets the rest on the null.
+		onSuccess: () => queryClient.setQueryData(["currentUser"], null),
 	});
 }
 
@@ -258,8 +253,8 @@ export function useDeleteBackup() {
 
 /**
  * Replaces the database with the backup `name` of the list; admin only. The answer is the backup made before. Every
- * session ends with it, so the user is set to null as after a logout, and the caller goes to the login page; the next
- * login's loaders refetch the rest.
+ * session ends with it, so the user is set to null as after a logout, and AuthLayout forgets the rest and leaves for
+ * the login page.
  */
 export function useRestoreBackup() {
 	const queryClient = useQueryClient();

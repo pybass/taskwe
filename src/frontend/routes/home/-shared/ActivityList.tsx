@@ -35,7 +35,7 @@ type Block = { task: ActivityEntry["task"]; entries: ActivityEntry[] };
  * One task of the feed: the title line, with the number in the rail and the title with its tags; then one row per
  * event with its date in the rail: the actor and what changed, and under them the text the change added, quoted, its
  * first ten lines with a note when more follow. On a phone the rail goes and the number and the dates move to the
- * right end of their lines, as in `TaskRow`.
+ * right end of their lines.
  */
 function TaskBlock({ task, entries }: Block) {
 	return (

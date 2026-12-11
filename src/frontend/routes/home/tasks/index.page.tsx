@@ -5,8 +5,8 @@ import { z } from "zod";
 import { TASK_PAGE_SIZE, type Task, TaskListQuery } from "#shared/task.ts";
 import { api } from "@/api/index.ts";
 import { TagDot } from "@/components/TagBadge.tsx";
+import { TaskRow } from "@/components/TaskRow.tsx";
 import { addDays, today } from "@/utils/format.ts";
-import { HomeTaskRow } from "../-shared/HomeTaskRow.tsx";
 import { HomeTitle } from "../-shared/HomeTitle.tsx";
 import { TaskFilterButton, TaskFilterPlaques, TaskTabs } from "./-local/TaskFilters.tsx";
 import "./tasks-page.css";
@@ -42,10 +42,11 @@ function shownTab(tab: TaskTab, mine: number): TaskTab {
 }
 
 /**
- * The API query of a tab. On My it fetches no list to show, only the Open and Closed counts under the filters My
- * applies: the tags and the author, not the assignee or the sort, which My fixes.
+ * The API query of a tab, without the tab, so the query key holds only what the server reads. On My it is the first
+ * page of Open as the Open tab shows it after the switch, which drops the assignee and the sort: My shows only its
+ * Open and Closed counts, and the rows are cached for that switch.
  */
-function apiQuery(search: TaskListSearch, tab: TaskTab): TaskListQuery {
+function apiQuery({ tab: _, ...search }: TaskListSearch, tab: TaskTab): TaskListQuery {
 	return tab === "my"
 		? { ...search, status: "open", page: 1, assignee: undefined, sort: "updated", order: undefined }
 		: { ...search, status: tab };
@@ -129,7 +130,7 @@ function TasksPage() {
 			) : (
 				<div className="task-list">
 					{tasks.map((task) => (
-						<HomeTaskRow key={task.id} task={task} day={day} assignee={tab !== "my"} />
+						<TaskRow key={task.id} task={task} day={day} assignee={tab !== "my"} />
 					))}
 				</div>
 			)}

@@ -3,7 +3,7 @@ import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
 import { IconAlertTriangle, IconCheck, IconDownload, IconRestore, IconTrash } from "@tabler/icons-react";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import type { Backup, BackupInfo } from "#shared/backup.ts";
 import { api } from "@/api/index.ts";
 import { PageHeader } from "@/components/PageHeader.tsx";
@@ -98,7 +98,6 @@ function InfoCells({ info }: { info: Backup["info"] }) {
 
 /** The backup files: each to rename, download, restore, or delete, a button to make one, and a form to upload one. */
 function BackupsPage() {
-	const navigate = useNavigate();
 	const backups = useSuspenseQuery(api.queries.listBackups()).data;
 	const createMutation = api.mutations.useCreateBackup();
 	const restoreMutation = api.mutations.useRestoreBackup();
@@ -110,13 +109,11 @@ function BackupsPage() {
 			children: `Restore ${name}? A backup of the current database is made first. Every session ends: log in again with the passwords of that time.`,
 			labels: { confirm: "Restore", cancel: "Cancel" },
 			confirmProps: { color: "red" },
-			// The restore ends this session, so the page leaves for login before the next request could 401.
+			// The restore ends this session: the mutation sets the user to null, and the layout leaves for login.
 			onConfirm: () =>
 				restoreMutation.mutate(name, {
-					onSuccess: (backup) => {
-						notifications.show({ message: `Database restored. The previous one is ${backup.name}`, color: "green" });
-						navigate({ to: "/login" });
-					},
+					onSuccess: (backup) =>
+						notifications.show({ message: `Database restored. The previous one is ${backup.name}`, color: "green" }),
 					onError: (error) => notifications.show({ message: error.message, color: "red" }),
 				}),
 		});

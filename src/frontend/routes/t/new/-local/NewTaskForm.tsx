@@ -1,7 +1,7 @@
 import { Button, Group, Input, Paper, Stack, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useState } from "react";
-import { NewTask, RepeatDays, type TaskMember } from "#shared/task.ts";
+import { canBeAssignee, NewTask, RepeatDays, type TaskMember } from "#shared/task.ts";
 import { api } from "@/api/index.ts";
 import { DueDateField, type DueDateValue } from "@/components/DueDateEditor.tsx";
 import { ErrorMessage } from "@/components/ErrorMessage.tsx";
@@ -15,7 +15,6 @@ import { zodResolver } from "@/utils/form.ts";
 type Props = {
 	/** The tags the form starts with, names of the tag list. */
 	initialTags: string[];
-	submitLabel: string;
 	pending: boolean;
 	error: Error | null;
 	onSubmit: (input: NewTask) => void;
@@ -27,7 +26,7 @@ type Props = {
  * managers of the list, and a change of the list that demotes or drops the assignee clears it. The page owns the
  * write: it gets the values and does the navigation and the toast.
  */
-export function TaskForm({ initialTags, submitLabel, pending, error, onSubmit }: Props) {
+export function NewTaskForm({ initialTags, pending, error, onSubmit }: Props) {
 	const users = api.cache.useUsers();
 	const currentUser = api.cache.useCurrentUser();
 	const tagNames = api.cache.useTags().map((tag) => tag.name);
@@ -50,11 +49,10 @@ export function TaskForm({ initialTags, submitLabel, pending, error, onSubmit }:
 	form.watch("assignee", ({ value }) => {
 		if (value !== null) tick(value);
 	});
-	const assignable = (list: TaskMember[]) => list.filter((member) => member.role !== "viewer").map((member) => member.username);
 	const changeMembers = (next: TaskMember[]) => {
 		for (const member of next) if (!members.some((old) => old.username === member.username)) tick(member.username);
 		const assignee = form.getValues().assignee;
-		if (assignee !== null && !assignable(next).includes(assignee)) form.setFieldValue("assignee", null);
+		if (assignee !== null && !canBeAssignee(next, assignee)) form.setFieldValue("assignee", null);
 		setMembers(next);
 	};
 	return (
@@ -93,7 +91,7 @@ export function TaskForm({ initialTags, submitLabel, pending, error, onSubmit }:
 						key={form.key("assignee")}
 						label="Assignee"
 						placeholder="Nobody"
-						users={users.filter((user) => assignable(members).includes(user.username))}
+						users={users.filter((user) => canBeAssignee(members, user.username))}
 						clearable
 						{...form.getInputProps("assignee")}
 					/>
@@ -109,7 +107,7 @@ export function TaskForm({ initialTags, submitLabel, pending, error, onSubmit }:
 					<Group gap="xs" wrap="nowrap">
 						<NotifyUsersPicker members={members} value={notify} onChange={setNotify} />
 						<Button type="submit" loading={pending} ml="auto" style={{ flexShrink: 0 }}>
-							{submitLabel}
+							Create task
 						</Button>
 					</Group>
 				</Stack>

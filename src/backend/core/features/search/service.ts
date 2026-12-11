@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { SearchFound, SearchPage, SearchQuery, SnippetPart } from "#shared/search.ts";
 import { TASK_PAGE_SIZE } from "#shared/task.ts";
 import type { Core } from "../../core.ts";
-import { READABLE_TASKS, TASK_COLUMNS, TaskRow } from "../task/models.ts";
+import { READABLE_TASKS, TAGGED_TASKS, TASK_COLUMNS, TaskRow } from "../task/models.ts";
 
 // A word as the unicode61 tokenizer sees one: a run of letters and digits. Marks too, so an accent stays in its word.
 const WORD = /[\p{L}\p{N}\p{M}\p{Co}]+/gu;
@@ -67,23 +67,16 @@ export class SearchService {
 		// A word quoted is never FTS5 syntax, and it holds no quote; `*` after it matches the words it starts.
 		const phrases = words.map((word) => `"${word}"*`);
 		const wordParams = Object.fromEntries(phrases.map((phrase, i) => [`word${i}`, phrase]));
-		// Each name once, so the count of the tag filter matches.
-		const tags = [...new Set(query.tag)];
 		const where = [
 			`id IN (${READABLE_TASKS})`,
-			...(tags.length === 0
-				? []
-				: [
-						`id IN (SELECT task_id FROM task_tags WHERE tag IN (SELECT value FROM json_each($tags))
-						GROUP BY task_id HAVING count(*) = ${tags.length})`,
-					]),
+			...(query.tag.length === 0 ? [] : [`id IN (${TAGGED_TASKS})`]),
 			// Each word in the task's own text or in any of its comments.
 			...phrases.map(
 				(_, i) => `(id IN (SELECT rowid FROM task_search WHERE task_search MATCH $word${i})
 				OR id IN (SELECT task_id FROM task_comments WHERE id IN (SELECT rowid FROM comment_search WHERE comment_search MATCH $word${i})))`,
 			),
 		].join(" AND ");
-		const params = { username, ...(tags.length === 0 ? {} : { tags: JSON.stringify(tags) }), ...wordParams };
+		const params = { username, ...(query.tag.length === 0 ? {} : { tags: JSON.stringify(query.tag) }), ...wordParams };
 		const status = { all: "", open: " AND closed_at IS NULL", closed: " AND closed_at IS NOT NULL" }[query.status];
 		const rows = z.array(SearchRow).parse(
 			this.core.db
@@ -103,14 +96,7 @@ export class SearchService {
 					offset: (query.page - 1) * TASK_PAGE_SIZE,
 				}),
 		);
-		const counts = z.object({ open: z.int(), closed: z.int() }).parse(
-			this.core.db
-				.query(
-					`SELECT count(*) FILTER (WHERE closed_at IS NULL) AS open, count(*) FILTER (WHERE closed_at IS NOT NULL) AS closed
-					FROM tasks WHERE ${where}`,
-				)
-				.get(params),
-		);
+		const counts = this.core.services.task.countByStatus(where, params);
 		const comments = this.findBestComments(
 			rows.filter((row) => row.tier === 3).map((row) => row.id),
 			wordParams,

@@ -191,9 +191,8 @@ the list, so it can be inspected before a restore.
 An admin restores a backup from the list, and the app keeps running. In this order: the file is checked, a backup of
 the current database is made, and the file replaces `taskwe.db`. The check refuses a file that is not a SQLite
 database, is damaged, or has a schema version other than the running build's; then nothing changes and no backup is
-made. 0.2 does not tell a 0.1 file apart: it fails to start on a 0.1 database, and a 0.1 backup passes the check and
-leaves the app failing until a restore by hand. Keep 0.1 files away from 0.2. The restored file brings its own sessions: every session ends, the admin's included, and everyone logs in again
-with the passwords of that time. The number counters do not go back: a task written after the backup is lost, but its
+made. Every session ends, the admin's and those saved in the file included, and everyone logs in again with the
+passwords of that time. The number counters do not go back: a task written after the backup is lost, but its
 number is not given to a new task, so a link or a `#42` in a chat never names a second task. Only a restore by hand
 onto a lost database can reuse numbers.
 

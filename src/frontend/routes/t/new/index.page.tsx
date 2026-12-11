@@ -4,7 +4,7 @@ import { z } from "zod";
 import { TaskListQuery } from "#shared/task.ts";
 import { api } from "@/api/index.ts";
 import { PageHeader } from "@/components/PageHeader.tsx";
-import { TaskForm } from "./-local/TaskForm.tsx";
+import { NewTaskForm } from "./-local/NewTaskForm.tsx";
 
 export const Route = createFileRoute("/_auth/t/new")({
 	// `tag` presets the form's tags, as the task list's URL carries them; its "New task" sends them. A name the tag
@@ -23,9 +23,8 @@ function NewTaskPage() {
 	return (
 		<>
 			<PageHeader title="New task" />
-			<TaskForm
+			<NewTaskForm
 				initialTags={tag.filter((name) => tagNames.includes(name))}
-				submitLabel="Create task"
 				pending={createMutation.isPending}
 				error={createMutation.error}
 				onSubmit={(input) =>

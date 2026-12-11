@@ -1,8 +1,10 @@
 import { z } from "zod";
 import type { TaskChanges } from "#shared/event.ts";
 import {
+	canBeAssignee,
 	defaultTaskOrder,
 	type NewTask,
+	sameMembers,
 	TASK_PAGE_SIZE,
 	type Task,
 	TaskCounts,
@@ -13,12 +15,7 @@ import {
 } from "#shared/task.ts";
 import type { Core } from "../../core.ts";
 import { InvalidOperationError, NotFoundError } from "../../errors.ts";
-import { normalizeMembers, normalizeTags, READABLE_TASKS, TASK_COLUMNS, TaskRow } from "./models.ts";
-
-/** Whether `username` is an editor or a manager in `members`: who may be the assignee. */
-function canBeAssignee(members: TaskMember[], username: string): boolean {
-	return members.some((member) => member.username === username && member.role !== "viewer");
-}
+import { normalizeMembers, normalizeTags, READABLE_TASKS, TAGGED_TASKS, TASK_COLUMNS, TaskRow } from "./models.ts";
 
 /** An assignee must be an editor or a manager of the task. */
 function assertAssignee(members: TaskMember[], assignee: string | null): void {
@@ -43,28 +40,19 @@ export class TaskService {
 
 	/** One page of the tasks `username` reads that match the query, in its order, with the counts of the open and the closed under its filters. */
 	listTasks(username: string, query: TaskListQuery): TaskPage {
-		const clauses = [`tasks.id IN (${READABLE_TASKS})`];
-		const params: { username: string; author?: string; assignee?: string; tags?: string; tagCount?: number } = { username };
-		if (query.author !== undefined) {
-			clauses.push("author = $author");
-			params.author = query.author;
-		}
-		if (query.assignee === "none") clauses.push("assignee IS NULL");
-		else if (query.assignee !== undefined) {
-			clauses.push("assignee = $assignee");
-			params.assignee = query.assignee;
-		}
-		// Only the tasks carrying every name; each name once, so the count matches.
-		const tags = [...new Set(query.tag)];
-		if (tags.length > 0) {
-			clauses.push(
-				`tasks.id IN (SELECT task_id FROM task_tags WHERE tag IN (SELECT value FROM json_each($tags))
-				GROUP BY task_id HAVING count(*) = $tagCount)`,
-			);
-			params.tags = JSON.stringify(tags);
-			params.tagCount = tags.length;
-		}
-		const where = clauses.join(" AND ");
+		const { author, assignee, tag } = query;
+		const where = [
+			`tasks.id IN (${READABLE_TASKS})`,
+			...(author === undefined ? [] : ["author = $author"]),
+			...(assignee === undefined ? [] : [assignee === "none" ? "assignee IS NULL" : "assignee = $assignee"]),
+			...(tag.length === 0 ? [] : [`tasks.id IN (${TAGGED_TASKS})`]),
+		].join(" AND ");
+		const params = {
+			username,
+			...(author === undefined ? {} : { author }),
+			...(assignee === undefined || assignee === "none" ? {} : { assignee }),
+			...(tag.length === 0 ? {} : { tags: JSON.stringify(tag) }),
+		};
 		const status = query.status === "open" ? " AND closed_at IS NULL" : " AND closed_at IS NOT NULL";
 		const order = query.order ?? defaultTaskOrder(query.sort);
 		// The id breaks ties, so a page boundary is stable between the two queries of a pagination.
@@ -82,7 +70,12 @@ export class TaskService {
 					)
 					.all({ ...params, limit: TASK_PAGE_SIZE, offset: (query.page - 1) * TASK_PAGE_SIZE }),
 			);
-		const counts = z.object({ open: z.int(), closed: z.int() }).parse(
+		return { tasks, ...this.countByStatus(where, params) };
+	}
+
+	/** How many tasks match `where`, a condition on `tasks` with its `params`, open and closed: the counts of a list's tabs. */
+	countByStatus(where: string, params: Record<string, string>): { open: number; closed: number } {
+		return z.object({ open: z.int(), closed: z.int() }).parse(
 			this.core.db
 				.query(
 					`SELECT count(*) FILTER (WHERE closed_at IS NULL) AS open, count(*) FILTER (WHERE closed_at IS NOT NULL) AS closed
@@ -90,7 +83,6 @@ export class TaskService {
 				)
 				.get(params),
 		);
-		return { tasks, ...counts };
 	}
 
 	/** Every open task `username` reads and is assigned to, due soonest first, then the undated by last update, newest first. */
@@ -119,7 +111,7 @@ export class TaskService {
 		const tags = TaskCounts.shape.tags.parse(
 			this.core.db
 				.query(
-					`SELECT task_tags.tag AS name, count(*) AS open, count(*) FILTER (WHERE tasks.assignee = $username) AS mine
+					`SELECT task_tags.tag AS name, count(*) AS open
 					FROM task_tags JOIN tasks ON tasks.id = task_tags.task_id
 					WHERE tasks.closed_at IS NULL AND tasks.id IN (${READABLE_TASKS})
 					GROUP BY task_tags.tag ORDER BY task_tags.tag`,
@@ -207,23 +199,18 @@ export class TaskService {
 			if (nextRepeatDays === null) throw new InvalidOperationError("The task does not repeat");
 		}
 		const members = memberList === undefined ? task.members : normalizeMembers(memberList);
-		const membersChanged = JSON.stringify(members) !== JSON.stringify(task.members);
+		const membersChanged = !sameMembers(members, task.members);
 		if (membersChanged) {
 			if (!members.some((member) => member.role === "manager")) {
 				throw new InvalidOperationError("A task needs at least one manager");
 			}
 			this.assertUsersExist(members);
 		}
-		// Another assignee picked, else the current one: cleared only when a new list takes their editor role away. The
-		// current one sent again counts as not picked, and an unchanged list never clears, so an assignee who is no
-		// editor in old data stays until someone changes the list or picks another.
-		const nextAssignee =
-			assignee !== undefined && assignee !== task.assignee
-				? assignee
-				: task.assignee !== null && membersChanged && !canBeAssignee(members, task.assignee)
-					? null
-					: task.assignee;
-		if (nextAssignee !== task.assignee || membersChanged) assertAssignee(members, nextAssignee);
+		// The current assignee, sent again or not, goes when the new list takes their editor role away; another pick
+		// must be an editor of it.
+		const picked = assignee === undefined ? task.assignee : assignee;
+		const nextAssignee = picked !== null && picked === task.assignee && !canBeAssignee(members, picked) ? null : picked;
+		assertAssignee(members, nextAssignee);
 		assertNotifyUsers(members, actor, notify);
 		const next = {
 			...task,

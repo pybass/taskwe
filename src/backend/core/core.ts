@@ -83,9 +83,9 @@ export class Core {
 	/**
 	 * Replace `taskwe.db` with a copy of the file at `source` and reopen it: the copy is made first, so a failed copy
 	 * leaves the connection and the file as they were; then the connection is closed, the copy is renamed over the live
-	 * file in one step, and the migrations and the caches run as at start. The id counters end at the higher of the
-	 * two databases': an older backup would otherwise give new rows the ids of rows written since, and a task id lives
-	 * on in links and mentions. The caller checks the file first, see `BackupService.restoreBackup`.
+	 * file in one step, the migrations and the caches run as at start, and every session of the file is deleted, so
+	 * everyone logs in again. The id counters end at the higher of the two databases': an older backup would otherwise
+	 * give new rows the ids of rows written since, and a task id lives on in links and mentions. The caller checks the file first, see `BackupService.restoreBackup`.
 	 * InvalidOperationError for `:memory:`.
 	 */
 	replaceDatabase(source: string): void {
@@ -99,8 +99,10 @@ export class Core {
 		renameSync(`${dbPath}.new`, dbPath);
 		this.db = openDatabase(dbPath);
 		this.migrateDatabase();
-		// sqlite_sequence has no key: a table without rows has no row, and a lower one is replaced.
 		this.db.transaction(() => {
+			// The file's sessions include tokens that browsers may still hold, a logged-out one too: none survives.
+			this.db.run("DELETE FROM sessions");
+			// sqlite_sequence has no key: a table without rows has no row, and a lower one is replaced.
 			for (const { name, seq } of counters) {
 				this.db.query("DELETE FROM sqlite_sequence WHERE name = $name AND seq < $seq").run({ name, seq });
 				this.db

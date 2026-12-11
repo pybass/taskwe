@@ -18,8 +18,17 @@ import {
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useReducer, useRef, useState } from "react";
 import { z } from "zod";
-import { hasTaskRole, NewTask, RepeatDays, type Task, type TaskMember, type TaskPatch } from "#shared/task.ts";
-import { api } from "@/api/index.ts";
+import {
+	canBeAssignee,
+	hasTaskRole,
+	NewTask,
+	RepeatDays,
+	sameMembers,
+	type Task,
+	type TaskMember,
+	type TaskPatch,
+} from "#shared/task.ts";
+import { api, forgetTask } from "@/api/index.ts";
 import { DayInput } from "@/components/DayInput.tsx";
 import { DueDateFields, type DueDateValue } from "@/components/DueDateEditor.tsx";
 import { ErrorMessage } from "@/components/ErrorMessage.tsx";
@@ -49,17 +58,6 @@ const MENU_ICON_PROPS = { size: 16, color: "var(--mantine-color-dimmed)" };
 
 // The comment may be empty: that means none. The title and the body follow the create rules.
 const Values = NewTask.pick({ title: true, body: true }).extend({ comment: z.string().trim().max(10_000) });
-
-/** A member list in one order, so two lists compare as strings. */
-function membersKey(members: TaskMember[]): string {
-	// Each username is once in a list, so the comparison never ties.
-	return JSON.stringify([...members].sort((a, b) => (a.username < b.username ? -1 : 1)));
-}
-
-/** The usernames of the list who may be the assignee: its editors and managers. */
-function assignableUsernames(members: TaskMember[]): string[] {
-	return members.filter((member) => member.role !== "viewer").map((member) => member.username);
-}
 
 /** The form's starting values from the task as the server last answered it. */
 function formValues(task: Task) {
@@ -119,6 +117,8 @@ export function TaskUpdateForm({
 	const [savedMembers, setSavedMembers] = useState(task.members);
 	const [members, setMembers] = useState(task.members);
 	const [shown, setShown] = useState<TaskField[]>([]);
+	// Fixed when the status row opens: a refetch after another user's close must not turn a Close into a Reopen.
+	const [closing, setClosing] = useState(false);
 	// Picking a new assignee or adding a member ticks them; the user may untick. Never the user: the picker does not show
 	// them. Not part of `changes`: a pick alone does not make the form dirty.
 	const [notify, setNotify] = useState<string[]>([]);
@@ -136,7 +136,7 @@ export function TaskUpdateForm({
 	const changeMembers = (next: TaskMember[]) => {
 		for (const member of next) if (!members.some((old) => old.username === member.username)) tickNotify(member.username);
 		const assignee = form.getValues().assignee;
-		if (assignee !== null && !assignableUsernames(next).includes(assignee)) {
+		if (assignee !== null && !canBeAssignee(next, assignee)) {
 			listCleared.current = assignee;
 			form.setFieldValue("assignee", null);
 		}
@@ -155,6 +155,7 @@ export function TaskUpdateForm({
 	const show = (field: TaskField) => {
 		// The next due day the days suggest, computed here in the user's own day; the server never computes a date.
 		if (field === "done" && task.repeatDays !== null) setNextDue(addDays(today(), task.repeatDays));
+		if (field === "status") setClosing(task.closedAt === null);
 		setShown((fields) => [...fields, field]);
 		setTimeout(() => rowRefs.current[field]?.querySelector<HTMLElement>("input, textarea")?.focus());
 	};
@@ -172,11 +173,10 @@ export function TaskUpdateForm({
 			setMembers(savedMembers);
 			// The assignee the list cleared comes back with the list, unless the user picked one in its own row.
 			const assignee = form.getValues().assignee;
-			const assignable = assignableUsernames(savedMembers);
 			if (!shown.includes("assignee")) form.setFieldValue("assignee", form.getInitialValues().assignee);
-			else if (assignee === null && listCleared.current !== null && assignable.includes(listCleared.current))
+			else if (assignee === null && listCleared.current !== null && canBeAssignee(savedMembers, listCleared.current))
 				form.setFieldValue("assignee", listCleared.current);
-			else if (assignee !== null && !assignable.includes(assignee)) form.setFieldValue("assignee", null);
+			else if (assignee !== null && !canBeAssignee(savedMembers, assignee)) form.setFieldValue("assignee", null);
 			listCleared.current = null;
 		}
 		if (field === "dueDate") {
@@ -202,14 +202,14 @@ export function TaskUpdateForm({
 	const tagsAdded = values.tags.filter((name) => !initial.tags.includes(name));
 	const tagsRemoved = initial.tags.filter((name) => !values.tags.includes(name));
 	if (tagsAdded.length > 0 || tagsRemoved.length > 0) changes.tags = { added: tagsAdded, removed: tagsRemoved };
-	if (membersKey(members) !== membersKey(savedMembers)) changes.members = members;
+	if (!sameMembers(members, savedMembers)) changes.members = members;
 	if (dueDate.dueDate !== saved.dueDate) changes.dueDate = dueDate.dueDate;
 	if ((repeatDays?.success ? repeatDays.data : null) !== (savedDays?.success ? savedDays.data : null)) {
 		changes.repeatDays = repeatDays?.success ? repeatDays.data : null;
 	}
 	const open = task.closedAt === null;
 	const done = shown.includes("done");
-	if (shown.includes("status")) changes.closed = open;
+	if (shown.includes("status")) changes.closed = closing;
 	const comment = values.comment.trim();
 	const dirty = Object.keys(changes).length > 0 || done || comment !== "";
 	useBlocker({
@@ -231,8 +231,8 @@ export function TaskUpdateForm({
 			setDueDateError("Repeat every a whole number of days, 1 or more");
 			return;
 		}
-		if (done && nextDue === null) {
-			setNextDueError(nextDueInvalid ? "Use dd.mm.yyyy for the next due day" : "Pick the next due day");
+		if (done && nextDueInvalid) {
+			setNextDueError("Use dd.mm.yyyy for the next due day");
 			return;
 		}
 		// Only members after the write may be told: a tick on someone taken off the list is dropped.
@@ -242,10 +242,11 @@ export function TaskUpdateForm({
 		};
 		let message = "Task updated";
 		if (patch.closed !== undefined) message = patch.closed ? "Task closed" : "Task reopened";
-		if (done && nextDue !== null) {
+		if (done) {
+			// An empty next due day leaves the task with none.
 			patch.recordRepeatDone = true;
 			patch.dueDate = nextDue;
-			message = `Done. Next due ${formatDay(nextDue)}`;
+			message = nextDue === null ? "Done" : `Done. Next due ${formatDay(nextDue)}`;
 		}
 		if (comment !== "") patch.comment = comment;
 		updateMutation.mutate(patch, {
@@ -265,10 +266,11 @@ export function TaskUpdateForm({
 				setNotify([]);
 				listCleared.current = null;
 				// Taken off the list by their own write, the user no longer reads the task: its page would only fail. The
-				// blocker still holds this render's dirty state, and nothing is left unsaved, so it is skipped.
+				// blocker still holds this render's dirty state, and nothing is left unsaved, so it is skipped. Once the
+				// page is gone, the task's cached copy goes too.
 				if (!updated.members.some((member) => member.username === currentUser.username)) {
 					notifications.show({ message: `You left task #${updated.id}`, color: "green" });
-					navigate({ to: "/", ignoreBlocker: true });
+					navigate({ to: "/", ignoreBlocker: true }).then(() => forgetTask(updated.id));
 					return;
 				}
 				notifications.show({ message, color: "green" });
@@ -279,7 +281,6 @@ export function TaskUpdateForm({
 	// The assignee is an editor or a manager of the list being edited. The tags row needs a tag to offer or one to
 	// drop; the members row is a manager's. Done is for an open repeating task. A done keeps the task open, and the
 	// done row carries the next due day, so the done row excludes the status row and the due date row.
-	const assignable = assignableUsernames(members);
 	const pickable = (name: TaskField): boolean =>
 		!shown.includes(name) &&
 		(name !== "tags" || tagNames.length > 0 || task.tags.length > 0) &&
@@ -289,21 +290,17 @@ export function TaskUpdateForm({
 	const inputs: Record<TaskField, ReactNode> = {
 		status: (
 			<Text size="sm" pt={6}>
-				{open ? "Closed" : "Open"}
+				{closing ? "Closed" : "Open"}
 			</Text>
 		),
 		title: <TextInput key={form.key("title")} size="sm" autoComplete="off" {...form.getInputProps("title")} />,
 		body: <MarkdownEditor key={form.key("body")} {...form.getInputProps("body")} />,
 		assignee: (
-			// Plus the current assignee while the list is unchanged: they may not be an editor, and the select would show
-			// "Nobody". After a list change the server keeps only an editor or a manager of the new list.
 			<UserSelect
 				key={form.key("assignee")}
 				size="sm"
 				placeholder="Nobody"
-				users={users.filter(
-					(user) => assignable.includes(user.username) || (user.username === task.assignee && changes.members === undefined),
-				)}
+				users={users.filter((user) => canBeAssignee(members, user.username))}
 				clearable
 				{...form.getInputProps("assignee")}
 				onChange={(value) => {

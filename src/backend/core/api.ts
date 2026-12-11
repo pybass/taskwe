@@ -10,10 +10,10 @@ import type { NewTag, Tag, TagPatch } from "#shared/tag.ts";
 import {
 	hasTaskRole,
 	type NewTask,
+	sameMembers,
 	type Task,
 	type TaskCounts,
 	type TaskListQuery,
-	type TaskMember,
 	type TaskMention,
 	type TaskPage,
 	type TaskPatch,
@@ -199,7 +199,7 @@ export class Api {
 		return this.core.services.task.listMyTasks(this.ensureAuthenticated(token).username);
 	}
 
-	/** The open tasks the user is a member of, and how many are assigned to them, in all and per tag, `TaskCounts`. Any user may call. */
+	/** The open tasks the user is a member of, in all and per tag, and how many are assigned to them, `TaskCounts`. Any user may call. */
 	countOpenTasks(token: string): TaskCounts {
 		return this.core.services.task.countOpenTasks(this.ensureAuthenticated(token).username);
 	}
@@ -253,9 +253,7 @@ export class Api {
 	 */
 	updateTask(token: string, taskId: number, patch: TaskPatch): Task {
 		const { user, task } = this.ensureTaskAccess(token, taskId, "editor");
-		// Each username is once in a list, so the comparison never ties.
-		const byUser = (members: TaskMember[]) => JSON.stringify([...members].sort((a, b) => (a.username < b.username ? -1 : 1)));
-		if (patch.members !== undefined && byUser(patch.members) !== byUser(task.members)) this.ensureRole(user, task, "manager");
+		if (patch.members !== undefined && !sameMembers(patch.members, task.members)) this.ensureRole(user, task, "manager");
 		return this.core.services.task.updateTask(user.username, taskId, patch);
 	}
 
@@ -397,11 +395,10 @@ export class Api {
 	/**
 	 * Replace the database with the backup file `name` from `listBackups`, in this order: the file is checked, a backup
 	 * of the current database is made as by `createBackup`, and the file is copied over `taskwe.db` and reopened. Admin
-	 * only. The answer is the backup made before the swap. The sessions are the file's: every current session ends, this
-	 * one included, and the users log in again with the passwords of the file. NotFoundError for a name not in the
-	 * list. InvalidOperationError for a file that is not a SQLite database, fails its integrity check, or has a schema
-	 * version other than this build's; nothing is changed then, and no backup is made. Trap: a 0.1 backup has this
-	 * build's schema version, passes the check, and leaves the app failing until a restore by hand on the host.
+	 * only. The answer is the backup made before the swap. Every session ends, this one and those in the file included,
+	 * and the users log in again with the passwords of the file. NotFoundError for a name not in the list.
+	 * InvalidOperationError for a file that is not a SQLite database, fails its integrity check, or has a schema version
+	 * other than this build's; nothing is changed then, and no backup is made.
 	 */
 	restoreBackup(token: string, name: string): Backup {
 		this.ensureAdmin(token);

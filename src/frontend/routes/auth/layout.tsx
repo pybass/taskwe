@@ -4,7 +4,7 @@ import { IconWifiOff } from "@tabler/icons-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Outlet, redirect, useLocation, useMatch, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { api, useOffline } from "../../api/index.ts";
+import { api, forgetSession, useOffline } from "../../api/index.ts";
 import { canPush, syncPushSubscription } from "../../utils/push.ts";
 import { Footer } from "./-local/Footer.tsx";
 import { Header } from "./-local/Header.tsx";
@@ -49,9 +49,12 @@ function AuthLayout() {
 			queryClient.refetchQueries({ queryKey: ["currentUser"] });
 		}
 	}, [queryClient]);
-	// Null after a logout, or when the refetch found the session ended; the login page brings the user back here.
+	// Null after a logout or a restore, or once any request found the session ended: the user's data goes, the persisted
+	// copy with it, and the login page brings the user back here. The pages are gone by now, so none refetches.
 	useEffect(() => {
-		if (currentUser === null) navigate({ to: "/login", search: { redirect: href } });
+		if (currentUser !== null) return;
+		forgetSession();
+		navigate({ to: "/login", search: { redirect: href } });
 	}, [currentUser, navigate, href]);
 	// The installed app's icon shows the Notifications menu entry's number. The query is stale at once and refetches when the
 	// app comes to the foreground, and every task write and read invalidates it, so the badge follows the menu.

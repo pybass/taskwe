@@ -96,6 +96,25 @@ export function hasTaskRole(user: User, task: Pick<Task, "members">, minRole: Ta
 }
 
 /**
+ * Whether `username` may be the task's assignee under `members`: an editor or a manager there. The task service
+ * rejects any other assignee with it, and a form offers only these users.
+ */
+export function canBeAssignee(members: TaskMember[], username: string): boolean {
+	return members.some((member) => member.username === username && member.role !== "viewer");
+}
+
+/**
+ * Whether two member lists hold the same users with the same roles, in any order; a list names each user once. A
+ * `members` patch that differs from the task by it needs a manager, and one that does not changes nothing.
+ */
+export function sameMembers(a: TaskMember[], b: TaskMember[]): boolean {
+	return (
+		a.length === b.length &&
+		a.every(({ username, role }) => b.some((other) => other.username === username && other.role === role))
+	);
+}
+
+/**
  * The task behind a mention, `#42` or a `/t/42` URL in a body or a comment: what the link a page renders shows.
  * Read through `Api.getTaskMention`, which answers only for a task the caller may read.
  */
@@ -203,12 +222,12 @@ export const TaskPage = z.object({ tasks: z.array(Task), open: z.int(), closed: 
 export type TaskPage = z.infer<typeof TaskPage>;
 
 /**
- * The open tasks the caller reads, and `mine`, how many of them are assigned to the caller: in all, and per tag name
- * the tasks carry, sorted by name. A name no open task carries is left out.
+ * The open tasks the caller reads, in all and per tag name the tasks carry, sorted by name, and `mine`, how many of
+ * them are assigned to the caller. A name no open task carries is left out.
  */
 export const TaskCounts = z.object({
 	open: z.int(),
 	mine: z.int(),
-	tags: z.array(z.object({ name: TagName, open: z.int(), mine: z.int() })),
+	tags: z.array(z.object({ name: TagName, open: z.int() })),
 });
 export type TaskCounts = z.infer<typeof TaskCounts>;

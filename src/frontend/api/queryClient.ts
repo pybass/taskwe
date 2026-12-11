@@ -1,6 +1,14 @@
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import { persistQueryClient, removeOldestQuery } from "@tanstack/query-persist-client-core";
-import { type DefaultError, QueryClient, type QueryExecuteOptions, type QueryKey } from "@tanstack/react-query";
+import {
+	type DefaultError,
+	MutationCache,
+	QueryCache,
+	QueryClient,
+	type QueryExecuteOptions,
+	type QueryKey,
+} from "@tanstack/react-query";
+import { ApiError } from "./httpClient.ts";
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 
@@ -8,8 +16,14 @@ const WEEK = 7 * 24 * 60 * 60 * 1000;
 // `networkMode: "always"`: without a network a request fails at once with a NetworkError instead of waiting for the
 // browser to report one, so a page with nothing cached shows the error and a write does not hang on its button.
 // `gcTime`: an unobserved query lives a week, so what one open of the app loaded is still in the persisted copy at
-// the next.
+// the next. A 401 from any request means the session ended: the user goes to null, and AuthLayout forgets the rest
+// and leaves for the login page, so no page keeps showing a cached copy the server no longer gives this browser.
+const endSessionOn401 = (error: Error) => {
+	if (error instanceof ApiError && error.status === 401) queryClient.setQueryData(["currentUser"], null);
+};
 export const queryClient = new QueryClient({
+	queryCache: new QueryCache({ onError: endSessionOn401 }),
+	mutationCache: new MutationCache({ onError: endSessionOn401 }),
 	defaultOptions: { queries: { retry: false, networkMode: "always", gcTime: WEEK }, mutations: { networkMode: "always" } },
 });
 
@@ -41,4 +55,9 @@ export function load<TQueryFnData, TError = DefaultError, TData = TQueryFnData, 
 /** Forgets every record but the current user, and so the persisted copy: nothing of a session stays on the device after it. */
 export function forgetSession(): void {
 	queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== "currentUser" });
+}
+
+/** Forgets every record of the task `taskId`, so a task the user no longer reads leaves no copy on the device. */
+export function forgetTask(taskId: number): void {
+	queryClient.removeQueries({ queryKey: ["tasks", taskId] });
 }

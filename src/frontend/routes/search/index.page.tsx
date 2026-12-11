@@ -8,6 +8,7 @@ import { SearchInput } from "@/components/SearchInput.tsx";
 import { TabCount, TabLink } from "@/components/TabLink.tsx";
 import { TagMultiSelect } from "@/components/TagMultiSelect.tsx";
 import { TaskRow } from "@/components/TaskRow.tsx";
+import { today } from "@/utils/format.ts";
 import { SearchSnippet } from "./-local/SearchSnippet.tsx";
 // The tab bar is written here as `tab-*` classes.
 import "@/components/tab-link.css";
@@ -56,6 +57,7 @@ function SearchResults({ search }: { search: SearchQuery }) {
 	const tagNames = [...new Set([...api.cache.useTags().map((tag) => tag.name), ...search.tag])];
 	const page = useSuspenseQuery(api.queries.searchTasks(search)).data;
 	const counts = { all: page.open + page.closed, open: page.open, closed: page.closed };
+	const day = today();
 	return (
 		<>
 			{/* The tag filter goes to its own line when the tabs leave no room, as on a phone. */}
@@ -92,7 +94,7 @@ function SearchResults({ search }: { search: SearchQuery }) {
 			) : (
 				<div className="task-list">
 					{page.results.map(({ task, found }) => (
-						<TaskRow key={task.id} task={task} hash={found.in === "comment" ? `c${found.number}` : undefined}>
+						<TaskRow key={task.id} task={task} day={day} assignee hash={found.in === "comment" ? `c${found.number}` : undefined}>
 							{found.in === "title" ? undefined : <SearchSnippet found={found} />}
 						</TaskRow>
 					))}

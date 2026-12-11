@@ -1,33 +1,69 @@
-import { IconMessage } from "@tabler/icons-react";
+import { Text } from "@mantine/core";
+import { IconMessage, IconRepeat } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { Task } from "#shared/task.ts";
-import { formatShortDate } from "@/utils/format.ts";
-import { DueDate } from "./DueDate.tsx";
-import { TaskTags } from "./TagBadge.tsx";
-import { TaskTitle } from "./TaskTitle.tsx";
-import { Username } from "./Username.tsx";
+import { api } from "@/api/index.ts";
+import { dueColor } from "@/components/DueDate.tsx";
+import { TagDot, useOrderedTags } from "@/components/TagBadge.tsx";
+import { TaskTitle } from "@/components/TaskTitle.tsx";
+import { Username } from "@/components/Username.tsx";
+import { addDays, formatDueDay } from "@/utils/format.ts";
 import "./task-row.css";
 
 /**
- * One row of any task list, a link to the task. The left side is where the task came from: the number, the title
- * with its tags, and under them one sentence: the author first, so the eye finds it before reading, then when it was
- * opened, closed and last done. The right side is where it is going: the due day and the comments, and under them
- * the assignee with its filled mark. `children` is a line a list adds under all that, such as a search snippet, and
- * `hash` points the link at a place on the task page.
+ * One row of a task list, a link to the task: the title, after the repeat icon for a repeating task; under it the
+ * number, the tags, the author when it is not the user, and the comment count; the due day at the right end. The due
+ * day of an open task is red when past and orange today, as everywhere, in the text color within the week, and dimmed
+ * after; a closed task's is dimmed. `day` is today.
+ *
+ * My tasks leaves `assignee` off: every task there is the user's, and a late row is a red block. Every other list sets
+ * it: the assignee gets a column after the due day, both columns as wide in every row so they line up, and a late row
+ * keeps its red day alone, since a list of everyone's tasks would be patched with red blocks. `children` is a line
+ * under all that, such as a search snippet, and `hash` points the link at a place on the task page.
  */
-export function TaskRow({ task, hash, children }: { task: Task; hash?: string; children?: ReactNode }) {
-	const lastDone = task.repeatDones[0];
+export function TaskRow({
+	task,
+	day,
+	assignee = false,
+	hash,
+	children,
+}: {
+	task: Task;
+	day: string;
+	assignee?: boolean;
+	hash?: string;
+	children?: ReactNode;
+}) {
+	const currentUser = api.cache.useCurrentUser();
+	const tags = useOrderedTags(task.tags);
+	const open = task.closedAt === null;
+	const color = task.dueDate === null || !open ? undefined : dueColor(task.dueDate, day);
 	return (
-		<Link to="/t/$taskId" params={{ taskId: task.id }} hash={hash} className="task-row">
-			<span className="task-row-number">#{task.id}</span>
-			<span className="task-row-head">
+		<Link
+			to="/t/$taskId"
+			params={{ taskId: task.id }}
+			hash={hash}
+			className="task-row"
+			data-assignee={assignee ? "" : undefined}
+			data-late={!assignee && open && task.dueDate !== null && task.dueDate < day ? "" : undefined}
+		>
+			<span className="task-row-title">
+				{task.repeatDays !== null && <IconRepeat size="1em" stroke={2.2} className="task-row-repeat" />}
 				<TaskTitle task={task} />
-				<TaskTags tags={task.tags} />
 			</span>
 			<span className="task-row-facts">
-				{task.dueDate !== null && (
-					<DueDate day={task.dueDate} repeats={task.repeatDays !== null} current={task.closedAt === null} />
+				<span className="task-row-number">#{task.id}</span>
+				{tags.map((tag) => (
+					<span key={typeof tag === "string" ? tag : tag.name} className="task-row-tag">
+						<TagDot color={typeof tag === "string" ? null : tag.color} />
+						{typeof tag === "string" ? tag : tag.name}
+					</span>
+				))}
+				{task.author !== currentUser.username && (
+					<span>
+						by <Username username={task.author} />
+					</span>
 				)}
 				{task.commentCount > 0 && (
 					<span>
@@ -36,16 +72,19 @@ export function TaskRow({ task, hash, children }: { task: Task; hash?: string; c
 					</span>
 				)}
 			</span>
-			<span className="task-row-meta">
-				by <Username username={task.author} />
-				{", "}
-				{formatShortDate(task.createdAt)}
-				{task.closedAt !== null && <>, closed {formatShortDate(task.closedAt)}</>}
-				{lastDone !== undefined && <>, done {formatShortDate(lastDone.doneAt)}</>}
-			</span>
-			{task.assignee !== null && (
-				<span className="task-row-aside">
-					<Username username={task.assignee} assignee />
+			{task.dueDate !== null && (
+				<Text
+					span
+					className="task-row-due"
+					fw={color === undefined ? 500 : 600}
+					c={color ?? (open && task.dueDate <= addDays(day, 7) ? undefined : "dimmed")}
+				>
+					{formatDueDay(task.dueDate, open, day)}
+				</Text>
+			)}
+			{assignee && task.assignee !== null && (
+				<span className="task-row-assignee">
+					<Username username={task.assignee === currentUser.username ? "me" : task.assignee} assignee />
 				</span>
 			)}
 			{children !== undefined && <span className="task-row-extra">{children}</span>}

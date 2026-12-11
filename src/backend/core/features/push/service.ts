@@ -77,7 +77,8 @@ export class PushService {
 			const payload: PushPayload = { taskId, title, body, unread };
 			return subscriptions.map((subscription) => ({ subscription, payload: JSON.stringify(payload) }));
 		});
-		for (const { subscription, payload } of sends) {
+		// All at once, so a push service that hangs until the timeout holds back no other device.
+		const results = sends.map(async ({ subscription, payload }) => {
 			try {
 				// TTL in seconds: a phone off the network for a day still gets it; the badge it sets is corrected on open.
 				// The timeout is the socket's, in ms: a push service that stops answering does not hold the send for good.
@@ -102,6 +103,7 @@ export class PushService {
 					console.error(`Push to ${host} failed`, error);
 				}
 			}
-		}
+		});
+		await Promise.all(results);
 	}
 }

@@ -15,6 +15,13 @@ export function tagsJson(taskId: string): string {
 export const READABLE_TASKS = "SELECT task_id FROM task_members WHERE username = $username";
 
 /**
+ * The tasks that carry every name of `$tags`, a JSON array of names, as a subquery of task ids:
+ * `tasks.id IN (${TAGGED_TASKS})`. A name given twice counts once.
+ */
+export const TAGGED_TASKS = `SELECT task_id FROM task_tags WHERE tag IN (SELECT value FROM json_each($tags))
+	GROUP BY task_id HAVING count(*) = (SELECT count(DISTINCT value) FROM json_each($tags))`;
+
+/**
  * The columns of a task row aliased to the JSON names, with its members, its tags, its dones, and its comment count
  * packed from their tables: `SELECT ${TASK_COLUMNS} FROM tasks ...`, parsed with `TaskRow`. Each is a lookup per row
  * read.

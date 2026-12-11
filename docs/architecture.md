@@ -117,7 +117,8 @@ A route's loader prefetches its data, and the page reads the same query. The aut
 the tags, and the task counts once, so every page under it reads them with no request. A loader reads through
 `context.load`: the cached data when there is any, however old, else a fetch; the page's own query then refetches on
 mount, so a page opens at once with what it showed last and refreshes behind. The server is the source of truth:
-a write invalidates its query, and the page refetches.
+a write invalidates its query, and the page refetches. A 401 from any request means the session ended: the
+browser drops every cached record, the persisted copy included, and opens the login page.
 
 Offline: the installed app opens without a network and shows what it loaded last. `api/queryClient.ts` keeps a copy of
 the query cache in localStorage, restored before the first render and dropped after a week or on a new build; `sw.js`
