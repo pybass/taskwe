@@ -1,9 +1,17 @@
 # Deployment
 
 One Linux host runs one binary against one SQLite file, with Caddy in front for HTTPS. The binary bundles the server
-and the web app, so the host needs no Bun, no Node, and no build step. Everything of the app lives in `/apps/taskwe/`.
-The service runs as the system user `taskwe`, which owns `/apps/taskwe/data/` and can write nowhere else. The host
-may serve other apps under `/apps/` on the same Caddy.
+and the web app, so the host needs no Bun, no Node, and no build step. The service runs as the user `taskwe`, whose
+home is closed to the host's other users. The files of the app:
+
+| Path                                 | Holds                                          |
+| ------------------------------------ | ---------------------------------------------- |
+| `/home/taskwe/.local/bin/taskwe`     | The binary, and `taskwe.prev` after an update. |
+| `/home/taskwe/taskwe/`               | The data: `taskwe.db` and `backups/`.          |
+| `/etc/systemd/system/taskwe.service` | The service unit.                              |
+| `/etc/caddy/sites/taskwe.caddy`      | The vhost. Caddy cannot read the closed home.  |
+
+The host may serve other apps on the same Caddy, each with its own file in `/etc/caddy/sites/`.
 
 There is no CI yet: the binary is built on a dev machine and copied to the host by `scripts/deploy.ts`.
 
@@ -32,15 +40,14 @@ The target must match the host CPU: `uname -m` on the host says `x86_64` for `bu
 the current ones. Pick a port no other app on the host uses; the default is 3000. Then it:
 
 1. Compiles the server and the web app into one file of about 80 MB, `dist/taskwe` (`just build`).
-2. Installs Caddy when the host has none, and creates `/apps/taskwe`. Updating Caddy is the host owner's job, like
-   the firewall.
-3. Creates the system user `taskwe`, no shell, no home. `chown -R` on `/apps/taskwe/data` runs on every deploy, so
-   files root copied in become the service's too.
+2. Installs Caddy when the host has none. Updating Caddy is the host owner's job, like the firewall.
+3. Creates the user `taskwe` with a home. `chmod 700` on the home and `chown -R` on the binary and data folders run on
+   every deploy, so files root copied in become the service's too.
 4. Writes the global `/etc/caddy/Caddyfile` when it is missing or still the package default, asking for the
-   certificate authority's email (optional). A file edited by hand that does not import `/apps/*/Caddyfile` stops
-   the deploy: add the line and run it again.
-5. Writes `/etc/systemd/system/taskwe.service` and the vhost `/apps/taskwe/Caddyfile`, enables the service, reloads
-   Caddy.
+   certificate authority's email (optional). A file edited by hand that does not import `/etc/caddy/sites/*.caddy`
+   stops the deploy: add the line and run it again.
+5. Writes `/etc/systemd/system/taskwe.service` and the vhost `/etc/caddy/sites/taskwe.caddy`, enables the service,
+   reloads Caddy.
 6. Uploads the binary as `taskwe.new`, swaps it in, restarts the service, and fails when it is not active a second later.
 
 Every host step is a no-op when already done, so the same command serves the first deploy and an update. Caddy
@@ -48,8 +55,8 @@ obtains and renews the certificate itself.
 
 ### Caddy layout
 
-`/etc/caddy/Caddyfile` holds only the global options and one import; each app under `/apps/` owns its vhost file in
-its own directory. A second app on the host is a new directory, not an edit to the global file. The script replaces
+`/etc/caddy/Caddyfile` holds only the global options and one import; each app owns its vhost file in
+`/etc/caddy/sites/`. A second app on the host is a new file there, not an edit to the global file. The script replaces
 only a missing global file or the untouched package default (`dpkg -V caddy` tells them apart); a host provisioned
 by other means keeps its options and adds the import line by hand.
 
@@ -58,10 +65,10 @@ by other means keeps its options and adds the import line by hand.
 	email ops@example.com
 }
 
-import /apps/*/Caddyfile
+import /etc/caddy/sites/*.caddy
 ```
 
-The vhost the script writes to `/apps/taskwe/Caddyfile`:
+The vhost the script writes to `/etc/caddy/sites/taskwe.caddy`:
 
 ```caddyfile
 tasks.example.com {
@@ -82,24 +89,15 @@ After=network.target
 
 [Service]
 User=taskwe
-WorkingDirectory=/apps/taskwe
-Environment=DATA_PATH=/apps/taskwe/data
+Environment=DATA_PATH=/home/taskwe/taskwe
 Environment=PORT=3000
 Environment=SITE_URL=https://tasks.example.com
-ExecStart=/apps/taskwe/taskwe
+ExecStart=/home/taskwe/.local/bin/taskwe
 Restart=on-failure
-NoNewPrivileges=yes
-ProtectSystem=strict
-ReadWritePaths=/apps/taskwe/data
-ProtectHome=yes
-PrivateTmp=yes
 
 [Install]
 WantedBy=multi-user.target
 ```
-
-Trap: under the unit the service can write only to `/apps/taskwe/data`; a write anywhere else fails with `EROFS` and
-works in `just dev`. Put the file under `DATA_PATH` or add the path to `ReadWritePaths`.
 
 `DATA_PATH`, `HOST`, `PORT`, and `SITE_URL` are the only settings. `DATA_PATH` is the folder of the app's files, created
 when missing: `taskwe.db` and `backups/`. `HOST` is the address to listen on; the unit leaves it at its default,
@@ -131,9 +129,9 @@ and Ubuntu create it, a minimal image may not: `mkdir /var/log/journal && system
 
 ## Backup and restore
 
-An admin makes a backup at `/admin/backups`: a consistent copy of `taskwe.db` in `/apps/taskwe/data/backups/`, named by
+An admin makes a backup at `/admin/backups`: a consistent copy of `taskwe.db` in `/home/taskwe/taskwe/backups/`, named by
 its UTC time. Keep copies off the host too: download one from the page, or
-`scp host:/apps/taskwe/data/backups/taskwe-2026-09-12T10-30-00Z.db .`.
+`scp host:/home/taskwe/taskwe/backups/taskwe-2026-09-12T10-30-00Z.db .`.
 
 The same page says whether the live database matches the schema of the running build, and lists every table, index,
 trigger, or constraint that differs, after a migration or an edit by hand on the host. Each backup in the list gets the
@@ -149,7 +147,7 @@ caches users and tags in memory, so a copy under a live service is not seen and 
 for a database that was missing: `cp` onto an existing file keeps its owner.
 
 ```sh
-ssh host 'systemctl stop taskwe && cp /apps/taskwe/data/backups/taskwe-2026-09-12T10-30-00Z.db /apps/taskwe/data/taskwe.db && chown taskwe:taskwe /apps/taskwe/data/taskwe.db && systemctl start taskwe'
+ssh host 'systemctl stop taskwe && cp /home/taskwe/taskwe/backups/taskwe-2026-09-12T10-30-00Z.db /home/taskwe/taskwe/taskwe.db && chown taskwe:taskwe /home/taskwe/taskwe/taskwe.db && systemctl start taskwe'
 ```
 
 Trap: a backup has the schema of the binary that made it. The page refuses any other version; by hand nothing does.
@@ -161,8 +159,8 @@ The same `just deploy` command. It uploads the binary under a new name, then swa
 rename is atomic, and the running process keeps the old file open, so the upload never fails with "text file busy".
 
 ```sh
-scp dist/taskwe host:/apps/taskwe/taskwe.new
-ssh host 'cd /apps/taskwe && mv taskwe taskwe.prev && mv taskwe.new taskwe && systemctl restart taskwe'
+scp dist/taskwe host:/home/taskwe/.local/bin/taskwe.new
+ssh host 'cd /home/taskwe/.local/bin && chown taskwe:taskwe taskwe.new && mv taskwe taskwe.prev && mv taskwe.new taskwe && systemctl restart taskwe'
 ```
 
 Rollback is the reverse: move `taskwe.prev` back and restart.

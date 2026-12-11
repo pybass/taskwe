@@ -1,22 +1,25 @@
 // Deploy to a Debian or Ubuntu host over SSH, fresh or already running: docs/deployment.md. Every host step is a
 // no-op when already done, so the same run serves the first deploy and an update. The firewall stays with the host
-// owner. The service runs as the system user `taskwe`, which owns only `data/`.
+// owner. The service runs as the user `taskwe`, whose closed home holds the binary and the data.
 //
 //   bun scripts/deploy.ts <ssh-host> [bun-target]     e.g. bun scripts/deploy.ts root@tasks.example.com bun-linux-arm64
 //
-// The target must match the host CPU; the default is bun-linux-x64. The script asks for the site's domain and port
-// only when the host has no /apps/taskwe/Caddyfile and no unit yet; an update keeps the current ones.
+// The target must match the host CPU; the default is bun-linux-x64. The script asks for the site's domain only when
+// the host has no vhost file yet, and for the port only when it has no unit yet; an update keeps the current ones.
 //
-// Caddy layout: /etc/caddy/Caddyfile holds only the global options and `import /apps/*/Caddyfile`; every app under
-// /apps owns its vhost in its own directory. The global file is written only when missing or still the package
-// default; a file edited by hand that lacks the import stops the deploy, so another app on the same host keeps
-// working.
+// Caddy layout: /etc/caddy/Caddyfile holds only the global options and `import /etc/caddy/sites/*.caddy`; every app
+// owns its vhost file there, since Caddy cannot read the closed home of an app's user. The global file is written
+// only when missing or still the package default; a file edited by hand that lacks the import stops the deploy, so
+// another app on the same host keeps working.
 import { join } from "node:path";
 
-const APP_DIR = "/apps/taskwe";
-const UNIT_PATH = "/etc/systemd/system/taskwe.service";
 const SERVICE_USER = "taskwe";
-const IMPORT_LINE = "import /apps/*/Caddyfile";
+const HOME_DIR = `/home/${SERVICE_USER}`;
+const BIN_DIR = `${HOME_DIR}/.local/bin`;
+const DATA_DIR = `${HOME_DIR}/taskwe`;
+const UNIT_PATH = "/etc/systemd/system/taskwe.service";
+const VHOST_PATH = "/etc/caddy/sites/taskwe.caddy";
+const IMPORT_LINE = "import /etc/caddy/sites/*.caddy";
 
 function fail(message: string): never {
 	console.error(message);
@@ -43,7 +46,7 @@ function readHostFile(host: string, path: string): string {
 
 /** The site of the vhost file this script wrote. */
 function readCurrentDomain(host: string): string | undefined {
-	return readHostFile(host, `${APP_DIR}/Caddyfile`).match(/^([^\s:{]\S*) \{$/m)?.[1];
+	return readHostFile(host, VHOST_PATH).match(/^([^\s:{]\S*) \{$/m)?.[1];
 }
 
 /** The port of the unit this script wrote. */
@@ -65,14 +68,14 @@ run(`build ${target}`, ["just", "build", target]);
 run(`install caddy on ${host}`, [
 	"ssh",
 	host,
-	`(command -v caddy >/dev/null || (apt-get update -q && apt-get install -y caddy)) && mkdir -p ${APP_DIR}`,
+	"(command -v caddy >/dev/null || (apt-get update -q && apt-get install -y caddy)) && mkdir -p /etc/caddy/sites",
 ]);
-// The chown runs on every deploy: a host that ran as root before, or a file a root restore copied in, becomes
-// writable by the service.
+// The chmod and the chown run on every deploy: the closed home keeps the database away from the host's other users,
+// and a file root copied in, such as a restored backup, becomes the service's.
 run(`create the service user on ${host}`, [
 	"ssh",
 	host,
-	`(id -u ${SERVICE_USER} >/dev/null 2>&1 || useradd --system --user-group --no-create-home --home-dir ${APP_DIR} --shell /usr/sbin/nologin ${SERVICE_USER}) && mkdir -p ${APP_DIR}/data && chown -R ${SERVICE_USER}:${SERVICE_USER} ${APP_DIR}/data`,
+	`(id -u ${SERVICE_USER} >/dev/null 2>&1 || useradd -m -s /bin/bash ${SERVICE_USER}) && chmod 700 ${HOME_DIR} && mkdir -p ${BIN_DIR} ${DATA_DIR} && chown -R ${SERVICE_USER}:${SERVICE_USER} ${HOME_DIR}/.local ${DATA_DIR}`,
 ]);
 
 const globalCaddyfile = readHostFile(host, "/etc/caddy/Caddyfile");
@@ -94,7 +97,7 @@ if (!globalCaddyfile.includes(IMPORT_LINE)) {
 	run(
 		"write the global Caddyfile",
 		["ssh", host, "cat > /etc/caddy/Caddyfile"],
-		`# Nothing site-specific lives here. Each app under /apps owns its own vhost file.\n${globalBlock}${IMPORT_LINE}\n`,
+		`# Nothing site-specific lives here. Each app owns its own vhost file in /etc/caddy/sites.\n${globalBlock}${IMPORT_LINE}\n`,
 	);
 }
 
@@ -107,17 +110,11 @@ After=network.target
 
 [Service]
 User=${SERVICE_USER}
-WorkingDirectory=${APP_DIR}
-Environment=DATA_PATH=${APP_DIR}/data
+Environment=DATA_PATH=${DATA_DIR}
 Environment=PORT=${port}
 Environment=SITE_URL=https://${domain}
-ExecStart=${APP_DIR}/taskwe
+ExecStart=${BIN_DIR}/taskwe
 Restart=on-failure
-NoNewPrivileges=yes
-ProtectSystem=strict
-ReadWritePaths=${APP_DIR}/data
-ProtectHome=yes
-PrivateTmp=yes
 
 [Install]
 WantedBy=multi-user.target
@@ -125,7 +122,7 @@ WantedBy=multi-user.target
 );
 run(
 	"write the vhost Caddyfile",
-	["ssh", host, `cat > ${APP_DIR}/Caddyfile`],
+	["ssh", host, `cat > ${VHOST_PATH}`],
 	`${domain} {\n\tencode zstd gzip\n\treverse_proxy 127.0.0.1:${port}\n}\n`,
 );
 run("enable the service and reload caddy", [
@@ -133,14 +130,14 @@ run("enable the service and reload caddy", [
 	host,
 	"systemctl daemon-reload && systemctl enable taskwe && systemctl reload caddy",
 ]);
-run(`upload to ${host}:${APP_DIR}/taskwe.new`, ["scp", "dist/taskwe", `${host}:${APP_DIR}/taskwe.new`]);
+run(`upload to ${host}:${BIN_DIR}/taskwe.new`, ["scp", "dist/taskwe", `${host}:${BIN_DIR}/taskwe.new`]);
 // The rename is atomic and the running process keeps the old file open, so the upload never hits "text file busy".
 // `is-active` fails when the new binary died right after the restart, which `restart` itself does not report.
 run("swap and restart", [
 	"ssh",
 	host,
-	`cd ${APP_DIR} && ([ ! -e taskwe ] || mv -f taskwe taskwe.prev) && mv taskwe.new taskwe && systemctl restart taskwe && sleep 1 && systemctl is-active taskwe`,
+	`cd ${BIN_DIR} && chown ${SERVICE_USER}:${SERVICE_USER} taskwe.new && ([ ! -e taskwe ] || mv -f taskwe taskwe.prev) && mv taskwe.new taskwe && systemctl restart taskwe && sleep 1 && systemctl is-active taskwe`,
 ]);
 console.log(
-	`==> done: https://${domain} (rollback: ssh ${host} 'cd ${APP_DIR} && mv taskwe.prev taskwe && systemctl restart taskwe')`,
+	`==> done: https://${domain} (rollback: ssh ${host} 'cd ${BIN_DIR} && mv taskwe.prev taskwe && systemctl restart taskwe')`,
 );

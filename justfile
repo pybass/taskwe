@@ -65,7 +65,7 @@ build target="bun-linux-x64": env
     bunx --bun tsr generate
     bun build --compile --minify --target={{target}} src/backend/main.ts --outfile dist/taskwe
 
-# Build, install Caddy, write the unit and the vhost under /apps/taskwe, upload the binary, swap it under the service.
+# Build, install Caddy, create the user taskwe, write the unit and the vhost, upload the binary to its home, swap it under the service.
 # Asks for domain and port only on a fresh host. See docs/deployment.md.
 # Deploy to a Debian/Ubuntu host over SSH, fresh or running.
 [group('release')]
