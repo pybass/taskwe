@@ -1,0 +1,17 @@
+/* The title box: heading size with no frame of its own, since the composer's border frames it. Its height follows the
+   text instead of the input's fixed height. */
+.new-task-form-title {
+	height: auto;
+	min-height: 0;
+	font-size: var(--mantine-h3-font-size);
+	font-weight: 600;
+	line-height: 1.3;
+}
+
+/* A property button: an unset property dimmed, a set one on a grey fill. */
+.new-task-form-chip[data-empty] {
+	color: var(--mantine-color-dimmed);
+}
+.new-task-form-chip:not([data-empty]) {
+	background: var(--mantine-color-gray-1);
+}

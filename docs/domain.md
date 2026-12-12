@@ -72,7 +72,8 @@ later sees no old task until a manager of it adds them.
   sees none of it again, their unread notifications of it included; added back, they see it all again.
 - The assignee is an editor or a manager of the task. Taking the assignee off the list, or making them a viewer,
   clears the assignee in the same write. A task may have no assignee. The new task form picks the author as the
-  assignee; the author may clear it.
+  assignee; the author may clear it. Picking there a user who may not be the assignee makes them an editor first: a
+  non-member joins, a viewer is promoted.
 
 ## Repeating tasks
 

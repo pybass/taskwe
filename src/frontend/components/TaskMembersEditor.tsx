@@ -12,6 +12,11 @@ type Props = {
 	/** The username whose row has no role picker and no remove button: the author of a new task, always its manager. */
 	locked?: string;
 	size?: "xs" | "sm";
+	/**
+	 * Whether the role and person dropdowns open in a portal. False inside a popover: a click in a dropdown portaled
+	 * outside it counts as a click outside and closes the popover.
+	 */
+	withinPortal?: boolean;
 };
 
 /**
@@ -19,7 +24,7 @@ type Props = {
  * adds any other user as an editor, whose role the new row then changes. A controlled list: nothing is sent until the
  * form is.
  */
-export function TaskMembersEditor({ value, onChange, locked, size = "sm" }: Props) {
+export function TaskMembersEditor({ value, onChange, locked, size = "sm", withinPortal = true }: Props) {
 	const users = api.cache.useUsers();
 	const currentUser = api.cache.useCurrentUser();
 	const others = users.filter((user) => !value.some((member) => member.username === user.username));
@@ -50,6 +55,7 @@ export function TaskMembersEditor({ value, onChange, locked, size = "sm" }: Prop
 								)
 							}
 							allowDeselect={false}
+							comboboxProps={{ withinPortal }}
 							size={size}
 							w={110}
 						/>
@@ -68,6 +74,7 @@ export function TaskMembersEditor({ value, onChange, locked, size = "sm" }: Prop
 					placeholder="Add a person"
 					users={others}
 					value={null}
+					comboboxProps={{ withinPortal }}
 					onChange={(username) => {
 						if (username !== null) onChange([...value, { username, role: "editor" }]);
 					}}

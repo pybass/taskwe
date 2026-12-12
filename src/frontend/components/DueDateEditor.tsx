@@ -1,8 +1,7 @@
-import { Anchor, CloseButton, Group, Input, type MantineSize, NumberInput, Popover, Stack, Text } from "@mantine/core";
-import { IconCalendar, IconRepeat } from "@tabler/icons-react";
+import { Anchor, CloseButton, Group, type MantineSize, NumberInput, Stack, Text } from "@mantine/core";
 import { useState } from "react";
 import { RepeatDays } from "#shared/task.ts";
-import { addDays, formatDay, formatRepeat, today } from "@/utils/format.ts";
+import { addDays, today } from "@/utils/format.ts";
 import { DayInput } from "./DayInput.tsx";
 
 /**
@@ -58,61 +57,5 @@ export function DueDateFields({ value, onChange, size, autoFocus }: FieldsProps)
 				</Group>
 			)}
 		</Stack>
-	);
-}
-
-/** The value as one line: "04.09.2026 · every 30 days", "None" without a day. */
-function DueDateSummary({ dueDate, repeatDays }: { dueDate: string | null; repeatDays: number | null }) {
-	return (
-		<>
-			{dueDate === null ? (
-				<Text span inherit c="dimmed">
-					None
-				</Text>
-			) : (
-				formatDay(dueDate)
-			)}
-			{repeatDays !== null && (
-				<Text span inherit c="dimmed">
-					{" · "}
-					<IconRepeat size="1em" style={{ verticalAlign: "-0.15em" }} /> {formatRepeat(repeatDays)}
-				</Text>
-			)}
-		</>
-	);
-}
-
-type FieldProps = {
-	value: DueDateValue;
-	onChange: (value: DueDateValue) => void;
-	error?: string;
-};
-
-/** A form field that opens the due date editor in a popover. Every change applies at once: there is no Save. */
-export function DueDateField({ value, onChange, error }: FieldProps) {
-	const [opened, setOpened] = useState(false);
-	const days = value.repeatDays === null ? null : RepeatDays.safeParse(value.repeatDays);
-	return (
-		// hideDetached off: on Android the keyboard shrinks the viewport, the target reads as clipped, and the dropdown
-		// with the focused input would get display: none, which closes the keyboard at once.
-		<Popover opened={opened} onChange={setOpened} position="bottom-start" width={260} shadow="md" trapFocus hideDetached={false}>
-			<Popover.Target>
-				<Input.Wrapper label="Due date" error={error}>
-					<Input
-						component="button"
-						type="button"
-						pointer
-						leftSection={<IconCalendar size={16} />}
-						error={error !== undefined}
-						onClick={() => setOpened((open) => !open)}
-					>
-						<DueDateSummary dueDate={value.dueDate} repeatDays={days?.success ? days.data : null} />
-					</Input>
-				</Input.Wrapper>
-			</Popover.Target>
-			<Popover.Dropdown>
-				<DueDateFields value={value} onChange={onChange} autoFocus />
-			</Popover.Dropdown>
-		</Popover>
 	);
 }

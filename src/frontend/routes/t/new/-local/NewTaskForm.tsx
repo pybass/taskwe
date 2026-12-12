@@ -1,17 +1,34 @@
-import { Button, Group, Input, Paper, Stack, TextInput } from "@mantine/core";
+import {
+	Box,
+	Button,
+	type ButtonProps,
+	Checkbox,
+	type ElementProps,
+	Group,
+	Menu,
+	Paper,
+	Popover,
+	ScrollArea,
+	Stack,
+	Text,
+	Textarea,
+	TextInput,
+} from "@mantine/core";
 import { useForm } from "@mantine/form";
-import { useState } from "react";
+import { IconCalendar, IconCheck, IconHash, IconListCheck, IconLock, IconRepeat, IconUser, IconUsers } from "@tabler/icons-react";
+import { type Ref, useState } from "react";
 import { canBeAssignee, NewTask, RepeatDays, type TaskMember } from "#shared/task.ts";
 import { api } from "@/api/index.ts";
 import { type ChecklistDraftItem, ChecklistEditor, checklistTexts } from "@/components/ChecklistEditor.tsx";
-import { DueDateField, type DueDateValue } from "@/components/DueDateEditor.tsx";
+import { DueDateFields, type DueDateValue } from "@/components/DueDateEditor.tsx";
 import { ErrorMessage } from "@/components/ErrorMessage.tsx";
-import { MarkdownEditor } from "@/components/MarkdownEditor.tsx";
 import { NotifyUsersPicker } from "@/components/NotifyUsersPicker.tsx";
-import { TagMultiSelect } from "@/components/TagMultiSelect.tsx";
+import { TagDot, TaskTags } from "@/components/TagBadge.tsx";
 import { TaskMembersEditor } from "@/components/TaskMembersEditor.tsx";
-import { UserSelect } from "@/components/UserSelect.tsx";
+import { Username } from "@/components/Username.tsx";
 import { zodResolver } from "@/utils/form.ts";
+import { formatDueDay, formatRepeat } from "@/utils/format.ts";
+import "./new-task-form.css";
 
 type Props = {
 	/** The tags the form starts with, names of the tag list. */
@@ -21,26 +38,49 @@ type Props = {
 	onSubmit: (input: NewTask) => void;
 };
 
+type ChipProps = ButtonProps & ElementProps<"button", keyof ButtonProps> & { empty: boolean; ref?: Ref<HTMLButtonElement> };
+
 /**
- * The fields of a new task. The author starts as its only member, a manager, and as its assignee; people added get
- * `editor` until picked otherwise, and are ticked for a notification. The assignee picker offers the editors and the
- * managers of the list, and a change of the list that demotes or drops the assignee clears it. The page owns the
- * write: it gets the values and does the navigation and the toast.
+ * A property of the new task as a button in the row under the text: its value, or its name dimmed while it is unset.
+ * A popover or a menu target passes its ref and handlers through.
+ */
+function PropertyChip({ empty, ...props }: ChipProps) {
+	return <Button variant="default" className="new-task-form-chip" data-empty={empty || undefined} {...props} />;
+}
+
+/** The due date button's text: "Due date" while unset, else "Due Sat 19", with ", every 30 days" for a repeat. */
+function dueLabel(day: string | null, repeatDays: number | null): string {
+	const repeat = repeatDays === null ? null : formatRepeat(repeatDays);
+	if (day === null) return repeat === null ? "Due date" : `Repeats ${repeat}`;
+	return repeat === null ? `Due ${formatDueDay(day)}` : `Due ${formatDueDay(day)}, ${repeat}`;
+}
+
+/**
+ * A new task as a title and a body, then one row of buttons for the rest: the assignee, the due date, the tags, and who
+ * sees the task, each opening its picker; a checklist only on request. The author starts as the only member, a
+ * manager, and as the assignee. Picking an assignee who may not hold the task makes them an editor: a non-member joins,
+ * a viewer is promoted. People added get `editor` until picked otherwise, and a new assignee or a person added is
+ * ticked for a notification. A change of the members that demotes or drops the assignee clears it. Cmd or Ctrl+Enter
+ * sends the form from any field. The page owns the write: it gets the values and does the navigation and the toast.
  */
 export function NewTaskForm({ initialTags, pending, error, onSubmit }: Props) {
 	const users = api.cache.useUsers();
 	const currentUser = api.cache.useCurrentUser();
-	const tagNames = api.cache.useTags().map((tag) => tag.name);
-	// The schema check skips the assignee, the members, and the due date, which live outside the form or are checked
-	// against the members: their editors are controlled.
+	const tagList = api.cache.useTags();
 	const form = useForm({
 		mode: "uncontrolled",
-		initialValues: { title: "", body: "", assignee: currentUser.username as string | null, tags: initialTags },
-		validate: zodResolver(NewTask.omit({ dueDate: true, assignee: true, repeatDays: true, members: true, checklist: true })),
+		initialValues: { title: "", body: "" },
+		validate: zodResolver(NewTask.pick({ title: true, body: true })),
 	});
+	const [assignee, setAssignee] = useState<string | null>(currentUser.username);
+	const [tags, setTags] = useState(initialTags);
+	const [tagQuery, setTagQuery] = useState("");
+	const foundTags = tagList.filter((tag) => tag.name.toLowerCase().includes(tagQuery.trim().toLowerCase()));
+	const [checklistShown, setChecklistShown] = useState(false);
 	const [checklist, setChecklist] = useState<ChecklistDraftItem[]>([]);
 	const [members, setMembers] = useState<TaskMember[]>([{ username: currentUser.username, role: "manager" }]);
 	const [dueDate, setDueDate] = useState<DueDateValue>({ dueDate: null, invalidDay: false, repeatDays: null });
+	const [dueOpened, setDueOpened] = useState(false);
 	const [dueDateError, setDueDateError] = useState<string | undefined>(undefined);
 	// Picking an assignee or adding a person ticks them; the user may untick. Never the user: the picker does not show them.
 	const [notify, setNotify] = useState<string[]>([]);
@@ -48,76 +88,256 @@ export function NewTaskForm({ initialTags, pending, error, onSubmit }: Props) {
 		if (username !== currentUser.username)
 			setNotify((usernames) => (usernames.includes(username) ? usernames : [...usernames, username]));
 	};
-	form.watch("assignee", ({ value }) => {
-		if (value !== null) tick(value);
-	});
 	const changeMembers = (next: TaskMember[]) => {
 		for (const member of next) if (!members.some((old) => old.username === member.username)) tick(member.username);
-		const assignee = form.getValues().assignee;
-		if (assignee !== null && !canBeAssignee(next, assignee)) form.setFieldValue("assignee", null);
+		if (assignee !== null && !canBeAssignee(next, assignee)) setAssignee(null);
 		setMembers(next);
 	};
+	const assign = (username: string | null) => {
+		if (username !== null && !canBeAssignee(members, username)) {
+			const editor: TaskMember = { username, role: "editor" };
+			changeMembers(
+				members.some((member) => member.username === username)
+					? members.map((member) => (member.username === username ? editor : member))
+					: [...members, editor],
+			);
+		}
+		if (username !== null) tick(username);
+		setAssignee(username);
+	};
+	const assigneeItem = (username: string | null) => (
+		<Menu.Item
+			key={username ?? ""}
+			onClick={() => assign(username)}
+			rightSection={username === assignee ? <IconCheck size={16} /> : undefined}
+		>
+			<Username username={username} />
+			{username === currentUser.username && (
+				<Text span c="dimmed" inherit>
+					{" "}
+					(you)
+				</Text>
+			)}
+		</Menu.Item>
+	);
+	const changeDue = (value: DueDateValue) => {
+		setDueDate(value);
+		setDueDateError(undefined);
+	};
+	const repeatDays = dueDate.repeatDays === null ? null : RepeatDays.safeParse(dueDate.repeatDays);
+	const others = members.filter((member) => member.username !== currentUser.username);
+	const outsiders = users.some((user) => !canBeAssignee(members, user.username));
 	return (
-		<Paper withBorder p="md">
-			<form
-				onSubmit={form.onSubmit((values) => {
-					if (dueDate.invalidDay) {
-						setDueDateError("Use dd.mm.yyyy for the due date");
-						return;
-					}
-					const repeatDays = dueDate.repeatDays === null ? null : RepeatDays.safeParse(dueDate.repeatDays);
-					if (repeatDays !== null && !repeatDays.success) {
-						setDueDateError("Repeat every a whole number of days, 1 or more");
-						return;
-					}
-					onSubmit({
-						...values,
-						dueDate: dueDate.dueDate,
-						// The server makes the author a manager whatever the list says, so the list carries the others.
-						members: members.filter((member) => member.username !== currentUser.username),
-						repeatDays: repeatDays === null ? null : repeatDays.data,
-						checklist: checklistTexts(checklist),
-						notify: notify.filter((username) => members.some((member) => member.username === username)),
-					});
-				})}
-			>
-				<Stack>
-					<TextInput label="Title" autoComplete="off" autoFocus {...form.getInputProps("title")} />
-					<MarkdownEditor label="Description" {...form.getInputProps("body")} />
-					<Input.Wrapper label="Checklist">
+		<Box
+			component="form"
+			maw={760}
+			onKeyDown={(event) => {
+				if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
+				event.preventDefault();
+				event.currentTarget.requestSubmit();
+			}}
+			onSubmit={form.onSubmit((values) => {
+				if (dueDate.invalidDay) {
+					setDueDateError("Use dd.mm.yyyy for the due date");
+					return;
+				}
+				if (repeatDays !== null && !repeatDays.success) {
+					setDueDateError("Repeat every a whole number of days, 1 or more");
+					return;
+				}
+				onSubmit({
+					...values,
+					assignee,
+					tags,
+					dueDate: dueDate.dueDate,
+					// The server makes the author a manager whatever the list says, so the list carries the others.
+					members: others,
+					repeatDays: repeatDays === null ? null : repeatDays.data,
+					checklist: checklistShown ? checklistTexts(checklist) : [],
+					notify: notify.filter((username) => members.some((member) => member.username === username)),
+				});
+			})}
+		>
+			<Paper withBorder radius="md" p="md">
+				<TextInput
+					variant="unstyled"
+					placeholder="Task title"
+					autoComplete="off"
+					autoFocus
+					classNames={{ input: "new-task-form-title" }}
+					{...form.getInputProps("title")}
+				/>
+				{/* A plain box, not the markdown editor: its toolbar would appear on focus and shift the form. The body is
+				    markdown all the same. */}
+				<Textarea variant="unstyled" placeholder="Add details" autosize minRows={3} mt={6} {...form.getInputProps("body")} />
+				{checklistShown ? (
+					<Box mt="sm" pt="sm" style={{ borderTop: "1px solid var(--mantine-color-default-border)" }}>
 						<ChecklistEditor value={checklist} onChange={setChecklist} />
-					</Input.Wrapper>
-					{tagNames.length > 0 && (
-						<TagMultiSelect key={form.key("tags")} label="Tags" names={tagNames} {...form.getInputProps("tags")} />
-					)}
-					<Input.Wrapper label="Members" description="Who sees the task. Only they find it, in lists and in search.">
-						<TaskMembersEditor value={members} onChange={changeMembers} locked={currentUser.username} />
-					</Input.Wrapper>
-					<UserSelect
-						key={form.key("assignee")}
-						label="Assignee"
-						placeholder="Nobody"
-						users={users.filter((user) => canBeAssignee(members, user.username))}
-						clearable
-						{...form.getInputProps("assignee")}
-					/>
-					<DueDateField
-						value={dueDate}
-						onChange={(value) => {
-							setDueDate(value);
-							setDueDateError(undefined);
-						}}
-						error={dueDateError}
-					/>
-					<ErrorMessage error={error} />
-					<Group gap="xs" wrap="nowrap">
-						<NotifyUsersPicker members={members} value={notify} onChange={setNotify} />
-						<Button type="submit" loading={pending} ml="auto" style={{ flexShrink: 0 }}>
-							Create task
+						<Button
+							variant="subtle"
+							color="gray"
+							size="xs"
+							mt={6}
+							onClick={() => {
+								setChecklistShown(false);
+								setChecklist([]);
+							}}
+						>
+							Remove checklist
 						</Button>
-					</Group>
-				</Stack>
-			</form>
-		</Paper>
+					</Box>
+				) : (
+					<Button
+						variant="subtle"
+						color="gray"
+						size="xs"
+						mt={6}
+						ml={-8}
+						leftSection={<IconListCheck size={16} />}
+						onClick={() => setChecklistShown(true)}
+					>
+						Add checklist
+					</Button>
+				)}
+			</Paper>
+
+			<Group gap="xs" mt="sm">
+				<Menu position="bottom-start" width={280} shadow="md">
+					<Menu.Target>
+						<PropertyChip empty={assignee === null} leftSection={<IconUser size={16} />}>
+							{assignee === null ? "Unassigned" : `Assigned to ${assignee === currentUser.username ? "me" : assignee}`}
+						</PropertyChip>
+					</Menu.Target>
+					<Menu.Dropdown>
+						{/* The two picks most tasks need come first, the author and nobody; the other users follow. */}
+						{[currentUser.username, null].map(assigneeItem)}
+						{users.length > 1 && <Menu.Divider />}
+						{users.filter((user) => user.username !== currentUser.username).map((user) => assigneeItem(user.username))}
+						{outsiders && (
+							<Text size="xs" c="dimmed" px="sm" py={6}>
+								Picking someone also shares the task with them.
+							</Text>
+						)}
+					</Menu.Dropdown>
+				</Menu>
+
+				{/* hideDetached off: on Android the keyboard shrinks the viewport, the target reads as clipped, and the
+				    dropdown with the focused input would get display: none, which closes the keyboard at once. */}
+				<Popover
+					opened={dueOpened}
+					onChange={setDueOpened}
+					position="bottom-start"
+					width={280}
+					shadow="md"
+					trapFocus
+					hideDetached={false}
+				>
+					<Popover.Target>
+						<PropertyChip
+							empty={dueDate.dueDate === null && dueDate.repeatDays === null}
+							color={dueDateError === undefined ? undefined : "red"}
+							leftSection={dueDate.repeatDays === null ? <IconCalendar size={16} /> : <IconRepeat size={16} />}
+							onClick={() => setDueOpened((open) => !open)}
+						>
+							{dueLabel(dueDate.dueDate, repeatDays?.success ? repeatDays.data : null)}
+						</PropertyChip>
+					</Popover.Target>
+					<Popover.Dropdown>
+						<DueDateFields value={dueDate} onChange={changeDue} autoFocus />
+					</Popover.Dropdown>
+				</Popover>
+
+				{tagList.length > 0 && (
+					<Popover position="bottom-start" width={260} shadow="md" trapFocus onClose={() => setTagQuery("")}>
+						<Popover.Target>
+							<PropertyChip empty={tags.length === 0} leftSection={tags.length === 0 ? <IconHash size={16} /> : undefined}>
+								{tags.length === 0 ? "Tags" : <TaskTags tags={tags} />}
+							</PropertyChip>
+						</Popover.Target>
+						<Popover.Dropdown>
+							<TextInput
+								placeholder="Find a tag"
+								autoComplete="off"
+								data-autofocus
+								mb="xs"
+								value={tagQuery}
+								onChange={(event) => setTagQuery(event.currentTarget.value)}
+								onKeyDown={(event) => {
+									// Enter ticks or unticks the first match, so a tag is picked by typing alone.
+									if (event.key !== "Enter" || event.metaKey || event.ctrlKey) return;
+									event.preventDefault();
+									const first = foundTags[0];
+									if (first === undefined) return;
+									setTags(tags.includes(first.name) ? tags.filter((name) => name !== first.name) : [...tags, first.name]);
+									setTagQuery("");
+								}}
+							/>
+							<ScrollArea.Autosize mah={280} type="auto">
+								<Checkbox.Group value={tags} onChange={setTags}>
+									<Stack gap="xs" pb={2}>
+										{foundTags.map((tag) => (
+											<Checkbox
+												key={tag.name}
+												value={tag.name}
+												label={
+													<Group component="span" gap={6} wrap="nowrap">
+														<TagDot color={tag.color} />
+														{tag.name}
+													</Group>
+												}
+											/>
+										))}
+										{foundTags.length === 0 && (
+											<Text size="sm" c="dimmed">
+												No such tag
+											</Text>
+										)}
+									</Stack>
+								</Checkbox.Group>
+							</ScrollArea.Autosize>
+						</Popover.Dropdown>
+					</Popover>
+				)}
+
+				<Popover position="bottom-start" width={340} shadow="md">
+					<Popover.Target>
+						<PropertyChip
+							empty={others.length === 0}
+							leftSection={others.length === 0 ? <IconLock size={16} /> : <IconUsers size={16} />}
+						>
+							{others.length === 0
+								? "Private"
+								: others.length <= 2
+									? `Shared with ${others.map((member) => member.username).join(", ")}`
+									: `Shared with ${others.length} people`}
+						</PropertyChip>
+					</Popover.Target>
+					<Popover.Dropdown>
+						<Text size="sm" c="dimmed" mb="xs">
+							Only these people see the task.
+						</Text>
+						<TaskMembersEditor value={members} onChange={changeMembers} locked={currentUser.username} withinPortal={false} />
+					</Popover.Dropdown>
+				</Popover>
+			</Group>
+			{dueDateError !== undefined && (
+				<Text size="sm" c="red" mt={6}>
+					{dueDateError}
+				</Text>
+			)}
+
+			<ErrorMessage error={error} />
+			<Group gap="xs" wrap="nowrap" mt="lg">
+				<NotifyUsersPicker members={members} value={notify} onChange={setNotify} />
+				<Group gap="sm" wrap="nowrap" ml="auto" style={{ flexShrink: 0 }}>
+					<Text size="xs" c="dimmed" visibleFrom="sm">
+						{/Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘ Enter" : "Ctrl Enter"}
+					</Text>
+					<Button type="submit" loading={pending}>
+						Create task
+					</Button>
+				</Group>
+			</Group>
+		</Box>
 	);
 }
