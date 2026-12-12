@@ -3,7 +3,7 @@ import type { ActivityEntry } from "#shared/event.ts";
 import { ChangeSentence } from "@/components/ChangeSentence.tsx";
 import { CustomLink } from "@/components/CustomLink.tsx";
 import { Markdown } from "@/components/Markdown.tsx";
-import { TaskTags } from "@/components/TagBadge.tsx";
+import { TagMarks } from "@/components/TagMarks.tsx";
 import { TaskTitle } from "@/components/TaskTitle.tsx";
 import { Username } from "@/components/Username.tsx";
 import { formatShortDate } from "@/utils/format.ts";
@@ -46,7 +46,9 @@ function TaskBlock({ task, entries }: Block) {
 					<CustomLink to="/t/$taskId" params={{ taskId: task.id }} inherit>
 						<TaskTitle task={task} />
 					</CustomLink>
-					<TaskTags tags={task.tags} />
+					<span style={{ fontSize: "var(--mantine-font-size-sm)" }}>
+						<TagMarks tags={task.tags} />
+					</span>
 				</span>
 			</div>
 			{entries.map((entry) => {

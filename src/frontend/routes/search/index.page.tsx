@@ -1,4 +1,4 @@
-import { Flex, Pagination, Text } from "@mantine/core";
+import { Box, Flex, Pagination, Text } from "@mantine/core";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, stripSearchParams, useNavigate } from "@tanstack/react-router";
 import { SearchQuery } from "#shared/search.ts";
@@ -6,7 +6,7 @@ import { TASK_PAGE_SIZE } from "#shared/task.ts";
 import { api } from "@/api/index.ts";
 import { SearchInput } from "@/components/SearchInput.tsx";
 import { TabCount, TabLink } from "@/components/TabLink.tsx";
-import { TagMultiSelect } from "@/components/TagMultiSelect.tsx";
+import { TagsField } from "@/components/TagsField.tsx";
 import { TaskRow } from "@/components/TaskRow.tsx";
 import { today } from "@/utils/format.ts";
 import { SearchSnippet } from "./-local/SearchSnippet.tsx";
@@ -76,15 +76,15 @@ function SearchResults({ search }: { search: SearchQuery }) {
 					))}
 				</nav>
 				{tagNames.length > 0 && (
-					<TagMultiSelect
-						placeholder={search.tag.length === 0 ? "Any tags" : undefined}
-						names={tagNames}
-						value={search.tag}
-						onChange={(values) => navigate({ to: "/search", search: (prev) => ({ ...prev, page: 1, tag: values }) })}
-						clearable
-						w="12em"
-						ml="auto"
-					/>
+					<Box w="12em" ml="auto">
+						<TagsField
+							placeholder="Any tags"
+							names={tagNames}
+							value={search.tag}
+							onChange={(values: string[]) => navigate({ to: "/search", search: (prev) => ({ ...prev, page: 1, tag: values }) })}
+							clearable
+						/>
+					</Box>
 				)}
 			</Flex>
 			{page.results.length === 0 ? (

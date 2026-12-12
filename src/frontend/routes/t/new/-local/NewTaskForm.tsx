@@ -2,14 +2,11 @@ import {
 	Box,
 	Button,
 	type ButtonProps,
-	Checkbox,
 	type ElementProps,
 	Group,
 	Menu,
 	Paper,
 	Popover,
-	ScrollArea,
-	Stack,
 	Text,
 	Textarea,
 	TextInput,
@@ -23,7 +20,8 @@ import { type ChecklistDraftItem, ChecklistEditor, checklistTexts } from "@/comp
 import { DueDateFields, type DueDateValue } from "@/components/DueDateEditor.tsx";
 import { ErrorMessage } from "@/components/ErrorMessage.tsx";
 import { NotifyUsersPicker } from "@/components/NotifyUsersPicker.tsx";
-import { TagDot, TaskTags } from "@/components/TagBadge.tsx";
+import { TagChecklist } from "@/components/TagChecklist.tsx";
+import { TagMarks } from "@/components/TagMarks.tsx";
 import { TaskMembersEditor } from "@/components/TaskMembersEditor.tsx";
 import { Username } from "@/components/Username.tsx";
 import { zodResolver } from "@/utils/form.ts";
@@ -74,8 +72,6 @@ export function NewTaskForm({ initialTags, pending, error, onSubmit }: Props) {
 	});
 	const [assignee, setAssignee] = useState<string | null>(currentUser.username);
 	const [tags, setTags] = useState(initialTags);
-	const [tagQuery, setTagQuery] = useState("");
-	const foundTags = tagList.filter((tag) => tag.name.toLowerCase().includes(tagQuery.trim().toLowerCase()));
 	const [checklistShown, setChecklistShown] = useState(false);
 	const [checklist, setChecklist] = useState<ChecklistDraftItem[]>([]);
 	const [members, setMembers] = useState<TaskMember[]>([{ username: currentUser.username, role: "manager" }]);
@@ -248,53 +244,14 @@ export function NewTaskForm({ initialTags, pending, error, onSubmit }: Props) {
 				</Popover>
 
 				{tagList.length > 0 && (
-					<Popover position="bottom-start" width={260} shadow="md" trapFocus onClose={() => setTagQuery("")}>
+					<Popover position="bottom-start" width={260} shadow="md" trapFocus>
 						<Popover.Target>
 							<PropertyChip empty={tags.length === 0} leftSection={tags.length === 0 ? <IconHash size={16} /> : undefined}>
-								{tags.length === 0 ? "Tags" : <TaskTags tags={tags} />}
+								{tags.length === 0 ? "Tags" : <TagMarks tags={tags} />}
 							</PropertyChip>
 						</Popover.Target>
 						<Popover.Dropdown>
-							<TextInput
-								placeholder="Find a tag"
-								autoComplete="off"
-								data-autofocus
-								mb="xs"
-								value={tagQuery}
-								onChange={(event) => setTagQuery(event.currentTarget.value)}
-								onKeyDown={(event) => {
-									// Enter ticks or unticks the first match, so a tag is picked by typing alone.
-									if (event.key !== "Enter" || event.metaKey || event.ctrlKey) return;
-									event.preventDefault();
-									const first = foundTags[0];
-									if (first === undefined) return;
-									setTags(tags.includes(first.name) ? tags.filter((name) => name !== first.name) : [...tags, first.name]);
-									setTagQuery("");
-								}}
-							/>
-							<ScrollArea.Autosize mah={280} type="auto">
-								<Checkbox.Group value={tags} onChange={setTags}>
-									<Stack gap="xs" pb={2}>
-										{foundTags.map((tag) => (
-											<Checkbox
-												key={tag.name}
-												value={tag.name}
-												label={
-													<Group component="span" gap={6} wrap="nowrap">
-														<TagDot color={tag.color} />
-														{tag.name}
-													</Group>
-												}
-											/>
-										))}
-										{foundTags.length === 0 && (
-											<Text size="sm" c="dimmed">
-												No such tag
-											</Text>
-										)}
-									</Stack>
-								</Checkbox.Group>
-							</ScrollArea.Autosize>
+							<TagChecklist names={tagList.map((tag) => tag.name)} value={tags} onChange={setTags} />
 						</Popover.Dropdown>
 					</Popover>
 				)}

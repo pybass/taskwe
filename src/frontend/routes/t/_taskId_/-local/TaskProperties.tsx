@@ -3,7 +3,7 @@ import { IconChevronDown, IconChevronUp } from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
 import { TASK_ROLES, type Task } from "#shared/task.ts";
 import { DueDate } from "@/components/DueDate.tsx";
-import { TagDot, TaskTags, useOrderedTags } from "@/components/TagBadge.tsx";
+import { TagMarks } from "@/components/TagMarks.tsx";
 import { Username } from "@/components/Username.tsx";
 import { formatRepeat, formatShortDate } from "@/utils/format.ts";
 
@@ -20,13 +20,12 @@ function Property({ label, children }: { label: string; children: ReactNode }) {
 
 /**
  * The sidebar of a task, read-only: every change goes through the update form. Wider than a phone it is a column of
- * labelled rows, a tag or a member per line, and the author and the times in dimmed lines at the end. On a phone it
+ * labelled rows, the tags in one wrapping line, a member per line, and the author and the times in dimmed lines at the end. On a phone it
  * comes above the body, so it starts as one line of the values that matter to act, each telling what it is by its own
  * mark; a chevron swaps the line for the full rows, which also name what each mark is.
  */
 export function TaskProperties({ task }: { task: Task }) {
 	const [expanded, setExpanded] = useState(false);
-	const tags = useOrderedTags(task.tags);
 	// "Unassigned" is a state worth a glance, so it stays on the short line like a name.
 	const assignee = <Username username={task.assignee} assignee />;
 	const dueDate =
@@ -60,22 +59,7 @@ export function TaskProperties({ task }: { task: Task }) {
 				)}
 				{task.tags.length > 0 && (
 					<Property label="Tags">
-						{/* A dot and the name, a tag per line like the members; a name the tag list lacks is grey. */}
-						<Stack gap={0}>
-							{tags.map((tag) =>
-								typeof tag === "string" ? (
-									<Group key={tag} gap={8} wrap="nowrap" c="dimmed">
-										<TagDot color={null} />
-										{tag}
-									</Group>
-								) : (
-									<Group key={tag.name} gap={8} wrap="nowrap">
-										<TagDot color={tag.color} />
-										{tag.name}
-									</Group>
-								),
-							)}
-						</Stack>
+						<TagMarks tags={task.tags} />
 					</Property>
 				)}
 			</Stack>
@@ -117,12 +101,11 @@ export function TaskProperties({ task }: { task: Task }) {
 					{expanded ? (
 						rows
 					) : (
-						// One gap for all: tight enough that the tag pills read as a group, and each other value carries its own
-						// mark, so they stay apart at that distance too.
+						// One gap for all: each value carries its own mark, the tags their #, so they stay apart at that distance.
 						<Group gap={8} fz="xs" align="center">
 							{assignee}
 							{dueDate !== undefined && <span>{dueDate}</span>}
-							<TaskTags tags={task.tags} />
+							<TagMarks tags={task.tags} />
 						</Group>
 					)}
 				</Box>

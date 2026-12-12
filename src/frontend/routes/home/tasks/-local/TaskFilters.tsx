@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { defaultTaskOrder, type TaskListQuery, type TaskSort } from "#shared/task.ts";
 import { api } from "@/api/index.ts";
-import { TagDot } from "@/components/TagBadge.tsx";
+import { TagDot } from "@/components/TagDot.tsx";
 import "./task-filters.css";
 
 // The sort control's entries: a sort and an order as one choice, the default order of each sort first.

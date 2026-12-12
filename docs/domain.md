@@ -91,8 +91,8 @@ ends. It carries a number of days, "every N days", and a list of dones.
 ## Tags
 
 Tags do all the organization: an area of life (`music`, `health`) and a kind of action (`buy`) are both tags. A tag is
-a named badge, like a GitHub issue label. Color is optional and kept for the few tags that must stand out, such as
-`urgent`: those show in it, the rest in grey. There is one list for every user, and every user sees every tag
+a name, like a GitHub issue label, shown everywhere as `#name`. Color is optional and kept for the few tags that must
+stand out, such as `urgent`: those show in it, the rest in grey. There is one list for every user, and every user sees every tag
 name, even when its tasks are hidden from them. The menu lists the tags; each opens the task list filtered by it.
 
 - A task carries its tags as names, any number of them. The list constrains what an editor adds, not what a task
@@ -102,7 +102,7 @@ name, even when its tasks are hidden from them. The menu lists the tags; each op
 - Only an admin creates, renames, recolors, reorders, and deletes tags, on `/admin/tags`. A new database starts with
   three: `urgent`, `paused`, and `cancelled`, for a task closed without being done.
 - Every tag has a position, any integer, typed by the admin. Tags sort by position, then name; a new tag without a
-  position goes last. Every list of tags and the badges on a task follow this order.
+  position goes last. Every list of tags and the tags on a task follow this order.
 - Renaming a tag renames it on every task that carries it, in the same write. Nothing else moves: no `updatedAt`, no
   event.
 - There is no priority field. Tags such as `urgent` or `low`, put first, do that.

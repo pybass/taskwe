@@ -1,0 +1,18 @@
+/* A tag as in the menu: a # icon and the name, the # lighter than the name so the name leads. */
+.tag-mark {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.15em;
+	color: var(--mantine-color-gray-7);
+	white-space: nowrap;
+}
+.tag-mark-hash {
+	flex: none;
+	color: var(--mantine-color-gray-4);
+}
+.tag-mark[data-colored] {
+	font-weight: 600;
+}
+.tag-mark[data-unknown] {
+	color: var(--mantine-color-dimmed);
+}

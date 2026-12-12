@@ -4,7 +4,7 @@ import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
 import { z } from "zod";
 import { TASK_PAGE_SIZE, type Task, TaskListQuery } from "#shared/task.ts";
 import { api } from "@/api/index.ts";
-import { TagDot } from "@/components/TagBadge.tsx";
+import { TagDot } from "@/components/TagDot.tsx";
 import { TaskRow } from "@/components/TaskRow.tsx";
 import { addDays, today } from "@/utils/format.ts";
 import { HomeTitle } from "../-shared/HomeTitle.tsx";

@@ -3,7 +3,7 @@ import { notifications } from "@mantine/notifications";
 import type { Tag } from "#shared/tag.ts";
 import { api } from "@/api/index.ts";
 import { DeleteButton } from "@/components/DeleteButton.tsx";
-import { TagBadge } from "@/components/TagBadge.tsx";
+import { TagMarks } from "@/components/TagMarks.tsx";
 import { EditTagButton } from "./EditTagButton.tsx";
 
 /** The tag list in its order with each position, color, and an edit and a delete per row. */
@@ -34,7 +34,7 @@ export function TagTable({ tags }: { tags: Tag[] }) {
 									</Text>
 								</Table.Td>
 								<Table.Td>
-									<TagBadge tag={tag} />
+									<TagMarks tags={[tag.name]} />
 								</Table.Td>
 								<Table.Td>
 									<Text span size="sm" c="dimmed" ff="monospace">

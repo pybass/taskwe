@@ -3,7 +3,7 @@ import type { TaskEvent } from "#shared/event.ts";
 import type { TaskMember } from "#shared/task.ts";
 import { formatRepeat, formatShortDate } from "@/utils/format.ts";
 import { DueDate } from "./DueDate.tsx";
-import { TagNames } from "./TagBadge.tsx";
+import { TagMarks } from "./TagMarks.tsx";
 import { Username } from "./Username.tsx";
 
 /** The two edits whose versions a page may be able to show. */
@@ -153,7 +153,7 @@ function describe(
 					key: "tags",
 					node: (
 						<>
-							tagged it <TagNames names={changes.tags} />
+							tagged it <TagMarks tags={changes.tags} />
 						</>
 					),
 				});
@@ -222,7 +222,7 @@ function describe(
 						key: "tagsAdded",
 						node: (
 							<>
-								added <TagNames names={tags.added} />
+								added <TagMarks tags={tags.added} />
 							</>
 						),
 					});
@@ -232,7 +232,7 @@ function describe(
 						key: "tagsRemoved",
 						node: (
 							<>
-								removed <TagNames names={tags.removed} />
+								removed <TagMarks tags={tags.removed} />
 							</>
 						),
 					});

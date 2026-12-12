@@ -36,7 +36,7 @@ import { DueDateFields, type DueDateValue } from "@/components/DueDateEditor.tsx
 import { ErrorMessage } from "@/components/ErrorMessage.tsx";
 import { MarkdownEditor } from "@/components/MarkdownEditor.tsx";
 import { NotifyUsersPicker } from "@/components/NotifyUsersPicker.tsx";
-import { TagMultiSelect } from "@/components/TagMultiSelect.tsx";
+import { TagsField } from "@/components/TagsField.tsx";
 import { TaskMembersEditor } from "@/components/TaskMembersEditor.tsx";
 import { UserSelect } from "@/components/UserSelect.tsx";
 import { zodResolver } from "@/utils/form.ts";
@@ -326,12 +326,7 @@ export function TaskUpdateForm({
 		),
 		tags: (
 			// The tag list plus the names the task carries in grey, so those can be kept or removed, not added.
-			<TagMultiSelect
-				key={form.key("tags")}
-				size="sm"
-				names={[...new Set([...tagNames, ...task.tags])]}
-				{...form.getInputProps("tags")}
-			/>
+			<TagsField key={form.key("tags")} names={[...new Set([...tagNames, ...task.tags])]} {...form.getInputProps("tags")} />
 		),
 		members: <TaskMembersEditor value={members} onChange={changeMembers} />,
 		checklist: <ChecklistEditor value={checklist} onChange={setChecklist} />,

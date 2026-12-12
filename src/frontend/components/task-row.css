@@ -65,24 +65,6 @@
 .task-row-counts {
 	grid-area: counts;
 }
-/* A tag as in the menu: a # icon and the name, the # lighter than the name so the name leads. */
-.task-row-tag {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.15em;
-	color: var(--mantine-color-gray-7);
-	white-space: nowrap;
-}
-.task-row-hash {
-	flex: none;
-	color: var(--mantine-color-gray-4);
-}
-.task-row-tag[data-colored] {
-	font-weight: 600;
-}
-.task-row-tag[data-unknown] {
-	color: var(--mantine-color-dimmed);
-}
 .task-row-icon {
 	vertical-align: -0.125em;
 	margin-right: 0.25em;

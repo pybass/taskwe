@@ -1,0 +1,7 @@
+/* The field grows with its tags, which wrap like words, instead of keeping an input's one-line height. */
+.tags-field {
+	height: auto;
+	min-height: var(--input-height);
+	padding-block: 6px; /* the room above and below a wrapped line, as an input's own padding */
+	text-align: left;
+}
