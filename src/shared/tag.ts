@@ -15,11 +15,13 @@ export const TagName = z
 	.refine((name) => name !== "." && name !== "..", "`.` and `..` cannot name a tag");
 
 /**
- * A named, colored tag, like a GitHub issue label. Tags are the whole organization of the tasks: an area of life
- * (`music`, `health`) and a kind of action (`buy`) are both tags, and a task list is filtered by them. One global list
- * for every user: every user sees every tag name, even when its tasks are hidden from them. Only an admin creates,
- * renames, recolors, reorders, and deletes tags; an editor of a task puts them on it. A new database has three,
- * `urgent`, `paused`, and `cancelled`.
+ * A named tag, like a GitHub issue label. Tags are the whole organization of the tasks: an area of life (`music`,
+ * `health`) and a kind of action (`buy`) are both tags, and a task list is filtered by them. One global list for every
+ * user: every user sees every tag name, even when its tasks are hidden from them. Only an admin creates, renames,
+ * recolors, reorders, and deletes tags; an editor of a task puts them on it. A new database has three, `urgent`,
+ * `paused`, and `cancelled`, all colored.
+ * - Color is for the few tags that ask for attention or mark a state, such as `urgent`: such a tag shows in that
+ *   color. Most tags, the areas and kinds, have none and show in grey, so the colored ones stand out.
  * - A task carries its tags as names. The list constrains what an editor adds, not what a task holds: a deleted tag
  *   leaves its name on the tasks, shown in grey after the known ones; a task keeps or drops such a name but never adds
  *   one, and a tag of that name created later gives it a color and a place again.
@@ -29,7 +31,8 @@ export const TagName = z
 export const Tag = z.object({
 	// The key, unique, exact match. Any text but `.` and `..`, spaces and `/` included: a path that names a tag encodes it.
 	name: TagName,
-	color: TagColor,
+	// `null`: a plain tag, no color.
+	color: TagColor.nullable(),
 	// The place in every list and on every task: smaller first, ties by name. Any integer; typed by the admin.
 	position: z.int(),
 	createdAt: Timestamp,
@@ -37,13 +40,13 @@ export const Tag = z.object({
 export type Tag = z.infer<typeof Tag>;
 
 /** The create body, admin only. A name another tag has is rejected. Without `position` the tag goes last: the highest position plus one. */
-export const NewTag = z.object({ name: TagName, color: TagColor, position: z.int().optional() });
+export const NewTag = z.object({ name: TagName, color: TagColor.nullable(), position: z.int().optional() });
 export type NewTag = z.infer<typeof NewTag>;
 
 /** Only the given fields change, admin only. A new name is applied to the tasks too, and is checked as in `NewTag`. */
 export const TagPatch = z.object({
 	name: TagName.optional(),
-	color: TagColor.optional(),
+	color: TagColor.nullable().optional(),
 	position: z.int().optional(),
 });
 export type TagPatch = z.infer<typeof TagPatch>;

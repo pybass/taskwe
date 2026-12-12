@@ -38,7 +38,7 @@ export function TagTable({ tags }: { tags: Tag[] }) {
 								</Table.Td>
 								<Table.Td>
 									<Text span size="sm" c="dimmed" ff="monospace">
-										{tag.color}
+										{tag.color ?? "none"}
 									</Text>
 								</Table.Td>
 								<Table.Td>

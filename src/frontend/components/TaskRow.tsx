@@ -1,11 +1,11 @@
-import { Text } from "@mantine/core";
-import { IconAlignLeft, IconArrowRight, IconListCheck, IconMessage, IconRepeat } from "@tabler/icons-react";
+import { isLightColor, Text, useMantineTheme } from "@mantine/core";
+import { IconAlignLeft, IconArrowRight, IconHash, IconListCheck, IconMessage, IconRepeat } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { Task } from "#shared/task.ts";
 import { api } from "@/api/index.ts";
 import { dueColor } from "@/components/DueDate.tsx";
-import { TagDot, useOrderedTags } from "@/components/TagBadge.tsx";
+import { useOrderedTags } from "@/components/TagBadge.tsx";
 import { TaskTitle } from "@/components/TaskTitle.tsx";
 import { Username } from "@/components/Username.tsx";
 import { addDays, formatDueDay } from "@/utils/format.ts";
@@ -13,7 +13,8 @@ import "./task-row.css";
 
 /**
  * One row of a task list, a link to the task, in three columns of two lines. The task: the title on one line, cut
- * short when long, with a mark when it has a description, and the tags under it. The people: the author, an arrow,
+ * short when long, with a mark when it has a description, and the tags under it, each a # icon and the name, as in the
+ * menu: grey, or in the tag's color and bold; a name the tag list lacks has no #. The people: the author, an arrow,
  * and the assignee, or the assignee alone when the author holds the task, "Unassigned" when nobody does, the user
  * named "me"; under them the checklist's progress, such as 2/3, and the comment count. The due day, after the repeat
  * icon for a repeating task, over the number. The due day of an open task is red when past and orange today, as
@@ -39,6 +40,8 @@ export function TaskRow({
 	children?: ReactNode;
 }) {
 	const currentUser = api.cache.useCurrentUser();
+	// Its luminance threshold, the one a Badge's `autoContrast` uses, tells a tag color too light to be text.
+	const theme = useMantineTheme();
 	const tags = useOrderedTags(task.tags);
 	const open = task.closedAt === null;
 	const color = task.dueDate === null || !open ? undefined : dueColor(task.dueDate, day);
@@ -61,12 +64,29 @@ export function TaskRow({
 			<span className="task-row-facts">
 				<span className="task-row-number">#{task.id}</span>
 				<span className="task-row-tags">
-					{tags.map((tag) => (
-						<span key={typeof tag === "string" ? tag : tag.name} className="task-row-tag">
-							<TagDot color={typeof tag === "string" ? null : tag.color} />
-							{typeof tag === "string" ? tag : tag.name}
-						</span>
-					))}
+					{tags.map((tag) =>
+						typeof tag === "string" ? (
+							<span key={tag} className="task-row-tag" data-unknown="">
+								{tag}
+							</span>
+						) : tag.color === null ? (
+							<span key={tag.name} className="task-row-tag">
+								<IconHash size="1em" stroke={2} className="task-row-hash" />
+								{tag.name}
+							</span>
+						) : (
+							<span
+								key={tag.name}
+								className="task-row-tag"
+								data-colored=""
+								// A light color, such as yellow, would not read as text: the name is then in the text color, the # alone in the tag's.
+								style={{ color: isLightColor(tag.color, theme.luminanceThreshold) ? "var(--mantine-color-text)" : tag.color }}
+							>
+								<IconHash size="1em" stroke={2.75} className="task-row-hash" style={{ color: tag.color }} />
+								{tag.name}
+							</span>
+						),
+					)}
 				</span>
 				<span className="task-row-people">
 					{task.author !== task.assignee && (

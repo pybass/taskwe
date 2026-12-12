@@ -103,12 +103,12 @@ CREATE TABLE task_comments (
 	UNIQUE (task_id, number) -- also the comments of a task, and their count on every task read
 ) STRICT;
 
--- A tag: a name with a color and an order, one list for every user; see tag.ts. Owned by the tag service, which also
+-- A tag: a name with an optional color and an order, one list for every user; see tag.ts. Owned by the tag service, which also
 -- writes the names in task_tags. Tasks name tags, they do not reference this table: a rename rewrites task_tags in the
 -- same transaction, a delete leaves the name on the tasks.
 CREATE TABLE tags (
 	name       TEXT    NOT NULL PRIMARY KEY, -- exact match
-	color      TEXT    NOT NULL,
+	color      TEXT,                         -- NULL: a plain tag
 	position   INTEGER NOT NULL,             -- the order of the list; a delete leaves a gap
 	created_at TEXT    NOT NULL
 ) STRICT, WITHOUT ROWID;

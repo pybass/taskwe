@@ -46,11 +46,22 @@
 	color: var(--mantine-color-dimmed);
 	font-size: var(--mantine-font-size-xs);
 }
-/* A tag's dot centered in the width of the icons above it, so the names line up. */
-.home-menu-dot {
+/* A tag: a step smaller and denser than the pages above. The phone's sheet keeps its own touch-sized rows. */
+.home-menu-tag {
+	padding-block: calc(var(--mantine-spacing-xs) * 0.4);
+	font-size: var(--mantine-font-size-xs);
+	line-height: 1.45;
+}
+/* A tag's # centered in the width of the icons above it, so the names line up; grey unless the tag has a color. */
+.home-menu-hash {
 	display: flex;
 	justify-content: center;
+	flex: none;
 	width: 18px; /* the size of the icons */
+	color: var(--mantine-color-gray-5);
+}
+.home-menu-item[data-current] .home-menu-hash:not([style]) {
+	color: var(--mantine-color-pine-7);
 }
 .home-menu-heading {
 	margin: var(--mantine-spacing-xl) var(--mantine-spacing-sm) var(--mantine-spacing-xs);

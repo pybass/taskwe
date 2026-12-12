@@ -169,12 +169,28 @@ const v2: Migration = (db) => {
 	`);
 };
 
+// Schema v3: a tag's color is optional. SQLite cannot drop a NOT NULL, so the table is rebuilt; every tag keeps its color.
+const v3: Migration = (db) => {
+	db.run(`
+		CREATE TABLE tags_new (
+			name       TEXT    NOT NULL PRIMARY KEY,
+			color      TEXT,
+			position   INTEGER NOT NULL,
+			created_at TEXT    NOT NULL
+		) STRICT, WITHOUT ROWID;
+
+		INSERT INTO tags_new (name, color, position, created_at) SELECT name, color, position, created_at FROM tags;
+		DROP TABLE tags;
+		ALTER TABLE tags_new RENAME TO tags;
+	`);
+};
+
 /**
  * Applied in order by db.ts to a database behind the latest version: `MIGRATIONS[i]` brings it to version `i + 1`,
  * and each one commits together with its version bump. A new database runs schema.sql instead and starts at
  * `SCHEMA_VERSION`. A schema change is a new migration appended here and the same change in schema.sql.
  */
-export const MIGRATIONS: readonly Migration[] = [v1, v2];
+export const MIGRATIONS: readonly Migration[] = [v1, v2, v3];
 
 /** The schema version this build makes and reads: the `PRAGMA user_version` of a current database. */
 export const SCHEMA_VERSION = MIGRATIONS.length;

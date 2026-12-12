@@ -1,15 +1,15 @@
 import { Badge } from "@mantine/core";
-import { IconActivity, IconBell, IconList } from "@tabler/icons-react";
+import { IconActivity, IconBell, IconHash, IconList } from "@tabler/icons-react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useLocation, useSearch } from "@tanstack/react-router";
 import { api } from "@/api/index.ts";
 import { AppVersion } from "@/components/AppVersion.tsx";
-import { TagDot } from "@/components/TagBadge.tsx";
 import "./home-menu.css";
 
 /**
  * The menu of the home pages: Notifications, Tasks, and Activity, then the tags of the tag list in its order with the
- * open tasks the user reads that carry each, then the version at the bottom. A tag shows while it has an open task or
+ * open tasks the user reads that carry each, then the version at the bottom. Each tag has a # in the icon column, grey
+ * or in the tag's color, and its rows are a step smaller than the items above, a list of filters under the pages. A tag shows while it has an open task or
  * is the current item. Notifications shows while something is unread or while it is the page open. On the task list
  * the item of the page's title is current: Tasks with no tag in the filter, else the first tag's, whatever the other
  * filters. Tasks and a tag keep the tab of the task list open, so a tag on My shows the user's tasks with it. On a
@@ -73,12 +73,12 @@ export function HomeMenu({ sheet = false, onNavigate }: { sheet?: boolean; onNav
 					key={tag.name}
 					to="/"
 					search={{ tag: [tag.name], tab: taskList?.tab }}
-					className="home-menu-item"
+					className="home-menu-item home-menu-tag"
 					data-current={current(taskListTag === tag.name)}
 					onClick={onNavigate}
 				>
-					<span className="home-menu-dot">
-						<TagDot color={tag.color} />
+					<span className="home-menu-hash" style={tag.color === null ? undefined : { color: tag.color }}>
+						<IconHash size={16} stroke={tag.color === null ? 1.75 : 2.5} />
 					</span>
 					<span className="home-menu-label">{tag.name}</span>
 					<span className="home-menu-count" data-dimmed="">

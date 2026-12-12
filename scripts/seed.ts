@@ -85,25 +85,6 @@ const day = (ms: number): string => new RealDate(ms).toISOString().slice(0, 10);
 const USERS = ["anna", "mark", "emma", "leo", "rose", "tom", "sam", "julia", "nick", "guest"] as const;
 type Username = (typeof USERS)[number] | "admin";
 
-const PALETTE = [
-	"#d73a4a",
-	"#0075ca",
-	"#cfd3d7",
-	"#a2eeef",
-	"#7057ff",
-	"#008672",
-	"#e4e669",
-	"#d876e3",
-	"#0e8a16",
-	"#b60205",
-	"#5319e7",
-	"#1d76db",
-	"#c2e0c6",
-	"#f9d0c4",
-	"#bfd4f2",
-	"#fbca04",
-];
-
 type Theme = "family" | "house" | "kids" | "trip" | "work" | "ops" | "personal";
 
 // A circle: the people who share one kind of task. A task of the circle gets its members, the circle's tag, and some
@@ -647,7 +628,8 @@ core.services.user.createUser({ username: "admin", password: "admin", isAdmin: t
 for (const username of USERS) core.services.user.createUser({ username, password: username, isAdmin: false });
 
 const tagNames = new Set(["waiting", ...CIRCLES.flatMap((circle) => [circle.tag, ...circle.tags])]);
-for (const name of tagNames) core.services.tag.createTag({ name, color: name === "waiting" ? "#bfd4f2" : pick(PALETTE) });
+// Only a state tag is colored, as the new database's `urgent`, `paused`, and `cancelled` are; the areas stay plain.
+for (const name of tagNames) core.services.tag.createTag({ name, color: name === "waiting" ? "#1d76db" : null });
 const membersOf = (circle: Circle): TaskMember[] => circle.members.map(([username, role]) => ({ username, role }));
 const circleWeights = CIRCLES.map((circle): [Circle, number] => [circle, circle.weight]);
 

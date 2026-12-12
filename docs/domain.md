@@ -90,7 +90,8 @@ ends. It carries a number of days, "every N days", and a list of dones.
 ## Tags
 
 Tags do all the organization: an area of life (`music`, `health`) and a kind of action (`buy`) are both tags. A tag is
-a named, colored badge, like a GitHub issue label. There is one list for every user, and every user sees every tag
+a named badge, like a GitHub issue label. Color is optional and kept for the few tags that must stand out, such as
+`urgent`: those show in it, the rest in grey. There is one list for every user, and every user sees every tag
 name, even when its tasks are hidden from them. The menu lists the tags; each opens the task list filtered by it.
 
 - A task carries its tags as names, any number of them. The list constrains what an editor adds, not what a task

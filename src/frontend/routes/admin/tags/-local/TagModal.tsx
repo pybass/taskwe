@@ -25,7 +25,7 @@ const PALETTE: readonly [string, ...string[]] = [
 ];
 
 type Props = {
-	/** The tag list, for the color and position suggestions. */
+	/** The tag list, for the position suggestion. */
 	tags: Tag[];
 	/** The tag to edit; none for a new one. */
 	tag?: Tag;
@@ -36,29 +36,36 @@ type Props = {
 	onSubmit: (input: NewTag) => void;
 };
 
+/** The form's values as the API takes them: an empty color field is no color. */
+function toNewTag(values: { name: string; color: string; position: number }): NewTag {
+	return { ...values, color: values.color === "" ? null : values.color };
+}
+
 /** The fields of a tag, mounted only while the modal is open, so every opening starts fresh. */
 function TagForm({ tags, tag, pending, error, onSubmit }: Omit<Props, "opened" | "onClose">) {
-	// A new tag starts on the first palette color the list does not use yet, so the tags differ at a glance, and after
-	// the last position of the list.
-	const suggestedColor = PALETTE.find((color) => !tags.some((other) => other.color === color)) ?? PALETTE[0];
-	const suggestedPosition = Math.max(0, ...tags.map((other) => other.position)) + 1;
+	// A new tag starts without a color, since most tags need none, and after the last position of the list.
 	const form = useForm({
 		mode: "uncontrolled",
 		initialValues: {
 			name: tag?.name ?? "",
-			color: tag?.color ?? suggestedColor,
-			position: tag?.position ?? suggestedPosition,
+			color: tag?.color ?? "",
+			position: tag?.position ?? Math.max(0, ...tags.map((other) => other.position)) + 1,
 		},
-		validate: zodResolver(NewTag),
+		validate: (values) => zodResolver(NewTag)(toNewTag(values)),
+		transformValues: toNewTag,
 	});
 	const colorProps = form.getInputProps("color");
 	return (
 		<form onSubmit={form.onSubmit(onSubmit)}>
 			<Stack>
 				<TextInput label="Name" autoComplete="off" data-autofocus {...form.getInputProps("name")} />
-				{/* Lowercased as typed: the schema takes lowercase hex, which is what the picker and the swatches give. */}
+				{/* Lowercased as typed: the schema takes lowercase hex, which is what the picker and the swatches give.
+				    `fixOnBlur` off, or a cleared field would get its last color back. */}
 				<ColorInput
 					label="Color"
+					description="Only for a tag that must stand out, such as urgent. Leave empty for a plain grey tag."
+					placeholder="No color"
+					fixOnBlur={false}
 					format="hex"
 					swatches={[...PALETTE]}
 					{...colorProps}
