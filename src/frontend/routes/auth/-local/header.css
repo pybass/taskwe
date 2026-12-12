@@ -1,16 +1,16 @@
-/* One row across the window over a hairline. The logo starts where the menu's icons start under it, and its block is
-   as wide as the menu column, so the search box starts over the page beside the menu. */
+/* One row across the window, on the page's own ground with no line under it: space alone sets it apart. The logo
+   starts where the menu's icons start under it, and its block is as wide as the menu column, so the search box starts
+   over the page beside the menu. */
 .header {
 	display: flex;
 	align-items: center;
 	gap: var(--mantine-spacing-lg);
 	padding: var(--mantine-spacing-sm) calc(var(--mantine-spacing-md) + var(--mantine-spacing-sm));
-	border-bottom: 1px solid var(--mantine-color-default-border);
 }
 .header-brand {
 	flex: 0 0 calc(var(--app-menu-width) - var(--mantine-spacing-md) - var(--mantine-spacing-sm));
 }
-/* Below Mantine's `sm` the logo is the mark alone, and the page column is narrower. */
+/* Below Mantine's `sm` the page column is narrower, and the logo block takes only its own width. */
 @media (max-width: 47.99em) {
 	.header {
 		padding-inline: var(--mantine-spacing-md);

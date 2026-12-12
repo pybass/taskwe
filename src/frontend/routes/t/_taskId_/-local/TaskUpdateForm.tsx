@@ -30,7 +30,7 @@ import {
 	type TaskPatch,
 } from "#shared/task.ts";
 import { api, forgetTask } from "@/api/index.ts";
-import { type ChecklistDraftItem, ChecklistEditor, checklistChange } from "@/components/ChecklistEditor.tsx";
+import { type ChecklistDraftItem, ChecklistEditor, checklistChange, checklistDraft } from "@/components/ChecklistEditor.tsx";
 import { DayInput } from "@/components/DayInput.tsx";
 import { DueDateFields, type DueDateValue } from "@/components/DueDateEditor.tsx";
 import { ErrorMessage } from "@/components/ErrorMessage.tsx";
@@ -167,7 +167,7 @@ export function TaskUpdateForm({
 		if (field === "checklist") {
 			const texts = task.checklist.map((item) => item.text);
 			setChecklistBase(texts);
-			setChecklist(texts.map((text) => ({ from: text, text })));
+			setChecklist(checklistDraft(texts));
 		}
 		setShown((fields) => [...fields, field]);
 		setTimeout(() => rowRefs.current[field]?.querySelector<HTMLElement>("input, textarea")?.focus());

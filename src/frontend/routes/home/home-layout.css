@@ -1,5 +1,5 @@
 /* The home pages: the menu in a column as wide as the header's logo block, so the search box starts over the page,
-   and the page beside it, set off by a hairline. Full width, like the header. */
+   and the page beside it, set off by space alone. Full width, like the header. */
 .home-layout {
 	flex: 1;
 	display: grid;
@@ -13,9 +13,8 @@
 .home-main {
 	min-width: 0;
 	padding: var(--mantine-spacing-lg) var(--mantine-spacing-xl) var(--mantine-spacing-xl);
-	border-left: 1px solid var(--mantine-color-default-border);
 }
-/* Below Mantine's `sm` the page takes the whole width; its title opens the menu in a sheet. */
+/* Below Mantine's `sm` the page takes the whole width; a home page's title opens the menu in a sheet. */
 @media (max-width: 47.99em) {
 	.home-layout {
 		grid-template-columns: minmax(0, 1fr);
@@ -25,7 +24,10 @@
 	}
 	.home-main {
 		padding: var(--mantine-spacing-md);
-		border-left: 0;
+	}
+	/* Little room above a home page's title: its button is already a touch target taller than its text. */
+	.home-layout:not([data-menu]) .home-main {
+		padding-top: var(--mantine-spacing-xs);
 	}
 }
 /* A task shows the menu only from Mantine's `lg`: a narrower window gives all its width to the task. */
@@ -35,8 +37,5 @@
 	}
 	.home-layout[data-menu="wide"] .home-layout-menu {
 		display: none;
-	}
-	.home-layout[data-menu="wide"] .home-main {
-		border: 0;
 	}
 }

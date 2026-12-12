@@ -247,7 +247,7 @@ export class Api {
 	 * `recordRepeatDone` puts a done by the user, at the write's time, first in `repeatDones`, keyed by the event of
 	 * this write, and takes `dueDate` as the next due day; a closed task or one that does not repeat is an
 	 * InvalidOperationError. `comment` adds a comment by the user at the write's time, after the changes, with the
-	 * task's next number. `checklist` adds, renames, and removes items on the list the task has at the write, see
+	 * task's next number. `checklist` adds, renames, removes, and reorders items on the list the task has at the write, see
 	 * `TaskPatch`: a renamed item the task does not have is a NotFoundError, and a list with two items of one text an
 	 * InvalidOperationError. A patch that changes nothing and adds no comment is an InvalidOperationError, whatever
 	 * `notify` holds; `updatedAt` moves on every write. `notify` follows the rule of `createTask`, against the members

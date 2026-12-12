@@ -1,5 +1,5 @@
 import { Text } from "@mantine/core";
-import { IconListCheck, IconMessage, IconRepeat } from "@tabler/icons-react";
+import { IconAlignLeft, IconArrowRight, IconListCheck, IconMessage, IconRepeat } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { Task } from "#shared/task.ts";
@@ -12,26 +12,29 @@ import { addDays, formatDueDay } from "@/utils/format.ts";
 import "./task-row.css";
 
 /**
- * One row of a task list, a link to the task: the title, after the repeat icon for a repeating task; under it the
- * number, the tags, the author when it is not the user, the checklist's progress, such as 2/3, and the comment count;
- * the due day at the right end. The due day of an open task is red when past and orange today, as everywhere, in the
- * text color within the week, and dimmed after; a closed task's is dimmed. `day` is today.
+ * One row of a task list, a link to the task, in three columns of two lines. The task: the title on one line, cut
+ * short when long, with a mark when it has a description, and the tags under it. The people: the author, an arrow,
+ * and the assignee, or the assignee alone when the author holds the task, "Unassigned" when nobody does, the user
+ * named "me"; under them the checklist's progress, such as 2/3, and the comment count. The due day, after the repeat
+ * icon for a repeating task, over the number. The due day of an open task is red when past and orange today, as
+ * everywhere, in the text color within the week, and dimmed after; a closed task's is dimmed. `day` is today. On a
+ * phone, two lines: the title, wrapped, and the due day; under them one grey line of the number, the tags, the people,
+ * and the counts.
  *
- * My tasks leaves `assignee` off: every task there is the user's, and a late row is a red block. Every other list sets
- * it: the assignee gets a column after the due day, both columns as wide in every row so they line up, and a late row
- * keeps its red day alone, since a list of everyone's tasks would be patched with red blocks. `children` is a line
- * under all that, such as a search snippet, and `hash` points the link at a place on the task page.
+ * `lateRow`, for My tasks, makes a late row a red block; a list of everyone's tasks keeps the red day alone, since it
+ * would be patched with red blocks. `children` is a line under all that, such as a search snippet, and `hash` points
+ * the link at a place on the task page.
  */
 export function TaskRow({
 	task,
 	day,
-	assignee = false,
+	lateRow = false,
 	hash,
 	children,
 }: {
 	task: Task;
 	day: string;
-	assignee?: boolean;
+	lateRow?: boolean;
 	hash?: string;
 	children?: ReactNode;
 }) {
@@ -39,60 +42,68 @@ export function TaskRow({
 	const tags = useOrderedTags(task.tags);
 	const open = task.closedAt === null;
 	const color = task.dueDate === null || !open ? undefined : dueColor(task.dueDate, day);
+	const shown = (username: string) => (username === currentUser.username ? "me" : username);
 	return (
 		<Link
 			to="/t/$taskId"
 			params={{ taskId: task.id }}
 			hash={hash}
 			className="task-row"
-			data-assignee={assignee ? "" : undefined}
-			data-late={!assignee && open && task.dueDate !== null && task.dueDate < day ? "" : undefined}
+			data-late={lateRow && open && task.dueDate !== null && task.dueDate < day ? "" : undefined}
 		>
-			<span className="task-row-title">
-				{task.repeatDays !== null && <IconRepeat size="1em" stroke={2.2} className="task-row-repeat" />}
-				<TaskTitle task={task} />
+			<span className="task-row-title" title={task.title}>
+				<span className="task-row-title-text">
+					<TaskTitle task={task} />
+				</span>
+				{task.body !== "" && <IconAlignLeft size="0.85em" className="task-row-body" />}
 			</span>
+			{/* In the order of the phone's grey line; wider, each part takes its own place in the grid. */}
 			<span className="task-row-facts">
 				<span className="task-row-number">#{task.id}</span>
-				{tags.map((tag) => (
-					<span key={typeof tag === "string" ? tag : tag.name} className="task-row-tag">
-						<TagDot color={typeof tag === "string" ? null : tag.color} />
-						{typeof tag === "string" ? tag : tag.name}
-					</span>
-				))}
-				{task.author !== currentUser.username && (
-					<span>
-						by <Username username={task.author} />
-					</span>
-				)}
-				{task.checklist.length > 0 && (
-					<span>
-						<IconListCheck size="1em" className="task-row-icon" />
-						{task.checklist.filter((item) => item.checked).length}/{task.checklist.length}
-					</span>
-				)}
-				{task.commentCount > 0 && (
-					<span>
-						<IconMessage size="1em" className="task-row-icon" />
-						{task.commentCount}
-					</span>
-				)}
-			</span>
-			{task.dueDate !== null && (
-				<Text
-					span
-					className="task-row-due"
-					fw={color === undefined ? 500 : 600}
-					c={color ?? (open && task.dueDate <= addDays(day, 7) ? undefined : "dimmed")}
-				>
-					{formatDueDay(task.dueDate, open, day)}
-				</Text>
-			)}
-			{assignee && task.assignee !== null && (
-				<span className="task-row-assignee">
-					<Username username={task.assignee === currentUser.username ? "me" : task.assignee} assignee />
+				<span className="task-row-tags">
+					{tags.map((tag) => (
+						<span key={typeof tag === "string" ? tag : tag.name} className="task-row-tag">
+							<TagDot color={typeof tag === "string" ? null : tag.color} />
+							{typeof tag === "string" ? tag : tag.name}
+						</span>
+					))}
 				</span>
-			)}
+				<span className="task-row-people">
+					{task.author !== task.assignee && (
+						<>
+							<span className="task-row-author">
+								<Username username={shown(task.author)} />
+							</span>
+							<IconArrowRight size="0.85em" className="task-row-arrow" />
+						</>
+					)}
+					<Username username={task.assignee === null ? null : shown(task.assignee)} assignee />
+				</span>
+				<span className="task-row-counts">
+					{task.checklist.length > 0 && (
+						<span>
+							<IconListCheck size="1em" className="task-row-icon" />
+							{task.checklist.filter((item) => item.checked).length}/{task.checklist.length}
+						</span>
+					)}
+					{task.commentCount > 0 && (
+						<span>
+							<IconMessage size="1em" className="task-row-icon" />
+							{task.commentCount}
+						</span>
+					)}
+				</span>
+			</span>
+			<Text
+				span
+				inherit
+				className="task-row-due"
+				fw={color === undefined ? 500 : 600}
+				c={color ?? (open && task.dueDate !== null && task.dueDate <= addDays(day, 7) ? undefined : "dimmed")}
+			>
+				{task.repeatDays !== null && <IconRepeat size="1em" stroke={2.2} className="task-row-repeat" />}
+				{task.dueDate !== null && formatDueDay(task.dueDate, open, day)}
+			</Text>
 			{children !== undefined && <span className="task-row-extra">{children}</span>}
 		</Link>
 	);

@@ -38,9 +38,11 @@ This is the summary. Every rule lives in a reference file in the code, listed in
   new comment go in one patch, so one press of the user is one change. A patch that changes nothing is rejected. Apart
   from it, a task is only created, and a checklist item is ticked. A patch names the tags added and removed, not the
   whole set, so two users' tag changes add up.
-- A checklist is a list of items, each one line of text with a tick, in the order they were added; an item has no
+- A checklist is a list of items, each one line of text with a tick, in an order the editors set; an item has no
   assignee and no due date. The text is the item's key: two items of one task never have the same text. The new task
-  form adds items; the patch adds, renames, and removes them, naming only the items it changes, like tags. A tick or
+  form adds items; the patch adds, renames, and removes them, naming only the items it changes, like tags, so two
+  users' changes add up. A new item goes at the end. The form's rows are dragged into a new order, and the patch then
+  carries the whole order: the last write's order wins, and an item another user added meanwhile follows. A tick or
   an untick is a write of its own, saved by a click on the task page, that notifies nobody. The task page shows the
   checklist under the body with its progress, "2 of 3 checked", and a task row in a list shows it as 2/3.
 - The body is the task's own text: any editor or manager rewrites it. A comment is a message: only its author edits
@@ -121,7 +123,7 @@ transaction by the services, the only writers.
 - Creating a task records the task as written: title, body, assignee, members, tags, due date, repeat days, and the
   checklist's items.
 - The one write of a task records only what differed: close or reopen, title, body, members, assignee, due date, tags
-  added and removed, repeat days, checklist items added, renamed, and removed, the Done, the new comment with its text.
+  added and removed, repeat days, checklist items added, renamed, removed, and reordered, the Done, the new comment with its text.
   A member list records the whole list before and after; when it clears the assignee, the assignee change is in the
   same event. A Done is keyed by the event that recorded it, whose actor and time are the Done's.
 - Removing a done, editing a comment, and ticking or unticking a checklist item each record an event too.

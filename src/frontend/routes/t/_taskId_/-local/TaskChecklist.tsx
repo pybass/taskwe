@@ -13,6 +13,7 @@ function ChecklistRow({ taskId, item, edits }: { taskId: number; item: Checklist
 	return (
 		<Checkbox
 			size="sm"
+			radius="xl"
 			label={item.text}
 			checked={checked}
 			readOnly={!edits}
@@ -24,6 +25,7 @@ function ChecklistRow({ taskId, item, edits }: { taskId: number; item: Checklist
 				);
 			}}
 			c={checked ? "dimmed" : undefined}
+			td={checked ? "line-through" : undefined}
 		/>
 	);
 }

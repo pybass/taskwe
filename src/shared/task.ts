@@ -102,7 +102,8 @@ export const Task = z.object({
 	commentCount: z.int(), // counted on every read, not stored
 	repeatDays: RepeatDays.nullable(), // null: the task does not repeat
 	repeatDones: z.array(RepeatDone), // newest first; always empty when `repeatDays` is null. Removing the days drops them; closing keeps them
-	// The optional checklist, in the order the items were added; empty when the task has none. An editor ticks an item
+	// The optional checklist, in the list's order: a new item goes at the end, and a patch's `order` moves them; empty
+	// when the task has none. An editor ticks an item
 	// with `Api.setChecklistItemChecked` and changes the list with the `checklist` of `TaskPatch`.
 	checklist: z.array(ChecklistItem),
 });
@@ -198,7 +199,7 @@ export const TaskPatch = z
 			.optional(),
 		// A new value keeps the task's dones; null drops them with it.
 		repeatDays: RepeatDays.nullable().optional(),
-		// Applied to the items the task has at the write, so two users' changes add up; never the whole list. `removed`
+		// Applied to the items the task has at the write, so two users' changes add up; only `order` names the whole list. `removed`
 		// takes items out; one the task no longer has changes nothing. `edited` renames an item, keeping its tick and its
 		// place; an item the task does not have is a NotFoundError, and the same text as now changes nothing. The renames
 		// apply at once, each to the text before the write, so two items may swap names. `added`
@@ -208,6 +209,11 @@ export const TaskPatch = z
 				added: ChecklistItemTexts.default([]),
 				edited: z.array(z.object({ from: ChecklistItemText, to: ChecklistItemText })).default([]),
 				removed: ChecklistItemTexts.default([]),
+				// The items' texts, as they read after the write, in the order the list takes; the one key that names the
+				// whole list. The other changes apply first, then the named items move to the front in this order. An
+				// item it does not name, such as one another user added meanwhile, follows in its place, and a text the
+				// list lacks is skipped. The last write's order wins.
+				order: ChecklistItemTexts.optional(),
 			})
 			.refine(
 				({ edited, removed }) => ChecklistItemTexts.safeParse([...removed, ...edited.map(({ from }) => from)]).success,

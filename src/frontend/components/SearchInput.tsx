@@ -24,6 +24,8 @@ export function SearchInput({ value, autoFocus, ...props }: { value: string; aut
 			<TextInput
 				key={value}
 				name="q"
+				// A tinted field with no border, so it sits in the header as part of it, not as a form; the border shows on focus.
+				variant="filled"
 				type="search"
 				enterKeyHint="search"
 				defaultValue={value}

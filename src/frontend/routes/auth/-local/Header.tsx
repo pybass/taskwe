@@ -74,14 +74,11 @@ function LogoMark() {
 	);
 }
 
-/** The only link home: the mark alone below `sm`, the mark with the wordmark from there. */
+/** The only link home: the mark with the wordmark, on a phone too, where the header's icons leave room for it. */
 function Logo() {
 	return (
 		<CustomLink to="/" display="flex" style={{ flexShrink: 0 }}>
-			<Box component="svg" hiddenFrom="sm" width="32" height="32" viewBox="0 0 32 32" fill="none">
-				<LogoMark />
-			</Box>
-			<Box component="svg" visibleFrom="sm" width="144" height="32" viewBox="0 0 144 32" fill="none">
+			<Box component="svg" width="144" height="32" viewBox="0 0 144 32" fill="none">
 				<LogoMark />
 				<g stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
 					<path d="M46 8v13q0 4 5 3M42 13h10" />

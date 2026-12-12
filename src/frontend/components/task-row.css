@@ -1,28 +1,23 @@
-/* A row of a task list, a link laid out as a grid: the title over the facts on the left, the due day at the right
-   end, centered on both, and an added line under all. A hairline between rows; a late row of My tasks is a tinted
-   block instead. */
+/* A row of a task list, a link laid out as a grid of two lines: the title, the people, and the due day on the first,
+   the tags, the counts, and the number under them, and an added line under all. The side columns are as wide in every
+   row, so they line up down the list; in `em` of the row's text: a pair of usernames of about seven letters, and the
+   widest day, "12 days late". A hairline between rows; a late row of My tasks is a tinted block instead. */
 .task-row {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
+	grid-template-columns: minmax(0, 1fr) 11.5em 7em;
 	grid-template-areas:
-		"title due"
-		"facts due"
-		"extra extra";
-	column-gap: var(--mantine-spacing-lg);
+		"title people due"
+		"tags counts number"
+		"extra extra extra";
+	align-items: baseline;
+	column-gap: var(--mantine-spacing-xl);
+	row-gap: 0.15em;
 	padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
 	border-bottom: 1px solid var(--mantine-color-default-border);
 	color: inherit;
 	text-decoration: none;
+	font-size: var(--mantine-font-size-sm);
 	line-height: var(--mantine-line-height);
-}
-/* With the assignee: two fixed columns, so the days and the names line up down the list. In `em` of the row's text:
-   the widest day, "12 days late", and a username of about ten letters. */
-.task-row[data-assignee] {
-	grid-template-columns: minmax(0, 1fr) 7em 8em;
-	grid-template-areas:
-		"title due assignee"
-		"facts due assignee"
-		"extra extra extra";
 }
 .task-row:hover {
 	background: var(--mantine-color-gray-1);
@@ -34,25 +29,41 @@
 }
 .task-row-title {
 	grid-area: title;
+	display: flex;
+	align-items: baseline;
+	gap: 0.4em;
+	min-width: 0;
 	font-size: var(--mantine-font-size-md);
 }
-.task-row-repeat {
-	vertical-align: -0.125em;
-	margin-right: 0.35em;
-	color: var(--mantine-primary-color-filled);
+.task-row-title-text {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
+.task-row-body {
+	flex: none;
+	align-self: center;
+	color: var(--mantine-color-dimmed);
+}
+/* No box of its own wider than a phone: its parts sit in the row's grid. */
 .task-row-facts {
-	grid-area: facts;
+	display: contents;
+}
+.task-row-tags,
+.task-row-counts {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 0.25em var(--mantine-spacing-md);
-	margin-top: 0.15em;
 	font-size: var(--mantine-font-size-xs);
 	color: var(--mantine-color-dimmed);
 }
-.task-row-number {
-	font-variant-numeric: tabular-nums;
+.task-row-tags {
+	grid-area: tags;
+}
+.task-row-counts {
+	grid-area: counts;
 }
 .task-row-tag {
 	display: inline-flex;
@@ -63,37 +74,65 @@
 	vertical-align: -0.125em;
 	margin-right: 0.25em;
 }
-.task-row-due {
-	grid-area: due;
-	align-self: center;
-	justify-self: end;
-	white-space: nowrap;
-}
-.task-row-assignee {
-	grid-area: assignee;
-	align-self: center;
+.task-row-people {
+	grid-area: people;
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-	font-size: var(--mantine-font-size-sm);
+}
+.task-row-author {
+	color: var(--mantine-color-dimmed);
+}
+.task-row-arrow {
+	vertical-align: -0.1em;
+	margin: 0 0.3em;
+	color: var(--mantine-color-dimmed);
+}
+.task-row-due {
+	grid-area: due;
+	justify-self: end;
+	white-space: nowrap;
+}
+.task-row-repeat {
+	vertical-align: -0.125em;
+	margin-right: 0.35em;
+	color: var(--mantine-primary-color-filled);
+}
+.task-row-number {
+	grid-area: number;
+	justify-self: end;
+	font-size: var(--mantine-font-size-xs);
+	color: var(--mantine-color-dimmed);
+	font-variant-numeric: tabular-nums;
 }
 .task-row-extra {
 	grid-area: extra;
 }
-/* Below Mantine's `sm` the columns would squeeze the title: the day and the assignee go under the facts. */
+/* Below Mantine's `sm` the side columns would squeeze the title: two lines, the title, wrapped, and the day on the
+   first, and the facts in one grey line under them, the number first, that wraps by whole parts. */
 @media (max-width: 47.99em) {
-	.task-row[data-assignee] {
+	.task-row {
 		grid-template-columns: minmax(0, 1fr) auto;
 		grid-template-areas:
-			"title title"
+			"title due"
 			"facts facts"
-			"due assignee"
 			"extra extra";
-		row-gap: 0.15em;
 	}
-	.task-row[data-assignee] .task-row-due {
-		justify-self: start;
-		font-size: var(--mantine-font-size-sm);
+	.task-row-title-text {
+		white-space: normal;
+	}
+	.task-row-facts {
+		grid-area: facts;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.25em var(--mantine-spacing-sm);
+		font-size: var(--mantine-font-size-xs);
+		color: var(--mantine-color-dimmed);
+	}
+	.task-row-tags,
+	.task-row-counts {
+		display: contents;
 	}
 }

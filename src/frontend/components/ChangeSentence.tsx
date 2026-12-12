@@ -49,15 +49,17 @@ function quoted(texts: string[]): ReactNode {
 	));
 }
 
-/** The pieces of a checklist change, one per kind: the items added, renamed, and removed. */
+/** The pieces of a checklist change, one per kind: the items added, renamed, and removed, and a new order. */
 function checklistChange({
 	added,
 	edited,
 	removed,
+	order,
 }: {
 	added: string[];
 	edited: { from: string; to: string }[];
 	removed: string[];
+	order?: string[];
 }): Part[] {
 	const parts: Part[] = [];
 	if (added.length > 0) parts.push({ key: "checklistAdded", node: <>added {quoted(added)} to the checklist</> });
@@ -78,6 +80,7 @@ function checklistChange({
 		});
 	}
 	if (removed.length > 0) parts.push({ key: "checklistRemoved", node: <>removed {quoted(removed)} from the checklist</> });
+	if (order !== undefined) parts.push({ key: "checklistOrder", node: <>reordered the checklist</> });
 	return parts;
 }
 

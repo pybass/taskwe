@@ -130,7 +130,7 @@ function TasksPage() {
 			) : (
 				<div className="task-list">
 					{tasks.map((task) => (
-						<TaskRow key={task.id} task={task} day={day} assignee={tab !== "my"} />
+						<TaskRow key={task.id} task={task} day={day} lateRow={tab === "my"} />
 					))}
 				</div>
 			)}

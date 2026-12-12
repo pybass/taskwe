@@ -1,7 +1,7 @@
 import { ActionIcon, Box, Group, Stack, Text } from "@mantine/core";
 import { IconChevronDown, IconChevronUp } from "@tabler/icons-react";
-import { Fragment, type ReactNode, useState } from "react";
-import type { Task } from "#shared/task.ts";
+import { type ReactNode, useState } from "react";
+import { TASK_ROLES, type Task } from "#shared/task.ts";
 import { DueDate } from "@/components/DueDate.tsx";
 import { TagDot, TaskTags, useOrderedTags } from "@/components/TagBadge.tsx";
 import { Username } from "@/components/Username.tsx";
@@ -20,7 +20,7 @@ function Property({ label, children }: { label: string; children: ReactNode }) {
 
 /**
  * The sidebar of a task, read-only: every change goes through the update form. Wider than a phone it is a column of
- * labelled rows, the members a row per role, and the author and the times in dimmed lines at the end. On a phone it
+ * labelled rows, a tag or a member per line, and the author and the times in dimmed lines at the end. On a phone it
  * comes above the body, so it starts as one line of the values that matter to act, each telling what it is by its own
  * mark; a chevron swaps the line for the full rows, which also name what each mark is.
  */
@@ -60,8 +60,8 @@ export function TaskProperties({ task }: { task: Task }) {
 				)}
 				{task.tags.length > 0 && (
 					<Property label="Tags">
-						{/* A dot and the name, in a line that wraps by whole tags; a name the tag list lacks is grey. */}
-						<Group style={{ gap: "2px var(--mantine-spacing-sm)" }}>
+						{/* A dot and the name, a tag per line like the members; a name the tag list lacks is grey. */}
+						<Stack gap={0}>
 							{tags.map((tag) =>
 								typeof tag === "string" ? (
 									<Group key={tag} gap={8} wrap="nowrap" c="dimmed">
@@ -75,34 +75,26 @@ export function TaskProperties({ task }: { task: Task }) {
 									</Group>
 								),
 							)}
-						</Group>
+						</Stack>
 					</Property>
 				)}
 			</Stack>
-			{/* The members by role, highest first, a row per role that has any; the names keep the list's order. */}
-			<Stack gap="xs">
-				{(
-					[
-						["manager", "Managers"],
-						["editor", "Editors"],
-						["viewer", "Viewers"],
-					] as const
-				).map(([role, label]) => {
-					const members = task.members.filter((member) => member.role === role);
-					return (
-						members.length > 0 && (
-							<Property key={role} label={label}>
-								{members.map((member, index) => (
-									<Fragment key={member.username}>
-										{index > 0 && ", "}
-										<Username username={member.username} />
-									</Fragment>
-								))}
-							</Property>
-						)
-					);
-				})}
-			</Stack>
+			{/* One list, a name per line with its role after it, highest role first; the sort is stable, so the names keep
+			    the list's order within a role. */}
+			<Property label="Members">
+				<Stack gap={0}>
+					{[...task.members]
+						.sort((a, b) => TASK_ROLES.indexOf(b.role) - TASK_ROLES.indexOf(a.role))
+						.map((member) => (
+							<span key={member.username}>
+								<Username username={member.username} />
+								<Text span size="xs" c="dimmed" ml="xs">
+									{member.role}
+								</Text>
+							</span>
+						))}
+				</Stack>
+			</Property>
 			{/* A line per time, in the order they happen; closing is an update, so Closed never comes after Updated. No
 			    status: the title shows it. */}
 			<Stack gap={0} fz="xs" c="dimmed">

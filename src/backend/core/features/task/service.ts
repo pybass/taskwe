@@ -51,7 +51,13 @@ function changeChecklist(items: ChecklistItem[], change: ChecklistChange): { ite
 	];
 	const twice = next.find((item, index) => next.findIndex((other) => other.text === item.text) !== index);
 	if (twice !== undefined) throw new InvalidOperationError(`The checklist has "${twice.text}" already`);
-	return { items: next, changed: { added: change.added, edited, removed } };
+	const named = (change.order ?? []).flatMap((text) => next.filter((item) => item.text === text));
+	const ordered = [...named, ...next.filter((item) => !named.includes(item))];
+	const moved = ordered.some((item, index) => item !== next[index]);
+	return {
+		items: ordered,
+		changed: { added: change.added, edited, removed, ...(moved ? { order: ordered.map((item) => item.text) } : {}) },
+	};
 }
 
 /**
@@ -259,7 +265,7 @@ export class TaskService {
 		if (next.dueDate !== task.dueDate) changes.dueDate = { from: task.dueDate, to: next.dueDate };
 		if (added.length > 0 || removed.length > 0) changes.tags = { added, removed };
 		if (nextRepeatDays !== task.repeatDays) changes.repeatDays = { from: task.repeatDays, to: nextRepeatDays };
-		if (checklist !== undefined && Object.values(checklist.changed).some((list) => list.length > 0)) {
+		if (checklist !== undefined && Object.values(checklist.changed).some((list) => list !== undefined && list.length > 0)) {
 			changes.checklist = checklist.changed;
 		}
 		if (next.title !== task.title) changes.title = { from: task.title, to: next.title };
