@@ -243,11 +243,12 @@ export class Api {
 	 * editor or a manager of the task after the write, else
 	 * InvalidOperationError. `closed: true` sets `closedAt` to the write's time and keeps every other field, the due
 	 * date and the repeat included; `closed: false` clears it; a task already so is an InvalidOperationError.
-	 * `recordRepeatDone` puts a done by the user, at the write's time, first in `repeatDones`, keyed by the event of
-	 * this write, and takes `dueDate` as the next due day; a closed task or one that does not repeat is an
-	 * InvalidOperationError. `removeRepeatDones` takes mistaken dones off, by anyone who may write, not only the doer;
-	 * the due date stays unless `dueDate` moves it: a closed task is an InvalidOperationError, a done the task does not
-	 * hold a NotFoundError. `addComment` adds a comment by the user at the write's time, after the changes, with the
+	 * `recordRepeatDone` adds a done by the user to `repeatDones`, keyed by the event of this write, and takes `dueDate`
+	 * as the next due day; a closed task or one that does not repeat is an InvalidOperationError. The done is at the
+	 * write's time, or at `repeatDoneAt`, an earlier time; a later one is an InvalidOperationError.
+	 * `removeRepeatDones` takes mistaken dones off, by anyone who may write, not only the doer; the due date stays
+	 * unless `dueDate` moves it: a closed task is an InvalidOperationError, a done the task does not hold a
+	 * NotFoundError. `addComment` adds a comment by the user at the write's time, after the changes, with the
 	 * task's next number. `editComment` replaces the text of a comment: only its author, so a manager who is not the
 	 * author gets a ForbiddenError; an unknown number is a NotFoundError; the same text as now changes nothing; allowed
 	 * on a closed task. `checklist` ticks, unticks, adds, renames, removes, and reorders items on the list the task has

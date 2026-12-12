@@ -36,6 +36,13 @@ export function parseTypedDay(text: string): string | null {
 	return d.getDate() === Number(match[1]) && d.getMonth() === Number(match[2]) - 1 ? toDay(d) : null;
 }
 
+/** Noon of a "YYYY-MM-DD" day in local time as an ISO timestamp. */
+export function localNoon(day: string): string {
+	const d = parseDay(day);
+	d.setHours(12);
+	return d.toISOString();
+}
+
 /**
  * A "YYYY-MM-DD" due day against `now`, today by default: "Today"; a weekday and a day within the next 7 days, "Sat
  * 12", whose weekdays differ from each other, today's included; else a day and a month, "10 Mar", with the year more than 12 months away. With `late`, the due state of an

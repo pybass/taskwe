@@ -31,7 +31,7 @@ export const TASK_COLUMNS = `id, title, body, closed_at AS closedAt, due_date AS
 	(SELECT json_group_array(json_object('username', username, 'role', role) ORDER BY username)
 		FROM task_members WHERE task_id = tasks.id) AS members,
 	${tagsJson("tasks.id")} AS tags, repeat_days AS repeatDays,
-	(SELECT json_group_array(json_object('eventId', event_id, 'doneAt', done_at, 'actor', actor) ORDER BY event_id DESC)
+	(SELECT json_group_array(json_object('eventId', event_id, 'doneAt', done_at, 'actor', actor) ORDER BY done_at DESC, event_id DESC)
 		FROM task_repeat_dones WHERE task_id = tasks.id) AS repeatDones,
 	(SELECT count(*) FROM task_comments WHERE task_id = tasks.id) AS commentCount,
 	(SELECT json_group_array(

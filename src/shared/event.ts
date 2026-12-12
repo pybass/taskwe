@@ -58,8 +58,9 @@ export const TaskUpdatedData = z
 			})
 			.refine((checklist) => Object.values(checklist).some((value) => value !== undefined), "A checklist change names an item")
 			.optional(),
-		repeatDonesRemoved: Some(RepeatDone), // the dones taken off, as they were, newest first
-		repeatDoneRecorded: z.literal(true).optional(), // the done is the event: its id, actor, and time
+		repeatDonesRemoved: Some(RepeatDone), // the dones taken off, as they were, latest first
+		repeatDoneRecorded: z.literal(true).optional(), // the done is the event: its id, its actor, and its time unless `repeatDoneAt`
+		repeatDoneAt: Timestamp.optional(), // the done's `doneAt` when the user gave one; absent, the event's time
 		commentAdded: z.object({ number: CommentNumber, body: CommentBody }).optional(), // the comment's number and the text as written
 		commentEdited: z.object({ number: CommentNumber, body: Change(CommentBody) }).optional(),
 	})

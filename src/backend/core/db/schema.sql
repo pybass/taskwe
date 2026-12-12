@@ -133,8 +133,9 @@ CREATE TABLE events (
 CREATE UNIQUE INDEX events_task ON events (task_id, id);
 
 -- One press of Done on a repeating task; `repeatDones` in task.ts. Keyed by the event that recorded it, an event of
--- the same task, whose actor and time the row repeats: the state of a task never reads from its events. The app
--- deletes a task's rows when it drops the days; a removed done goes, its event stays.
+-- the same task, whose actor the row repeats: the state of a task never reads from its events. `done_at` is the
+-- event's time or an earlier one the user gave. The app deletes a task's rows when it drops the days; a removed done
+-- goes, its event stays.
 CREATE TABLE task_repeat_dones (
 	event_id INTEGER PRIMARY KEY,
 	task_id  INTEGER NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
@@ -143,7 +144,7 @@ CREATE TABLE task_repeat_dones (
 	FOREIGN KEY (task_id, event_id) REFERENCES events (task_id, id)
 ) STRICT;
 
--- The dones of a task, newest first.
+-- The dones of a task, in the order they were recorded; a read sorts them by `done_at`.
 CREATE INDEX task_repeat_dones_task ON task_repeat_dones (task_id, event_id DESC);
 
 -- One item of a task's checklist; `checklist` in task.ts. Keyed by its text: two items of one task never share one.

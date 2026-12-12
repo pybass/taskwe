@@ -232,6 +232,7 @@ export class TaskService {
 			repeatDays,
 			closed,
 			recordRepeatDone,
+			repeatDoneAt,
 			removeRepeatDones,
 			addComment,
 			editComment,
@@ -251,9 +252,12 @@ export class TaskService {
 			if (task.closedAt !== null) throw new InvalidOperationError("The task is closed");
 			if (nextRepeatDays === null) throw new InvalidOperationError("The task does not repeat");
 		}
+		// Normalized, since the dones sort by it as text.
+		const doneAt = repeatDoneAt === undefined ? now : new Date(repeatDoneAt).toISOString();
+		if (doneAt > now) throw new InvalidOperationError("A done cannot be later than now");
 		const unknownDone = removeRepeatDones?.find((eventId) => !task.repeatDones.some((done) => done.eventId === eventId));
 		if (unknownDone !== undefined) throw new NotFoundError(`No done ${unknownDone} on task ${taskId}`);
-		// In the task's order, newest first, whatever the patch's order.
+		// In the task's order, latest first, whatever the patch's order.
 		const removedDones = task.repeatDones.filter((done) => removeRepeatDones?.includes(done.eventId));
 		if (removedDones.length > 0 && task.closedAt !== null) throw new InvalidOperationError("The task is closed");
 		const editedComment =
@@ -296,6 +300,7 @@ export class TaskService {
 		if (checklist?.changes) data.checklist = checklist.changes;
 		if (removedDones.length > 0) data.repeatDonesRemoved = removedDones;
 		if (recordRepeatDone !== undefined) data.repeatDoneRecorded = true;
+		if (repeatDoneAt !== undefined) data.repeatDoneAt = doneAt;
 		if (editComment !== undefined && editedComment !== undefined && editComment.body !== editedComment.body) {
 			data.commentEdited = { number: editComment.number, body: { from: editedComment.body, to: editComment.body } };
 		}
@@ -335,8 +340,8 @@ export class TaskService {
 			if (nextRepeatDays === null) this.core.db.query("DELETE FROM task_repeat_dones WHERE task_id = $taskId").run({ taskId });
 			if (recordRepeatDone !== undefined) {
 				this.core.db
-					.query("INSERT INTO task_repeat_dones (event_id, task_id, done_at, actor) VALUES ($eventId, $taskId, $now, $actor)")
-					.run({ eventId, taskId, now, actor });
+					.query("INSERT INTO task_repeat_dones (event_id, task_id, done_at, actor) VALUES ($eventId, $taskId, $doneAt, $actor)")
+					.run({ eventId, taskId, doneAt, actor });
 			}
 			return event;
 		})();

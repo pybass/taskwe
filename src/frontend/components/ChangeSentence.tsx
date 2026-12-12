@@ -372,7 +372,16 @@ function describe(event: Event, link: (key: TextEditKey, text: string) => ReactN
 					),
 				});
 			}
-			if (repeatDoneRecorded !== undefined) parts.push({ key: "repeatDoneRecorded", node: "marked it done" });
+			if (repeatDoneRecorded !== undefined) {
+				// The done's day only when it is not the line's own day. Then it is before today, so `formatShortDate` shows a
+				// date, never a time.
+				const doneAt = event.data.repeatDoneAt;
+				const earlier = doneAt !== undefined && new Date(doneAt).toDateString() !== new Date(event.createdAt).toDateString();
+				parts.push({
+					key: "repeatDoneRecorded",
+					node: earlier ? `marked it done on ${formatShortDate(doneAt)}` : "marked it done",
+				});
+			}
 			if (commentAdded !== undefined && comment) parts.push({ key: "commentAdded", node: "commented" });
 			if (commentEdited !== undefined) parts.push({ key: "commentEdited", node: link("commentEdited", "edited a comment") });
 			break;

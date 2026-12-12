@@ -37,10 +37,13 @@ const TaskMembers = z
  */
 export const RepeatDays = z.int().min(1);
 
-/** One press of Done. The event that recorded it is its key; `doneAt` and `actor` repeat that event's time and actor. */
+/**
+ * One press of Done. The event that recorded it is its key; `actor` repeats that event's actor. `doneAt` is when the
+ * work was done: the event's time, or an earlier one the user gave, so a done may be recorded days later.
+ */
 export const RepeatDone = z.object({
 	eventId: Id,
-	doneAt: Timestamp,
+	doneAt: Timestamp, // in UTC with milliseconds, as `Date.toISOString` gives, so it sorts as text
 	actor: Username, // the user who pressed
 });
 export type RepeatDone = z.infer<typeof RepeatDone>;
@@ -101,7 +104,7 @@ export const Task = z.object({
 	tags: z.array(TagName),
 	commentCount: z.int(), // counted on every read, not stored
 	repeatDays: RepeatDays.nullable(), // null: the task does not repeat
-	repeatDones: z.array(RepeatDone), // newest first; always empty when `repeatDays` is null. Removing the days drops them; closing keeps them
+	repeatDones: z.array(RepeatDone), // latest `doneAt` first; always empty when `repeatDays` is null. Removing the days drops them; closing keeps them
 	// The optional checklist, in the list's order: a new item goes at the end, and a patch's `order` moves them; empty
 	// when the task has none. An editor ticks an item and changes the list with the `checklist` of `TaskPatch`.
 	checklist: z.array(ChecklistItem),
@@ -230,9 +233,12 @@ export const TaskPatch = z
 			)
 			.optional(),
 		closed: z.boolean().optional(), // true closes, false reopens; a task already so is rejected
-		// Records a done by the caller at the server's time, on an open repeating task; `dueDate` is the next due day,
-		// which the browser suggests from the days and the user may change. The server never computes a date.
+		// Records a done by the caller on an open repeating task; `dueDate` is the next due day, which the browser
+		// suggests from the days and the user may change. The server never computes a date.
 		recordRepeatDone: z.literal(true).optional(),
+		// When the work of `recordRepeatDone` was done, if not now: a later time than the write's is rejected. The
+		// browser sends it only for a past day, as its noon in the user's zone.
+		repeatDoneAt: Timestamp.optional(),
 		// Takes mistaken dones off an open task, each named by the id of the event that recorded it, each once. The due
 		// date stays unless `dueDate` moves it in the same patch.
 		removeRepeatDones: z
@@ -245,6 +251,7 @@ export const TaskPatch = z
 		notify: NotifyUsers,
 	})
 	.refine((patch) => patch.addComment === undefined || patch.editComment === undefined, "A patch adds a comment or edits one")
+	.refine((patch) => patch.repeatDoneAt === undefined || patch.recordRepeatDone !== undefined, "A done time needs a done")
 	.refine((patch) => patch.recordRepeatDone === undefined || patch.dueDate !== undefined, "A done sets the next due date")
 	.refine((patch) => patch.recordRepeatDone === undefined || patch.closed === undefined, "A done keeps the task open")
 	.refine((patch) => patch.recordRepeatDone === undefined || patch.repeatDays !== null, "A done needs the days");

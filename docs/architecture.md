@@ -134,17 +134,17 @@ reference file. Elsewhere it is repeated in at most one line, and never with mor
 A pointer names a symbol, such as `Api.updateTask`, not a file. [domain.md](domain.md) is the summary; a reference
 file is the source of truth.
 
-| File                             | Holds                                                                                                |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `src/backend/core/api.ts`        | Every operation: who may call it, what it does, its side effects, its errors.                        |
-| `src/backend/core/db/schema.sql` | The SQLite schema: what the database enforces, the cascades, the indexes.                            |
-| `src/shared/base.ts`             | The primitives: keys, ids, timestamps, days, usernames, and the conventions of every field.          |
-| `src/shared/user.ts`             | A user, the login body, the create body, and the setup of the first admin.                           |
-| `src/shared/tag.ts`              | A tag, the bodies that create and change tags, and the order both sides show.                        |
-| `src/shared/task.ts`             | A task, its members, repeat, and checklist, the role check, the task routes' bodies and queries.     |
-| `src/shared/comment.ts`          | A comment on a task, its number, and who adds and edits one.                                         |
-| `src/shared/event.ts`            | Every event, what each kind records, what is not recorded, and the rebuild rule.                     |
-| `src/shared/search.ts`           | A text search over the tasks: the query, what a word matches, and the ranked results.                |
-| `src/shared/notification.ts`     | The unread notifications of a user and the bodies that clear them.                                   |
-| `src/shared/push.ts`             | Web Push on one device: the server's key, a device's push address, and what a push carries.          |
-| `src/shared/backup.ts`           | A backup file of the database, as the list of backups shows it.                                      |
+| File                             | Holds                                                                                            |
+| -------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `src/backend/core/api.ts`        | Every operation: who may call it, what it does, its side effects, its errors.                    |
+| `src/backend/core/db/schema.sql` | The SQLite schema: what the database enforces, the cascades, the indexes.                        |
+| `src/shared/base.ts`             | The primitives: keys, ids, timestamps, days, usernames, and the conventions of every field.      |
+| `src/shared/user.ts`             | A user, the login body, the create body, and the setup of the first admin.                       |
+| `src/shared/tag.ts`              | A tag, the bodies that create and change tags, and the order both sides show.                    |
+| `src/shared/task.ts`             | A task, its members, repeat, and checklist, the role check, the task routes' bodies and queries. |
+| `src/shared/comment.ts`          | A comment on a task, its number, and who adds and edits one.                                     |
+| `src/shared/event.ts`            | Every event, what each kind records, what is not recorded, and the rebuild rule.                 |
+| `src/shared/search.ts`           | A text search over the tasks: the query, what a word matches, and the ranked results.            |
+| `src/shared/notification.ts`     | The unread notifications of a user and the bodies that clear them.                               |
+| `src/shared/push.ts`             | Web Push on one device: the server's key, a device's push address, and what a push carries.      |
+| `src/shared/backup.ts`           | A backup file of the database, as the list of backups shows it.                                  |

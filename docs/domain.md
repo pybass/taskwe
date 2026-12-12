@@ -89,6 +89,11 @@ ends. It carries a number of days, "every N days", and a list of dones.
 - The days are a helper for the due date, not a rule. Setting them suggests a due date, today plus the days, and
   pressing Done records who did it and when and suggests the next one. The user may pick another day, or none. The
   task stays open. So a month is 30 days: the drift does not matter for a suggestion.
+- A done may be recorded later than the work. The Done row's "On" field starts at today and takes an earlier day; a
+  day after today is refused. The next due day follows that day plus the days until the user types another. Today is
+  the moment of the write; a past day is its noon in the user's time zone, so the day holds for members a few zones
+  away. The history line says "marked it done on 10 Dec" when the done's day is not the line's own. The dones sort by
+  when the work was done.
 - Any editor removes a mistaken done, through the update form: the trash icon on the done's line in the history marks
   it in orange, "not saved", and opens the form with a row naming it, "Remove done of 12 Dec"; Update removes it. The
   same write may remove several dones, set the due date back, add a comment, and notify. The due date moves only
@@ -142,7 +147,8 @@ update. Every task event moves the task's `updatedAt`. A tag rename rewrites the
   added and removed, repeat days, checklist items ticked, unticked, added, renamed, removed, and reordered, the dones
   removed, the Done, the new comment with its text, and the comment edited with its text before and after.
   A member list records the whole list before and after; when it clears the assignee, the assignee change is in the
-  same event. A Done is keyed by the event that recorded it, whose actor and time are the Done's.
+  same event. A Done is keyed by the event that recorded it, whose actor is the Done's; its time is the event's unless
+  the event names an earlier one.
 - Tags are named in events, a snapshot: the tasks' events keep the name, renamed or in grey; the tag's own events
   follow it.
 - An event keeps the usernames as written.

@@ -43,7 +43,7 @@ import { TagsField } from "@/components/TagsField.tsx";
 import { TaskMembersEditor } from "@/components/TaskMembersEditor.tsx";
 import { UserSelect } from "@/components/UserSelect.tsx";
 import { zodResolver } from "@/utils/form.ts";
-import { addDays, formatDay, formatShortDate, today } from "@/utils/format.ts";
+import { addDays, formatDay, formatShortDate, localNoon, today } from "@/utils/format.ts";
 import { COMMENT_PLACEHOLDER } from "./ComposerFold.tsx";
 import { pendingRemovals } from "./DoneRemoval.tsx";
 import { type ChecklistTicks, pendingTicks } from "./TaskChecklist.tsx";
@@ -158,6 +158,11 @@ export function TaskUpdateForm({
 	// Text in the next due field that is not a day: the null must not pass as "not picked yet" only.
 	const [nextDueInvalid, setNextDueInvalid] = useState(false);
 	const [nextDueError, setNextDueError] = useState<string | undefined>(undefined);
+	// The day the work was done; null while the field is empty or not a day. Until the user types a next due day, it
+	// follows this day plus the repeat days.
+	const [doneDay, setDoneDay] = useState<string | null>(null);
+	const [doneError, setDoneError] = useState<string | undefined>(undefined);
+	const [nextDueTyped, setNextDueTyped] = useState(false);
 	const [savedMembers, setSavedMembers] = useState(task.members);
 	const [members, setMembers] = useState(task.members);
 	const [shown, setShown] = useState<TaskField[]>([]);
@@ -202,7 +207,10 @@ export function TaskUpdateForm({
 	/** Add the row and put the cursor in it. */
 	const show = (field: TaskField) => {
 		// The next due day the days suggest, computed here in the user's own day; the server never computes a date.
-		if (field === "done" && task.repeatDays !== null) setNextDue(addDays(today(), task.repeatDays));
+		if (field === "done" && task.repeatDays !== null) {
+			setNextDue(addDays(today(), task.repeatDays));
+			setDoneDay(today());
+		}
 		if (field === "status") setClosing(task.closedAt === null);
 		if (field === "checklist") {
 			const texts = task.checklist.map((item) => item.text);
@@ -242,6 +250,8 @@ export function TaskUpdateForm({
 			setNextDue(null);
 			setNextDueInvalid(false);
 			setNextDueError(undefined);
+			setDoneError(undefined);
+			setNextDueTyped(false);
 		}
 	};
 
@@ -309,6 +319,14 @@ export function TaskUpdateForm({
 			setDueDateError("Repeat every a whole number of days, 1 or more");
 			return;
 		}
+		if (done && doneDay === null) {
+			setDoneError("Use dd.mm.yyyy for the done day");
+			return;
+		}
+		if (done && doneDay !== null && doneDay > today()) {
+			setDoneError("A done cannot be after today");
+			return;
+		}
 		if (done && nextDueInvalid) {
 			setNextDueError("Use dd.mm.yyyy for the next due day");
 			return;
@@ -327,6 +345,9 @@ export function TaskUpdateForm({
 		if (done) {
 			// An empty next due day leaves the task with none.
 			patch.recordRepeatDone = true;
+			// Today is now, the server's: nothing to send. A past day is its noon, which keeps the day for a reader a few
+			// zones away.
+			if (doneDay !== null && doneDay !== today()) patch.repeatDoneAt = localNoon(doneDay);
 			patch.dueDate = nextDue;
 			message = nextDue === null ? "Done" : `Done. Next due ${formatDay(nextDue)}`;
 		}
@@ -344,6 +365,7 @@ export function TaskUpdateForm({
 				setMembers(updated.members);
 				setNextDue(null);
 				setNextDueInvalid(false);
+				setNextDueTyped(false);
 				setShown([]);
 				setNotify([]);
 				onTicks({});
@@ -375,6 +397,10 @@ export function TaskUpdateForm({
 		(name !== "members" || manages) &&
 		(name !== "done" || (open && task.repeatDays !== null && !shown.includes("status") && !shown.includes("dueDate"))) &&
 		((name !== "status" && name !== "dueDate") || !done);
+	// "Yesterday" or "3 days ago" beside a past done day. Both days parse as UTC midnights, so the difference is whole.
+	const daysAgo =
+		doneDay !== null && doneDay < today() ? Math.round((Date.parse(today()) - Date.parse(doneDay)) / 86_400_000) : 0;
+	const doneAgo = daysAgo === 0 ? null : daysAgo === 1 ? "Yesterday" : `${daysAgo} days ago`;
 	const inputs: Record<TaskField, ReactNode> = {
 		status: (
 			<Text size="sm" pt={6}>
@@ -467,9 +493,40 @@ export function TaskUpdateForm({
 			</Stack>
 		),
 		done: (
-			<Stack gap={4}>
+			<Stack gap={6}>
 				<Group gap="xs" wrap="nowrap">
-					<Text size="sm">Next due</Text>
+					<Text size="sm" w="4.5em" style={{ flexShrink: 0 }}>
+						On
+					</Text>
+					<DayInput
+						size="sm"
+						w={140}
+						value={doneDay}
+						onChange={(day) => {
+							setDoneDay(day);
+							setDoneError(undefined);
+							if (day !== null && !nextDueTyped && task.repeatDays !== null) {
+								setNextDue(addDays(day, task.repeatDays));
+								setNextDueInvalid(false);
+								setNextDueError(undefined);
+							}
+						}}
+					/>
+					{doneAgo !== null && (
+						<Text size="sm" c="dimmed">
+							{doneAgo}
+						</Text>
+					)}
+				</Group>
+				{doneError !== undefined && (
+					<Text size="xs" c="red">
+						{doneError}
+					</Text>
+				)}
+				<Group gap="xs" wrap="nowrap">
+					<Text size="sm" w="4.5em" style={{ flexShrink: 0 }}>
+						Next due
+					</Text>
 					<DayInput
 						size="sm"
 						w={140}
@@ -478,6 +535,7 @@ export function TaskUpdateForm({
 							setNextDue(day);
 							setNextDueInvalid(invalid);
 							setNextDueError(undefined);
+							setNextDueTyped(true);
 						}}
 					/>
 				</Group>
