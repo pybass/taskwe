@@ -39,6 +39,48 @@ function withRoles(members: TaskMember[]): ReactNode {
 	));
 }
 
+/** `"a", "b"`: checklist items quoted, for a sentence. */
+function quoted(texts: string[]): ReactNode {
+	return texts.map((text, index) => (
+		<Fragment key={text}>
+			{index > 0 && ", "}
+			<q>{text}</q>
+		</Fragment>
+	));
+}
+
+/** The pieces of a checklist change, one per kind: the items added, renamed, and removed. */
+function checklistChange({
+	added,
+	edited,
+	removed,
+}: {
+	added: string[];
+	edited: { from: string; to: string }[];
+	removed: string[];
+}): Part[] {
+	const parts: Part[] = [];
+	if (added.length > 0) parts.push({ key: "checklistAdded", node: <>added {quoted(added)} to the checklist</> });
+	if (edited.length > 0) {
+		parts.push({
+			key: "checklistEdited",
+			node: (
+				<>
+					renamed{" "}
+					{edited.map(({ from, to }, index) => (
+						<Fragment key={from}>
+							{index > 0 && ", "}
+							<q>{from}</q> to <q>{to}</q>
+						</Fragment>
+					))}
+				</>
+			),
+		});
+	}
+	if (removed.length > 0) parts.push({ key: "checklistRemoved", node: <>removed {quoted(removed)} from the checklist</> });
+	return parts;
+}
+
 /** The pieces of a member list change: who was added, who was taken off, and whose role changed. */
 function membersChange(from: TaskMember[], to: TaskMember[]): Part[] {
 	const parts: Part[] = [];
@@ -126,10 +168,14 @@ function describe(
 			if (changes.repeatDays !== null) {
 				parts.push({ key: "repeatDays", node: `set it to repeat ${formatRepeat(changes.repeatDays)}` });
 			}
+			if (changes.checklist !== undefined && changes.checklist.length > 0) {
+				parts.push({ key: "checklist", node: <>made a checklist of {quoted(changes.checklist)}</> });
+			}
 			break;
 		}
 		case "updated": {
-			const { closedAt, title, body, members, assignee, dueDate, tags, repeatDays, repeatDoneRecorded, commentAdded } = changes;
+			const { closedAt, title, body, members, assignee, dueDate, tags, repeatDays, checklist, repeatDoneRecorded, commentAdded } =
+				changes;
 			if (closedAt !== undefined)
 				parts.push({ key: "closedAt", node: closedAt.to !== null ? "closed the task" : "reopened the task" });
 			if (title !== undefined) {
@@ -200,6 +246,7 @@ function describe(
 					});
 				}
 			}
+			if (checklist !== undefined) parts.push(...checklistChange(checklist));
 			if (repeatDoneRecorded !== undefined) parts.push({ key: "repeatDoneRecorded", node: "marked it done" });
 			if (commentAdded !== undefined && comment) parts.push({ key: "commentAdded", node: "commented" });
 			break;
@@ -216,6 +263,16 @@ function describe(
 			break;
 		case "commentUpdated":
 			parts.push({ key: "commentUpdated", node: link("commentUpdated", "edited a comment") });
+			break;
+		case "checklistItemToggled":
+			parts.push({
+				key: "checklistItemToggled",
+				node: (
+					<>
+						{changes.checked ? "checked" : "unchecked"} <q>{changes.text}</q>
+					</>
+				),
+			});
 			break;
 	}
 	return parts;

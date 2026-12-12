@@ -1,7 +1,7 @@
 import { Alert } from "@mantine/core";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { Navigate, useLocation } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { ApiError, api, forgetSession, queryClient } from "../api/index.ts";
 import { NotFoundPage } from "./NotFoundPage.tsx";
 
@@ -11,7 +11,10 @@ import { NotFoundPage } from "./NotFoundPage.tsx";
  * gone, so it gets the not-found page.
  */
 export function RouteError({ error }: ErrorComponentProps) {
-	const location = useLocation();
+	// The address when the error showed: the location changes to the login URL while the navigation runs, and the
+	// login URL must not become its own redirect.
+	const href = useLocation({ select: (location) => location.href });
+	const [from] = useState(href);
 	const expired = error instanceof ApiError && error.status === 401;
 	useEffect(() => {
 		if (expired) {
@@ -19,7 +22,7 @@ export function RouteError({ error }: ErrorComponentProps) {
 			forgetSession();
 		}
 	}, [expired]);
-	if (expired) return <Navigate to="/login" search={{ redirect: location.href }} replace />;
+	if (expired) return <Navigate to="/login" search={{ redirect: from }} replace />;
 	if (error instanceof ApiError && error.status === 404) return <NotFoundPage />;
 	return (
 		<Alert color="red" title="Something went wrong" m="xl">

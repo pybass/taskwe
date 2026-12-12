@@ -763,6 +763,19 @@ function planShare(ref: Ref, at: number): void {
 	});
 }
 
+/** An editor ticks the checklist item `text`, if the task still has it unchecked. */
+function planTick(ref: Ref, at: number, text: string): void {
+	if (at >= now) return;
+	plan.push({
+		at,
+		run: () => {
+			const task = core.services.task.getTask(ref.taskId);
+			if (!task.checklist.some((item) => item.text === text && !item.checked)) return;
+			core.services.task.setChecklistItemChecked(pick(writersOf(task.members)), ref.taskId, text, true);
+		},
+	});
+}
+
 function planRepeatDones(ref: Ref, from: number, repeatDays: number, limit: number): void {
 	let at = from;
 	for (let i = 0; i < limit; i++) {
@@ -797,6 +810,7 @@ function planRemoveDone(ref: Ref, at: number): void {
 function planTask(circle: Circle, createdAt: number, taskCount: number): void {
 	const { theme } = circle;
 	const repeatDays = chance(0.06) ? pick([1, 2, 3, 7, 14, 30, 60, 90, 180, 365]) : null;
+	const checklist = chance(0.12) ? sample(STEPS, 2 + Math.floor(random() * 4)) : [];
 	const ref = planCreate(createdAt, () => {
 		const members = membersOf(circle);
 		const writers = writersOf(members);
@@ -815,10 +829,12 @@ function planTask(circle: Circle, createdAt: number, taskCount: number): void {
 				members,
 				tags: [circle.tag, ...extra],
 				repeatDays,
+				checklist,
 				notify: recipients(members, author, assignee),
 			},
 		];
 	});
+	for (const text of checklist) if (chance(0.6)) planTick(ref, createdAt + exponential(2 * DAY), text);
 	const commentCount = weighted([
 		[0, 50],
 		[1, 25],
@@ -907,6 +923,7 @@ const familyTask = (at: number, input: Partial<NewTask> & { title: string }): Re
 			members: membersOf(family),
 			tags: ["family"],
 			repeatDays: null,
+			checklist: [],
 			notify: [],
 			...input,
 		},

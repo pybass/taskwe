@@ -8,6 +8,7 @@ import {
 	IconChevronDown,
 	IconCircleCheck,
 	IconCircleDot,
+	IconListCheck,
 	IconMarkdown,
 	IconPencil,
 	IconRepeat,
@@ -29,6 +30,7 @@ import {
 	type TaskPatch,
 } from "#shared/task.ts";
 import { api, forgetTask } from "@/api/index.ts";
+import { type ChecklistDraftItem, ChecklistEditor, checklistChange } from "@/components/ChecklistEditor.tsx";
 import { DayInput } from "@/components/DayInput.tsx";
 import { DueDateFields, type DueDateValue } from "@/components/DueDateEditor.tsx";
 import { ErrorMessage } from "@/components/ErrorMessage.tsx";
@@ -43,7 +45,7 @@ import { COMMENT_PLACEHOLDER } from "./ComposerFold.tsx";
 
 // The menu and the rows keep this order whatever the order of the picks: the frequent changes first, the text last.
 // The icon is for the menu; the status one depends on the task.
-type TaskField = "status" | "done" | "assignee" | "tags" | "dueDate" | "members" | "title" | "body";
+type TaskField = "status" | "done" | "assignee" | "tags" | "dueDate" | "members" | "checklist" | "title" | "body";
 const FIELDS: { name: TaskField; label: string; icon: typeof IconPencil }[] = [
 	{ name: "status", label: "Status", icon: IconCircleCheck },
 	{ name: "done", label: "Done", icon: IconRepeat },
@@ -51,6 +53,7 @@ const FIELDS: { name: TaskField; label: string; icon: typeof IconPencil }[] = [
 	{ name: "tags", label: "Tags", icon: IconTag },
 	{ name: "dueDate", label: "Due date", icon: IconCalendar },
 	{ name: "members", label: "Members", icon: IconUsers },
+	{ name: "checklist", label: "Checklist", icon: IconListCheck },
 	{ name: "title", label: "Title", icon: IconPencil },
 	{ name: "body", label: "Description", icon: IconAlignLeft },
 ];
@@ -72,8 +75,9 @@ function formValues(task: Task) {
 
 /**
  * The one write of the task page. By default a plain comment box and two buttons. "Change" is the constructor: each
- * item adds one row, the close or reopen, the assignee, the due date, the tags, the members for a manager, the title,
- * the description, and the Done of a repeating task. "Update" sends the rows and the comment as one patch, so one
+ * item adds one row, the close or reopen, the assignee, the due date, the tags, the members for a manager, the
+ * checklist, the title, the description, and the Done of a repeating task. A tick is not here: the task page saves it
+ * on its own. "Update" sends the rows and the comment as one patch, so one
  * press is one change; it is disabled while the form is empty. "Update" is the only submit button, always: a close, a
  * reopen, or a done is a row, never a second button that sends. "Change" also holds "Formatting", which swaps the
  * comment box for the markdown editor. The notify picker sits next to "Change". `onTouched` reports whether anything
@@ -117,6 +121,10 @@ export function TaskUpdateForm({
 	const [savedMembers, setSavedMembers] = useState(task.members);
 	const [members, setMembers] = useState(task.members);
 	const [shown, setShown] = useState<TaskField[]>([]);
+	// The items when the checklist row opened, and the rows that edit them. The patch is the difference between the two,
+	// so an item another user adds or ticks in the meantime stays.
+	const [checklistBase, setChecklistBase] = useState<string[]>([]);
+	const [checklist, setChecklist] = useState<ChecklistDraftItem[]>([]);
 	// Fixed when the status row opens: a refetch after another user's close must not turn a Close into a Reopen.
 	const [closing, setClosing] = useState(false);
 	// Picking a new assignee or adding a member ticks them; the user may untick. Never the user: the picker does not show
@@ -156,6 +164,11 @@ export function TaskUpdateForm({
 		// The next due day the days suggest, computed here in the user's own day; the server never computes a date.
 		if (field === "done" && task.repeatDays !== null) setNextDue(addDays(today(), task.repeatDays));
 		if (field === "status") setClosing(task.closedAt === null);
+		if (field === "checklist") {
+			const texts = task.checklist.map((item) => item.text);
+			setChecklistBase(texts);
+			setChecklist(texts.map((text) => ({ from: text, text })));
+		}
 		setShown((fields) => [...fields, field]);
 		setTimeout(() => rowRefs.current[field]?.querySelector<HTMLElement>("input, textarea")?.focus());
 	};
@@ -204,6 +217,8 @@ export function TaskUpdateForm({
 	if (tagsAdded.length > 0 || tagsRemoved.length > 0) changes.tags = { added: tagsAdded, removed: tagsRemoved };
 	if (!sameMembers(members, savedMembers)) changes.members = members;
 	if (dueDate.dueDate !== saved.dueDate) changes.dueDate = dueDate.dueDate;
+	const checklistPatch = shown.includes("checklist") ? checklistChange(checklistBase, checklist) : undefined;
+	if (checklistPatch !== undefined) changes.checklist = checklistPatch;
 	if ((repeatDays?.success ? repeatDays.data : null) !== (savedDays?.success ? savedDays.data : null)) {
 		changes.repeatDays = repeatDays?.success ? repeatDays.data : null;
 	}
@@ -319,6 +334,7 @@ export function TaskUpdateForm({
 			/>
 		),
 		members: <TaskMembersEditor value={members} onChange={changeMembers} />,
+		checklist: <ChecklistEditor value={checklist} onChange={setChecklist} />,
 		dueDate: (
 			<Stack gap={4}>
 				<DueDateFields

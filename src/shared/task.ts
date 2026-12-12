@@ -54,6 +54,26 @@ export const TaskTitle = z.string().trim().min(1).max(200);
 export const TaskBody = z.string().trim().max(10_000);
 
 /**
+ * The text of a checklist item: one line, trimmed. It is the item's key within its task: two items of one task never
+ * have the same text, so a write that would make two is rejected. An item has no assignee and no due date.
+ */
+export const ChecklistItemText = z
+	.string()
+	.trim()
+	.min(1)
+	.max(200)
+	.refine((text) => !/[\r\n]/.test(text), "An item is one line");
+
+/** A list of item texts that names each text once. */
+const ChecklistItemTexts = z
+	.array(ChecklistItemText)
+	.refine((texts) => new Set(texts).size === texts.length, "An item is named once");
+
+/** One item of a task's checklist: a line of text and a tick. Who checked it and when is in the events only. */
+export const ChecklistItem = z.object({ text: ChecklistItemText, checked: z.boolean() });
+export type ChecklistItem = z.infer<typeof ChecklistItem>;
+
+/**
  * A task and who sees it: its own list of members, each with a role, see `TaskRole`. There is no "everyone": a user
  * added to the app later sees no old task until a manager of it adds them. A member sees all of the task, its whole
  * history included; a user taken off the list sees none of it again, their unread notifications of it included. A
@@ -82,6 +102,9 @@ export const Task = z.object({
 	commentCount: z.int(), // counted on every read, not stored
 	repeatDays: RepeatDays.nullable(), // null: the task does not repeat
 	repeatDones: z.array(RepeatDone), // newest first; always empty when `repeatDays` is null. Removing the days drops them; closing keeps them
+	// The optional checklist, in the order the items were added; empty when the task has none. An editor ticks an item
+	// with `Api.setChecklistItemChecked` and changes the list with the `checklist` of `TaskPatch`.
+	checklist: z.array(ChecklistItem),
 });
 export type Task = z.infer<typeof Task>;
 
@@ -145,6 +168,7 @@ export const NewTask = z.object({
 	members: TaskMembers.default([]),
 	tags: z.array(TagName).default([]),
 	repeatDays: RepeatDays.nullable().default(null),
+	checklist: ChecklistItemTexts.default([]), // the items in order, all unchecked
 	notify: NotifyUsers,
 });
 export type NewTask = z.infer<typeof NewTask>;
@@ -174,6 +198,22 @@ export const TaskPatch = z
 			.optional(),
 		// A new value keeps the task's dones; null drops them with it.
 		repeatDays: RepeatDays.nullable().optional(),
+		// Applied to the items the task has at the write, so two users' changes add up; never the whole list. `removed`
+		// takes items out; one the task no longer has changes nothing. `edited` renames an item, keeping its tick and its
+		// place; an item the task does not have is a NotFoundError, and the same text as now changes nothing. The renames
+		// apply at once, each to the text before the write, so two items may swap names. `added`
+		// goes at the end, unchecked. A result with two items of one text is rejected. A text is removed or edited, once.
+		checklist: z
+			.object({
+				added: ChecklistItemTexts.default([]),
+				edited: z.array(z.object({ from: ChecklistItemText, to: ChecklistItemText })).default([]),
+				removed: ChecklistItemTexts.default([]),
+			})
+			.refine(
+				({ edited, removed }) => ChecklistItemTexts.safeParse([...removed, ...edited.map(({ from }) => from)]).success,
+				"An item is edited or removed, once",
+			)
+			.optional(),
 		closed: z.boolean().optional(), // true closes, false reopens; a task already so is rejected
 		// Records a done by the caller at the server's time, on an open repeating task; `dueDate` is the next due day,
 		// which the browser suggests from the days and the user may change. The server never computes a date.
@@ -185,6 +225,13 @@ export const TaskPatch = z
 	.refine((patch) => patch.recordRepeatDone === undefined || patch.closed === undefined, "A done keeps the task open")
 	.refine((patch) => patch.recordRepeatDone === undefined || patch.repeatDays !== null, "A done needs the days");
 export type TaskPatch = z.infer<typeof TaskPatch>;
+
+/**
+ * The body of a tick or an untick: the item, by its text, and its new state. A write of its own, outside the patch,
+ * that notifies nobody; the rest of the contract is on `Api.setChecklistItemChecked`.
+ */
+export const ChecklistItemCheck = z.object({ text: ChecklistItemText, checked: z.boolean() });
+export type ChecklistItemCheck = z.infer<typeof ChecklistItemCheck>;
 
 /** Tasks per page of a list. */
 export const TASK_PAGE_SIZE = 50;

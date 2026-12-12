@@ -1,5 +1,5 @@
 import { Text } from "@mantine/core";
-import { IconMessage, IconRepeat } from "@tabler/icons-react";
+import { IconListCheck, IconMessage, IconRepeat } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { Task } from "#shared/task.ts";
@@ -13,9 +13,9 @@ import "./task-row.css";
 
 /**
  * One row of a task list, a link to the task: the title, after the repeat icon for a repeating task; under it the
- * number, the tags, the author when it is not the user, and the comment count; the due day at the right end. The due
- * day of an open task is red when past and orange today, as everywhere, in the text color within the week, and dimmed
- * after; a closed task's is dimmed. `day` is today.
+ * number, the tags, the author when it is not the user, the checklist's progress, such as 2/3, and the comment count;
+ * the due day at the right end. The due day of an open task is red when past and orange today, as everywhere, in the
+ * text color within the week, and dimmed after; a closed task's is dimmed. `day` is today.
  *
  * My tasks leaves `assignee` off: every task there is the user's, and a late row is a red block. Every other list sets
  * it: the assignee gets a column after the due day, both columns as wide in every row so they line up, and a late row
@@ -63,6 +63,12 @@ export function TaskRow({
 				{task.author !== currentUser.username && (
 					<span>
 						by <Username username={task.author} />
+					</span>
+				)}
+				{task.checklist.length > 0 && (
+					<span>
+						<IconListCheck size="1em" className="task-row-icon" />
+						{task.checklist.filter((item) => item.checked).length}/{task.checklist.length}
 					</span>
 				)}
 				{task.commentCount > 0 && (

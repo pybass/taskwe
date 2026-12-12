@@ -141,7 +141,7 @@ file is the source of truth.
 | `src/shared/base.ts`             | The primitives: keys, ids, numbers, timestamps, days, usernames, and the conventions of every field. |
 | `src/shared/user.ts`             | A user, the login body, the create body, and the setup of the first admin.                           |
 | `src/shared/tag.ts`              | A tag, the bodies that create and change tags, and the order both sides show.                        |
-| `src/shared/task.ts`             | A task with its members and repeat, the role check, and the bodies and queries of the task routes.   |
+| `src/shared/task.ts`             | A task, its members, repeat, and checklist, the role check, the task routes' bodies and queries.     |
 | `src/shared/comment.ts`          | A comment and the bodies that add and edit one.                                                      |
 | `src/shared/event.ts`            | An event of a task and the changes each write records.                                               |
 | `src/shared/search.ts`           | A text search over the tasks: the query, what a word matches, and the ranked results.                |

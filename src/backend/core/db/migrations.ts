@@ -156,12 +156,25 @@ const v1: Migration = (db) => {
 	`);
 };
 
+// Schema v2: the checklist of a task.
+const v2: Migration = (db) => {
+	db.run(`
+		CREATE TABLE task_checklist_items (
+			task_id  INTEGER NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
+			text     TEXT    NOT NULL,
+			position INTEGER NOT NULL,
+			checked  INTEGER NOT NULL CHECK (checked IN (0, 1)),
+			PRIMARY KEY (task_id, text)
+		) STRICT, WITHOUT ROWID;
+	`);
+};
+
 /**
  * Applied in order by db.ts to a database behind the latest version: `MIGRATIONS[i]` brings it to version `i + 1`,
  * and each one commits together with its version bump. A new database runs schema.sql instead and starts at
  * `SCHEMA_VERSION`. A schema change is a new migration appended here and the same change in schema.sql.
  */
-export const MIGRATIONS: readonly Migration[] = [v1];
+export const MIGRATIONS: readonly Migration[] = [v1, v2];
 
 /** The schema version this build makes and reads: the `PRAGMA user_version` of a current database. */
 export const SCHEMA_VERSION = MIGRATIONS.length;

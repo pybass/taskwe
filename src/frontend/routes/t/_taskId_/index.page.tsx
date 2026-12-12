@@ -11,6 +11,7 @@ import { Markdown } from "@/components/Markdown.tsx";
 import { useActivityOrder } from "./-local/ActivityMenu.tsx";
 import { ComposerFold } from "./-local/ComposerFold.tsx";
 import { TaskActivity } from "./-local/TaskActivity.tsx";
+import { TaskChecklist } from "./-local/TaskChecklist.tsx";
 import { TaskProperties } from "./-local/TaskProperties.tsx";
 import { TaskUpdateForm } from "./-local/TaskUpdateForm.tsx";
 import "./task-page.css";
@@ -85,6 +86,7 @@ function TaskPage() {
 						{/* The description is the task's own text, not a message: no author, and nothing when empty. The title and
 						    the description are edited through the form's "Edit" menu; its versions open from the change line. */}
 						{task.body !== "" && <Markdown fz="sm">{task.body}</Markdown>}
+						<TaskChecklist task={task} edits={edits} />
 						<TaskActivity
 							task={task}
 							composer={

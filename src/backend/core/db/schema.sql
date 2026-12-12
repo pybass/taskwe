@@ -144,6 +144,16 @@ CREATE TABLE task_dones (
 -- The dones of a task, newest first.
 CREATE INDEX task_dones_task ON task_dones (task_id, event_id DESC);
 
+-- One item of a task's checklist; `checklist` in task.ts. Keyed by its text: two items of one task never share one.
+-- Who checked an item and when lives only in the events.
+CREATE TABLE task_checklist_items (
+	task_id  INTEGER NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
+	text     TEXT    NOT NULL,
+	position INTEGER NOT NULL,                             -- the order of the list, from 0; a list change renumbers it
+	checked  INTEGER NOT NULL CHECK (checked IN (0, 1)),   -- a boolean in the API
+	PRIMARY KEY (task_id, text) -- also the items of a task, on every task read
+) STRICT, WITHOUT ROWID;
+
 -- An unread notification: the actor chose to tell this user about this event. Inserted in the event's transaction,
 -- never for the actor; deleted when the user reads the task. Nothing is kept once read. A row of a task the user is
 -- no longer a member of stays, hidden by every read, and shows again when the user is added back.

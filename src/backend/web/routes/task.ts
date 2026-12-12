@@ -1,5 +1,5 @@
 import { MarkTaskRead } from "#shared/notification.ts";
-import { NewTask, TaskListQuery, TaskPatch } from "#shared/task.ts";
+import { ChecklistItemCheck, NewTask, TaskListQuery, TaskPatch } from "#shared/task.ts";
 import type { Api } from "../../core/api.ts";
 import { parseId, readJson, readQuery, routes, withToken } from "../http.ts";
 
@@ -20,6 +20,12 @@ export function createTaskRoutes(api: Api) {
 			PATCH: withToken(async (token, req) =>
 				Response.json(api.updateTask(token, parseId(req.params.taskId), await readJson(req, TaskPatch))),
 			),
+		},
+		"/api/tasks/:taskId/checklist": {
+			PATCH: withToken(async (token, req) => {
+				const { text, checked } = await readJson(req, ChecklistItemCheck);
+				return Response.json(api.setChecklistItemChecked(token, parseId(req.params.taskId), text, checked));
+			}),
 		},
 		"/api/tasks/:taskId/mention": {
 			GET: withToken((token, req) => Response.json(api.getTaskMention(token, parseId(req.params.taskId)))),

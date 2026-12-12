@@ -2,7 +2,7 @@ import { Alert, Box, Center, Container, Flex, Loader } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconWifiOff } from "@tabler/icons-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Outlet, redirect, useLocation, useMatch, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect, useMatch, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { api, forgetSession, useOffline } from "../../api/index.ts";
 import { canPush, syncPushSubscription } from "../../utils/push.ts";
@@ -38,7 +38,7 @@ function AuthLayout() {
 	const offline = useOffline();
 	const queryClient = useQueryClient();
 	const navigate = useNavigate();
-	const href = useLocation({ select: (location) => location.href });
+	const router = useRouter();
 	const inHome = useMatch({ from: "/_auth/_home", shouldThrow: false }) !== undefined;
 	// The user query never goes stale, so this is the one call of /api/me per open of the app: it renews the cookie and
 	// shows an admin flag change. Offline it fails and the cached user stays. A user restored from the
@@ -50,12 +50,14 @@ function AuthLayout() {
 		}
 	}, [queryClient]);
 	// Null after a logout or a restore, or once any request found the session ended: the user's data goes, the persisted
-	// copy with it, and the login page brings the user back here. The pages are gone by now, so none refetches.
+	// copy with it, and the login page brings the user back here. The pages are gone by now, so none refetches. The
+	// address is read once, here: a location hook would change to the login URL while the navigation runs, rerun this,
+	// and nest the login URL in its own redirect.
 	useEffect(() => {
 		if (currentUser !== null) return;
 		forgetSession();
-		navigate({ to: "/login", search: { redirect: href } });
-	}, [currentUser, navigate, href]);
+		navigate({ to: "/login", search: { redirect: router.state.location.href } });
+	}, [currentUser, navigate, router]);
 	// The installed app's icon shows the Notifications menu entry's number. The query is stale at once and refetches when the
 	// app comes to the foreground, and every task write and read invalidates it, so the badge follows the menu.
 	// `setAppBadge` is typed as always present, but Firefox lacks it, and Android Chrome accepts the call and ignores it:

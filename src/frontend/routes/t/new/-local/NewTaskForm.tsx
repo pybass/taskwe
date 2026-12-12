@@ -3,6 +3,7 @@ import { useForm } from "@mantine/form";
 import { useState } from "react";
 import { canBeAssignee, NewTask, RepeatDays, type TaskMember } from "#shared/task.ts";
 import { api } from "@/api/index.ts";
+import { type ChecklistDraftItem, ChecklistEditor, checklistTexts } from "@/components/ChecklistEditor.tsx";
 import { DueDateField, type DueDateValue } from "@/components/DueDateEditor.tsx";
 import { ErrorMessage } from "@/components/ErrorMessage.tsx";
 import { MarkdownEditor } from "@/components/MarkdownEditor.tsx";
@@ -35,8 +36,9 @@ export function NewTaskForm({ initialTags, pending, error, onSubmit }: Props) {
 	const form = useForm({
 		mode: "uncontrolled",
 		initialValues: { title: "", body: "", assignee: currentUser.username as string | null, tags: initialTags },
-		validate: zodResolver(NewTask.omit({ dueDate: true, assignee: true, repeatDays: true, members: true })),
+		validate: zodResolver(NewTask.omit({ dueDate: true, assignee: true, repeatDays: true, members: true, checklist: true })),
 	});
+	const [checklist, setChecklist] = useState<ChecklistDraftItem[]>([]);
 	const [members, setMembers] = useState<TaskMember[]>([{ username: currentUser.username, role: "manager" }]);
 	const [dueDate, setDueDate] = useState<DueDateValue>({ dueDate: null, invalidDay: false, repeatDays: null });
 	const [dueDateError, setDueDateError] = useState<string | undefined>(undefined);
@@ -74,6 +76,7 @@ export function NewTaskForm({ initialTags, pending, error, onSubmit }: Props) {
 						// The server makes the author a manager whatever the list says, so the list carries the others.
 						members: members.filter((member) => member.username !== currentUser.username),
 						repeatDays: repeatDays === null ? null : repeatDays.data,
+						checklist: checklistTexts(checklist),
 						notify: notify.filter((username) => members.some((member) => member.username === username)),
 					});
 				})}
@@ -81,6 +84,9 @@ export function NewTaskForm({ initialTags, pending, error, onSubmit }: Props) {
 				<Stack>
 					<TextInput label="Title" autoComplete="off" autoFocus {...form.getInputProps("title")} />
 					<MarkdownEditor label="Description" {...form.getInputProps("body")} />
+					<Input.Wrapper label="Checklist">
+						<ChecklistEditor value={checklist} onChange={setChecklist} />
+					</Input.Wrapper>
 					{tagNames.length > 0 && (
 						<TagMultiSelect key={form.key("tags")} label="Tags" names={tagNames} {...form.getInputProps("tags")} />
 					)}

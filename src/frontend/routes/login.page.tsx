@@ -6,12 +6,15 @@ import { api, NetworkError } from "../api/index.ts";
 import { ErrorMessage } from "../components/ErrorMessage.tsx";
 
 export const Route = createFileRoute("/login")({
-	// Where to go after login. A path within the site only, so a crafted URL cannot name another host.
+	// Where to go after login. A path within the site only, so a crafted URL cannot name another host, and never the
+	// login page itself, which would show the form again after a login. Any other value is dropped, and the login goes
+	// to the home page.
 	validateSearch: z.object({
 		redirect: z
 			.string()
-			.regex(/^\/(?!\/)/)
-			.optional(),
+			.regex(/^\/(?!\/|login(?:[/?#]|$))/)
+			.optional()
+			.catch(undefined),
 	}),
 	// A database with no user has no one to log in: its first admin is made at /setup. Offline the login shows anyway.
 	beforeLoad: async ({ context }) => {

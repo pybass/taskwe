@@ -40,6 +40,7 @@ test("a new database gets the latest schema with foreign keys on", () => {
 		"sessions",
 		"settings",
 		"tags",
+		"task_checklist_items",
 		"task_comments",
 		"task_dones",
 		"task_events",

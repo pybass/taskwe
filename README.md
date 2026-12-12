@@ -6,7 +6,7 @@ taskwe is built for a close integration with aiwe, up to merging the two project
 same username in both.
 
 - Each task has its own members, each a manager, an editor, or a viewer. Nobody else sees it.
-- Tasks with a markdown body, comments, tags, an assignee, a due date, and "every N days" repeats.
+- Tasks with a markdown body, a checklist, comments, tags, an assignee, a due date, and "every N days" repeats.
 - One task list, filtered by tags, so a view is a link. The full history of every change. Notifications, with Web
   Push to phones.
 - Search over every task you can read. Installs as a web app and opens offline.
