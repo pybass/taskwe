@@ -12,14 +12,14 @@
 -- parent: a comment is its task and its number. A column that points at a user is named by the role it holds,
 -- `author`, `assignee`, `actor`, else `username`. Every table that belongs to a task starts with `task_`.
 -- A list that belongs to a row is a child table, never a JSON column: a read packs it with json_group_array. The one
--- JSON column is task_events.changes, a document of varying shape that nothing filters on.
+-- JSON column is events.changes, a document of varying shape that nothing filters on.
 -- AUTOINCREMENT on the ids of tasks and events: an id is never reused after a delete. A restore keeps the counters at
 -- the higher of the two databases' (Core.replaceDatabase), so a task id in a link never names a second task.
 
--- A user; see user.ts. Never renamed and never deleted by the app: every author, actor, member, and assignee column
--- below points here without a cascade, so a script that renames or deletes a user must first rewrite or delete what
--- refers to it, the usernames inside task_events.changes included. A new database has no user: the first one is the
--- admin made at /setup.
+-- A user; see user.ts. Never renamed and never deleted by the app: every author, member, and assignee column below,
+-- and task_dones.actor, point here without a cascade, so a script that renames or deletes a user must first rewrite or delete the
+-- rows that refer to it. The events keep the usernames as written and have no key here, so a rename leaves them alone.
+-- A new database has no user: the first one is the admin made at /setup.
 CREATE TABLE users (
 	username      TEXT    NOT NULL PRIMARY KEY,
 	password_hash TEXT    NOT NULL,        -- argon2id from Bun.password; never leaves core
@@ -113,29 +113,35 @@ CREATE TABLE tags (
 	created_at TEXT    NOT NULL
 ) STRICT, WITHOUT ROWID;
 
--- One user action on a task, one row; see event.ts. Rows are never updated. Written by the app inside the
--- transaction of the change, never by a trigger: SQLite cannot know who acted. `changes` is JSON: it names its
--- action and its keys vary with it, it is read whole, and no query filters on its content. The id is global, not a
--- number within the task: the activity and the notifications need one order over every task.
-CREATE TABLE task_events (
+-- One write of the data, one row, of a task or of anything else; see event.ts, which also lists what writes none.
+-- Rows are never updated. Written by the app inside the transaction of the change, never by a trigger: SQLite cannot
+-- know who acted. `changes` is JSON: its keys vary with the kind, it is read whole, and no query filters on its
+-- content. The id is global: the activity and the notifications need one order over every task.
+CREATE TABLE events (
 	id         INTEGER PRIMARY KEY AUTOINCREMENT, -- the order of the events; the id of a done that the event recorded
-	task_id    INTEGER NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
-	actor      TEXT    NOT NULL REFERENCES users (username),
-	changes    TEXT    NOT NULL CHECK (json_valid(changes) AND json_type(changes) = 'object'), -- TaskChanges in event.ts
-	created_at TEXT    NOT NULL                   -- the write's time
+	kind       TEXT    NOT NULL,                  -- the subject and the verb in the past, `task.updated`; `kind` in event.ts
+	task_id    INTEGER REFERENCES tasks (id) ON DELETE CASCADE, -- set on a task's event, NULL on any other
+	actor      TEXT    NOT NULL,                  -- a username as written; no key, so a rename of the user leaves it
+	changes    TEXT    NOT NULL CHECK (json_valid(changes) AND json_type(changes) = 'object'), -- `changes` in event.ts
+	created_at TEXT    NOT NULL,                  -- the write's time
+	-- A kind names its subject: every event of a task starts with `task.`, and no other one does.
+	CHECK ((task_id IS NOT NULL) = (kind LIKE 'task.%'))
 ) STRICT;
 
 -- The events of a task, oldest first: by id, since the clock may step back and the id never does.
-CREATE INDEX task_events_task ON task_events (task_id, id);
+CREATE INDEX events_task ON events (task_id, id);
+
+-- The events of some kinds, newest first: the admin's events page.
+CREATE INDEX events_kind ON events (kind, id);
 
 -- The time of the newest event, which the backup list shows for every file.
-CREATE INDEX task_events_time ON task_events (created_at, id);
+CREATE INDEX events_time ON events (created_at, id);
 
 -- One press of Done on a repeating task; `repeatDones` in task.ts. Keyed by the event that recorded it, whose actor
 -- and time the row repeats: the state of a task never reads from its events. The app deletes a task's rows when it
 -- drops the days; a removed done goes, its event stays.
 CREATE TABLE task_dones (
-	event_id INTEGER PRIMARY KEY REFERENCES task_events (id),
+	event_id INTEGER PRIMARY KEY REFERENCES events (id),
 	task_id  INTEGER NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
 	done_at  TEXT    NOT NULL,
 	actor    TEXT    NOT NULL REFERENCES users (username)
@@ -159,7 +165,7 @@ CREATE TABLE task_checklist_items (
 -- no longer a member of stays, hidden by every read, and shows again when the user is added back.
 CREATE TABLE notifications (
 	username TEXT    NOT NULL REFERENCES users (username),
-	event_id INTEGER NOT NULL REFERENCES task_events (id) ON DELETE CASCADE,
+	event_id INTEGER NOT NULL REFERENCES events (id) ON DELETE CASCADE,
 	PRIMARY KEY (username, event_id) -- also the unread of a user, newest first
 ) STRICT, WITHOUT ROWID;
 
@@ -216,9 +222,3 @@ END;
 CREATE TRIGGER task_comments_search_delete AFTER DELETE ON task_comments BEGIN
 	INSERT INTO comment_search (comment_search, rowid, body) VALUES ('delete', old.id, replace(replace(old.body, 'ё', 'е'), 'Ё', 'Е'));
 END;
-
--- The tags a new database starts with; an admin changes them on /admin/tags.
-INSERT INTO tags (name, color, position, created_at) VALUES
-	('urgent', '#d73a4a', 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),    -- do first
-	('paused', '#fbca04', 2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),    -- stopped for now, will continue
-	('cancelled', '#6a737d', 3, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')); -- closed without doing it

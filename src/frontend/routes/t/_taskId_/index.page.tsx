@@ -1,19 +1,19 @@
 import { Grid, Stack, Text, Title } from "@mantine/core";
-import { notifications } from "@mantine/notifications";
 import { IconCircleCheck } from "@tabler/icons-react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound, rootRouteId, stripSearchParams, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { hasTaskRole } from "#shared/task.ts";
 import { ApiError, api } from "@/api/index.ts";
 import { Markdown } from "@/components/Markdown.tsx";
 import { useActivityOrder } from "./-local/ActivityMenu.tsx";
 import { ComposerFold } from "./-local/ComposerFold.tsx";
+import { pendingRemovals } from "./-local/DoneRemoval.tsx";
 import { TaskActivity } from "./-local/TaskActivity.tsx";
 import { type ChecklistTicks, pendingTicks, TaskChecklist } from "./-local/TaskChecklist.tsx";
 import { TaskProperties } from "./-local/TaskProperties.tsx";
-import { TaskUpdateForm } from "./-local/TaskUpdateForm.tsx";
+import { type CommentEdit, TaskUpdateForm } from "./-local/TaskUpdateForm.tsx";
 import "./task-page.css";
 
 export const Route = createFileRoute("/_auth/_home/t/$taskId")({
@@ -50,10 +50,14 @@ function TaskPage() {
 	const task = taskQuery.data;
 	const currentUser = api.cache.useCurrentUser();
 	const events = useSuspenseQuery(api.queries.listTaskEvents(task.id)).data;
-	const removeDoneMutation = api.mutations.useRemoveRepeatDone(task);
 	const [order, setOrder] = useActivityOrder();
-	// The checklist's unsent ticks: the page shows them and the update form sends them.
+	// The drafts of the update form that start on the page: the checklist's unsent ticks, the dones marked for removal,
+	// and the comment a pencil loaded into the box. The page shows them and the form sends them.
 	const [ticks, setTicks] = useState<ChecklistTicks>({});
+	const [removedDones, setRemovedDones] = useState<number[]>([]);
+	const [commentEdit, setCommentEdit] = useState<CommentEdit | null>(null);
+	// Whether the form's box holds text the user would lose: a pencil asks before it replaces it.
+	const boxDirty = useRef(false);
 	// Showing the events reads them: the user's notifications on the task go, up to the newest event shown. Keyed on
 	// that id, so an event arriving while the page is open is marked too.
 	const markReadMutation = api.mutations.useMarkTaskRead(task.id);
@@ -63,13 +67,10 @@ function TaskPage() {
 	}, [newestEventId, markReadMutation.mutate]);
 	// The page hides what the role cannot do; the API enforces it.
 	const edits = hasTaskRole(currentUser, task, "editor");
-	const removeRepeatDone =
-		edits && task.closedAt === null
-			? (eventId: number) =>
-					removeDoneMutation.mutate(eventId, {
-						onError: (error) => notifications.show({ message: error.message, color: "red" }),
-					})
-			: undefined;
+	const editComment = (number: number, body: string) => {
+		if (boxDirty.current && !window.confirm("Replace the text in the comment box?")) return;
+		setCommentEdit({ number, body });
+	};
 	return (
 		<>
 			{/* A closed task's heading recedes like its row in a list: dimmed, with the check before the title. */}
@@ -93,15 +94,36 @@ function TaskPage() {
 							task={task}
 							composer={
 								edits ? (
-									<ComposerFold open={pendingTicks(task, ticks).length > 0}>
+									<ComposerFold
+										open={
+											pendingTicks(task, ticks).length > 0 ||
+											pendingRemovals(task, removedDones).length > 0 ||
+											commentEdit !== null
+										}
+									>
 										{({ onTouched, onSent }) => (
-											<TaskUpdateForm task={task} ticks={ticks} onTicks={setTicks} onTouched={onTouched} onSent={onSent} />
+											<TaskUpdateForm
+												task={task}
+												ticks={ticks}
+												onTicks={setTicks}
+												removedDones={removedDones}
+												onRemovedDones={setRemovedDones}
+												commentEdit={commentEdit}
+												onCommentEdit={setCommentEdit}
+												onBoxDirty={(dirty) => {
+													boxDirty.current = dirty;
+												}}
+												onTouched={onTouched}
+												onSent={onSent}
+											/>
 										)}
 									</ComposerFold>
 								) : undefined
 							}
 							edits={edits}
-							onRemoveRepeatDone={removeRepeatDone}
+							removals={edits && task.closedAt === null ? { removed: removedDones, onRemoved: setRemovedDones } : undefined}
+							editingComment={commentEdit?.number ?? null}
+							onEditComment={editComment}
 							order={order}
 							onOrder={setOrder}
 							showChanges={changes}

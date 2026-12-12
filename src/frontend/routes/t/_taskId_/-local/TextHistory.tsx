@@ -20,20 +20,17 @@ function versionsOf(events: TaskEvent[], textOf: (event: TaskEvent) => string | 
 
 /** The description's versions: the text the task was created with, then each edit's result. */
 export function bodyVersions(events: TaskEvent[]): Version[] {
-	return versionsOf(events, ({ changes }) =>
-		changes.action === "created" ? changes.body : changes.action === "updated" ? changes.body?.to : undefined,
-	);
+	return versionsOf(events, (event) => (event.kind === "task.created" ? event.changes.body : event.changes.body?.to));
 }
 
 /** A comment's versions, by its number in the task: its text as written, then each edit's result; the first is its author and date. */
 export function commentVersions(events: TaskEvent[], number: number): Version[] {
-	return versionsOf(events, ({ changes }) =>
-		changes.action === "updated" && changes.commentAdded?.number === number
-			? changes.commentAdded.body
-			: changes.action === "commentUpdated" && changes.number === number
-				? changes.body.to
-				: undefined,
-	);
+	return versionsOf(events, (event) => {
+		if (event.kind !== "task.updated") return undefined;
+		const { commentAdded, commentEdited } = event.changes;
+		if (commentAdded?.number === number) return commentAdded.body;
+		return commentEdited?.number === number ? commentEdited.body.to : undefined;
+	});
 }
 
 type Props = { versions: Version[]; title: string; text: string; emptyText: string };

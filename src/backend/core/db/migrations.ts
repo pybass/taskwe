@@ -76,24 +76,27 @@ const v1: Migration = (db) => {
 
 		CREATE TABLE tags (
 			name       TEXT    NOT NULL PRIMARY KEY,
-			color      TEXT    NOT NULL,
+			color      TEXT,
 			position   INTEGER NOT NULL,
 			created_at TEXT    NOT NULL
 		) STRICT, WITHOUT ROWID;
 
-		CREATE TABLE task_events (
+		CREATE TABLE events (
 			id         INTEGER PRIMARY KEY AUTOINCREMENT,
-			task_id    INTEGER NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
-			actor      TEXT    NOT NULL REFERENCES users (username),
+			kind       TEXT    NOT NULL,
+			task_id    INTEGER REFERENCES tasks (id) ON DELETE CASCADE,
+			actor      TEXT    NOT NULL,
 			changes    TEXT    NOT NULL CHECK (json_valid(changes) AND json_type(changes) = 'object'),
-			created_at TEXT    NOT NULL
+			created_at TEXT    NOT NULL,
+			CHECK ((task_id IS NOT NULL) = (kind LIKE 'task.%'))
 		) STRICT;
 
-		CREATE INDEX task_events_task ON task_events (task_id, id);
-		CREATE INDEX task_events_time ON task_events (created_at, id);
+		CREATE INDEX events_task ON events (task_id, id);
+		CREATE INDEX events_kind ON events (kind, id);
+		CREATE INDEX events_time ON events (created_at, id);
 
 		CREATE TABLE task_dones (
-			event_id INTEGER PRIMARY KEY REFERENCES task_events (id),
+			event_id INTEGER PRIMARY KEY REFERENCES events (id),
 			task_id  INTEGER NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
 			done_at  TEXT    NOT NULL,
 			actor    TEXT    NOT NULL REFERENCES users (username)
@@ -101,9 +104,17 @@ const v1: Migration = (db) => {
 
 		CREATE INDEX task_dones_task ON task_dones (task_id, event_id DESC);
 
+		CREATE TABLE task_checklist_items (
+			task_id  INTEGER NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
+			text     TEXT    NOT NULL,
+			position INTEGER NOT NULL,
+			checked  INTEGER NOT NULL CHECK (checked IN (0, 1)),
+			PRIMARY KEY (task_id, text)
+		) STRICT, WITHOUT ROWID;
+
 		CREATE TABLE notifications (
 			username TEXT    NOT NULL REFERENCES users (username),
-			event_id INTEGER NOT NULL REFERENCES task_events (id) ON DELETE CASCADE,
+			event_id INTEGER NOT NULL REFERENCES events (id) ON DELETE CASCADE,
 			PRIMARY KEY (username, event_id)
 		) STRICT, WITHOUT ROWID;
 
@@ -148,56 +159,6 @@ const v1: Migration = (db) => {
 		CREATE TRIGGER task_comments_search_delete AFTER DELETE ON task_comments BEGIN
 			INSERT INTO comment_search (comment_search, rowid, body) VALUES ('delete', old.id, replace(replace(old.body, 'ё', 'е'), 'Ё', 'Е'));
 		END;
-
-		INSERT INTO tags (name, color, position, created_at) VALUES
-			('urgent', '#d73a4a', 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-			('paused', '#fbca04', 2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-			('cancelled', '#6a737d', 3, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
-	`);
-};
-
-// Schema v2: the checklist of a task.
-const v2: Migration = (db) => {
-	db.run(`
-		CREATE TABLE task_checklist_items (
-			task_id  INTEGER NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
-			text     TEXT    NOT NULL,
-			position INTEGER NOT NULL,
-			checked  INTEGER NOT NULL CHECK (checked IN (0, 1)),
-			PRIMARY KEY (task_id, text)
-		) STRICT, WITHOUT ROWID;
-	`);
-};
-
-// Schema v3: a tag's color is optional. SQLite cannot drop a NOT NULL, so the table is rebuilt; every tag keeps its color.
-const v3: Migration = (db) => {
-	db.run(`
-		CREATE TABLE tags_new (
-			name       TEXT    NOT NULL PRIMARY KEY,
-			color      TEXT,
-			position   INTEGER NOT NULL,
-			created_at TEXT    NOT NULL
-		) STRICT, WITHOUT ROWID;
-
-		INSERT INTO tags_new (name, color, position, created_at) SELECT name, color, position, created_at FROM tags;
-		DROP TABLE tags;
-		ALTER TABLE tags_new RENAME TO tags;
-	`);
-};
-
-// Schema v4: a tick is part of the one update of a task, so the events of the separate tick write become "updated"
-// events that tick or untick the one item. The tables do not change.
-const v4: Migration = (db) => {
-	db.run(`
-		UPDATE task_events SET changes = json_object(
-			'action', 'updated',
-			'checklist', json_object(
-				'added', json_array(), 'edited', json_array(), 'removed', json_array(),
-				CASE WHEN json_extract(changes, '$.checked') THEN 'checked' ELSE 'unchecked' END,
-				json_array(json_extract(changes, '$.text'))
-			)
-		)
-		WHERE json_extract(changes, '$.action') = 'checklistItemToggled';
 	`);
 };
 
@@ -206,7 +167,7 @@ const v4: Migration = (db) => {
  * and each one commits together with its version bump. A new database runs schema.sql instead and starts at
  * `SCHEMA_VERSION`. A schema change is a new migration appended here and the same change in schema.sql.
  */
-export const MIGRATIONS: readonly Migration[] = [v1, v2, v3, v4];
+export const MIGRATIONS: readonly Migration[] = [v1];
 
 /** The schema version this build makes and reads: the `PRAGMA user_version` of a current database. */
 export const SCHEMA_VERSION = MIGRATIONS.length;

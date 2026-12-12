@@ -142,8 +142,8 @@ file is the source of truth.
 | `src/shared/user.ts`             | A user, the login body, the create body, and the setup of the first admin.                           |
 | `src/shared/tag.ts`              | A tag, the bodies that create and change tags, and the order both sides show.                        |
 | `src/shared/task.ts`             | A task, its members, repeat, and checklist, the role check, the task routes' bodies and queries.     |
-| `src/shared/comment.ts`          | A comment and the bodies that add and edit one.                                                      |
-| `src/shared/event.ts`            | An event of a task and the changes each write records.                                               |
+| `src/shared/comment.ts`          | A comment on a task, and who adds and edits one.                                                     |
+| `src/shared/event.ts`            | Every event, what each kind records, what is not recorded, and the rebuild rule.                     |
 | `src/shared/search.ts`           | A text search over the tasks: the query, what a word matches, and the ranked results.                |
 | `src/shared/notification.ts`     | The unread notifications of a user and the bodies that clear them.                                   |
 | `src/shared/push.ts`             | Web Push on one device: the server's key, a device's push address, and what a push carries.          |

@@ -24,11 +24,6 @@ export function createTaskRoutes(api: Api) {
 		"/api/tasks/:taskId/mention": {
 			GET: withToken((token, req) => Response.json(api.getTaskMention(token, parseId(req.params.taskId)))),
 		},
-		"/api/tasks/:taskId/repeat/dones/:eventId": {
-			DELETE: withToken((token, req) =>
-				Response.json(api.removeRepeatDone(token, parseId(req.params.taskId), parseId(req.params.eventId, "done id"))),
-			),
-		},
 		"/api/tasks/:taskId/read": {
 			POST: withToken(async (token, req) => {
 				const { upToEventId } = await readJson(req, MarkTaskRead);

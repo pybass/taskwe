@@ -3,6 +3,7 @@ import {
 	IconBell,
 	IconChevronDown,
 	IconDatabase,
+	IconHistory,
 	IconKey,
 	IconLogout,
 	IconPlus,
@@ -153,6 +154,9 @@ export function Header({ user, unread }: { user: User; unread: number }) {
 								</Menu.Item>
 								<Menu.Item component={Link} to="/admin/backups" leftSection={<IconDatabase size={16} />}>
 									Backups
+								</Menu.Item>
+								<Menu.Item component={Link} to="/admin/events" leftSection={<IconHistory size={16} />}>
+									Events
 								</Menu.Item>
 								<Menu.Divider />
 							</>

@@ -4,7 +4,7 @@ import type { Task } from "#shared/task.ts";
 import { ChangeSentence } from "@/components/ChangeSentence.tsx";
 import { Username } from "@/components/Username.tsx";
 import { formatShortDate } from "@/utils/format.ts";
-import { RemoveDoneButton } from "./RemoveDoneButton.tsx";
+import { DoneRemoval, type DoneRemovals, isRemovalPending } from "./DoneRemoval.tsx";
 import { bodyVersions, commentVersions, TextHistoryLink } from "./TextHistory.tsx";
 
 type Props = {
@@ -14,19 +14,14 @@ type Props = {
 	/** The whole activity: an edit's words open the versions of the text it changed. */
 	events: TaskEvent[];
 	/** With it, a done that the task still holds gets a trash icon; without, the dones are read-only. */
-	onRemoveRepeatDone?: (eventId: number) => void;
+	removals?: DoneRemovals;
 };
 
-/** A change as a log line: dim, the actor, what changed, and the date, at the size of the line around it. */
-export function ChangeEntry({ event, task, events, onRemoveRepeatDone }: Props) {
-	const { changes } = event;
-	// A done the task still holds can be removed; one already removed is history. A done is keyed by its event.
-	const removableDone =
-		changes.action === "updated" &&
-		changes.repeatDoneRecorded !== undefined &&
-		task.repeatDones.some((done) => done.eventId === event.id);
+/** A change as a log line: dim, the actor, what changed, and the date, at the size of the line around it; orange while its done is marked for removal. */
+export function ChangeEntry({ event, task, events, removals }: Props) {
+	const editedComment = event.kind === "task.updated" ? event.changes.commentEdited : undefined;
 	return (
-		<Text inherit c="dimmed">
+		<Text inherit c={isRemovalPending(task, event, removals) ? "orange.8" : "dimmed"}>
 			<Username username={event.actor} />{" "}
 			<ChangeSentence
 				event={event}
@@ -40,7 +35,7 @@ export function ChangeEntry({ event, task, events, onRemoveRepeatDone }: Props) 
 						/>
 					) : (
 						<TextHistoryLink
-							versions={changes.action === "commentUpdated" ? commentVersions(events, changes.number) : []}
+							versions={editedComment === undefined ? [] : commentVersions(events, editedComment.number)}
 							title="Comment history"
 							text={text}
 							emptyText=""
@@ -49,7 +44,7 @@ export function ChangeEntry({ event, task, events, onRemoveRepeatDone }: Props) 
 				}
 			/>{" "}
 			· {formatShortDate(event.createdAt)}
-			{removableDone && onRemoveRepeatDone !== undefined && <RemoveDoneButton event={event} onRemove={onRemoveRepeatDone} />}
+			<DoneRemoval event={event} task={task} removals={removals} />
 		</Text>
 	);
 }

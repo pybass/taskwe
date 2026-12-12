@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import { Backup, SchemaDifferences } from "#shared/backup.ts";
-import { ActivityEntry, TaskEvent } from "#shared/event.ts";
+import { ActivityEntry, AdminEvent, TaskEvent } from "#shared/event.ts";
 import { UnreadCount } from "#shared/notification.ts";
 import { PushConfig } from "#shared/push.ts";
 import { SearchPage, type SearchQuery } from "#shared/search.ts";
@@ -172,6 +172,14 @@ export function listBackups() {
 	return queryOptions({
 		queryKey: ["admin", "backups"],
 		queryFn: async () => z.array(Backup).parse(await httpClient.get("/api/admin/backups")),
+	});
+}
+
+/** The events of the tags, the users, and the restores, newest first; admin only. */
+export function listAdminEvents() {
+	return queryOptions({
+		queryKey: ["admin", "events"],
+		queryFn: async () => z.array(AdminEvent).parse(await httpClient.get("/api/admin/events")),
 	});
 }
 

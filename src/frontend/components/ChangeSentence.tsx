@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from "react";
-import type { TaskEvent } from "#shared/event.ts";
+import type { AdminEvent, Event } from "#shared/event.ts";
 import type { TaskMember } from "#shared/task.ts";
 import { formatRepeat, formatShortDate } from "@/utils/format.ts";
 import { DueDate } from "./DueDate.tsx";
@@ -7,7 +7,7 @@ import { TagMarks } from "./TagMarks.tsx";
 import { Username } from "./Username.tsx";
 
 /** The two edits whose versions a page may be able to show. */
-type TextEditKey = "body" | "commentUpdated";
+type TextEditKey = "body" | "commentEdited";
 
 type Part = { key: string; node: ReactNode };
 
@@ -133,21 +133,108 @@ function membersChange(from: TaskMember[], to: TaskMember[]): Part[] {
 	return parts;
 }
 
+/** "#name", a tag as every page shows it, for a sentence. */
+function tagMark(name: string): ReactNode {
+	return <TagMarks tags={[name]} />;
+}
+
+/** The pieces of an event of a tag, a user, or a restore. */
+function describeAdmin(event: AdminEvent): Part[] {
+	switch (event.kind) {
+		case "tag.created":
+			return [{ key: "tag", node: <>created the tag {tagMark(event.changes.name)}</> }];
+		case "tag.updated": {
+			const { tag, name, color, position } = event.changes;
+			const current = name?.to ?? tag;
+			const parts: Part[] = [];
+			if (name !== undefined)
+				parts.push({
+					key: "name",
+					node: (
+						<>
+							renamed the tag {name.from} to {tagMark(name.to)}
+						</>
+					),
+				});
+			if (color !== undefined) {
+				parts.push({
+					key: "color",
+					node: color.to === null ? <>took the color off {tagMark(current)}</> : <>recolored {tagMark(current)}</>,
+				});
+			}
+			if (position !== undefined) {
+				parts.push({
+					key: "position",
+					node: (
+						<>
+							moved {tagMark(current)} from position {position.from} to {position.to}
+						</>
+					),
+				});
+			}
+			return parts;
+		}
+		case "tag.deleted":
+			return [{ key: "tag", node: <>deleted the tag {event.changes.tag}</> }];
+		case "user.created":
+			return [
+				{
+					key: "user",
+					node:
+						event.changes.username === event.actor ? (
+							"set up the app as its first admin"
+						) : (
+							<>
+								added the user <Username username={event.changes.username} />
+								{event.changes.isAdmin && " as an admin"}
+							</>
+						),
+				},
+			];
+		case "user.updated":
+			return [
+				{
+					key: "user",
+					node: event.changes.isAdmin.to ? (
+						<>
+							made <Username username={event.changes.username} /> an admin
+						</>
+					) : (
+						<>
+							took the admin flag from <Username username={event.changes.username} />
+						</>
+					),
+				},
+			];
+		case "user.passwordChanged":
+			return [
+				{
+					key: "user",
+					node:
+						event.changes.username === event.actor ? (
+							"changed their password"
+						) : (
+							<>
+								set the password of <Username username={event.changes.username} />
+							</>
+						),
+				},
+			];
+		case "backup.restored":
+			return [{ key: "backup", node: <>restored the backup {event.changes.file}</> }];
+	}
+}
+
 /**
- * The pieces of the sentence, one per change, in the order of the action's keys in `TaskChanges`. A comment is
+ * The pieces of the sentence, one per change, in the order of the keys in the event's `changes`. A comment is
  * "commented" unless `comment` is false, where the page shows the text itself. With `brief` a creation is only
  * "created the task", without what was set with it.
  */
-function describe(
-	event: TaskEvent,
-	link: (key: TextEditKey, text: string) => ReactNode,
-	comment: boolean,
-	brief: boolean,
-): Part[] {
-	const { changes } = event;
+function describe(event: Event, link: (key: TextEditKey, text: string) => ReactNode, comment: boolean, brief: boolean): Part[] {
 	const parts: Part[] = [];
-	switch (changes.action) {
-		case "created": {
+	switch (event.kind) {
+		case "task.created": {
+			const { changes } = event;
 			parts.push({ key: "created", node: "created the task" });
 			if (brief) break;
 			// The author is always a member of a new task: only the others are news.
@@ -177,14 +264,27 @@ function describe(
 			if (changes.repeatDays !== null) {
 				parts.push({ key: "repeatDays", node: `set it to repeat ${formatRepeat(changes.repeatDays)}` });
 			}
-			if (changes.checklist !== undefined && changes.checklist.length > 0) {
+			if (changes.checklist.length > 0) {
 				parts.push({ key: "checklist", node: <>made a checklist of {quoted(changes.checklist)}</> });
 			}
 			break;
 		}
-		case "updated": {
-			const { closedAt, title, body, members, assignee, dueDate, tags, repeatDays, checklist, repeatDoneRecorded, commentAdded } =
-				changes;
+		case "task.updated": {
+			const {
+				closedAt,
+				title,
+				body,
+				members,
+				assignee,
+				dueDate,
+				tags,
+				repeatDays,
+				checklist,
+				repeatDonesRemoved,
+				repeatDoneRecorded,
+				commentAdded,
+				commentEdited,
+			} = event.changes;
 			if (closedAt !== undefined)
 				parts.push({ key: "closedAt", node: closedAt.to !== null ? "closed the task" : "reopened the task" });
 			if (title !== undefined) {
@@ -256,29 +356,35 @@ function describe(
 				}
 			}
 			if (checklist !== undefined) parts.push(...checklistChange(checklist));
+			if (repeatDonesRemoved !== undefined) {
+				parts.push({
+					key: "repeatDonesRemoved",
+					node: (
+						<>
+							removed the{" "}
+							{repeatDonesRemoved.map((done, index) => (
+								<Fragment key={done.eventId}>
+									{index > 0 && ", "}
+									done of {formatShortDate(done.doneAt)} by <Username username={done.actor} />
+								</Fragment>
+							))}
+						</>
+					),
+				});
+			}
 			if (repeatDoneRecorded !== undefined) parts.push({ key: "repeatDoneRecorded", node: "marked it done" });
 			if (commentAdded !== undefined && comment) parts.push({ key: "commentAdded", node: "commented" });
+			if (commentEdited !== undefined) parts.push({ key: "commentEdited", node: link("commentEdited", "edited a comment") });
 			break;
 		}
-		case "repeatDoneRemoved":
-			parts.push({
-				key: "repeatDoneRemoved",
-				node: (
-					<>
-						removed the done of {formatShortDate(changes.done.doneAt)} by <Username username={changes.done.actor} />
-					</>
-				),
-			});
-			break;
-		case "commentUpdated":
-			parts.push({ key: "commentUpdated", node: link("commentUpdated", "edited a comment") });
-			break;
+		default:
+			parts.push(...describeAdmin(event));
 	}
 	return parts;
 }
 
 type Props = {
-	event: TaskEvent;
+	event: Event;
 	/** Wraps the words of an edit whose versions the page can show; plain text without it. */
 	link?: (key: TextEditKey, text: string) => ReactNode;
 	/** Whether a comment the write added is named as "commented"; false where the comment itself follows. */
@@ -289,7 +395,8 @@ type Props = {
 
 /**
  * What an event changed, as the words after the actor's name: one piece per change, joined with commas and "and".
- * Nothing for a write whose only change is a comment left out.
+ * Nothing for a write whose only change is a comment left out. An event of a tag, a user, or a restore reads the same
+ * way, for the admin's events page.
  */
 export function ChangeSentence({ event, link = (_key, text) => text, comment = true, brief = false }: Props) {
 	const parts = describe(event, link, comment, brief);

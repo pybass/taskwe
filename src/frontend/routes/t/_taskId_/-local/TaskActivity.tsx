@@ -8,6 +8,7 @@ import { api } from "@/api/index.ts";
 import { ActivityMenu, isComment, type Order } from "./ActivityMenu.tsx";
 import { ChangeEntry } from "./ChangeEntry.tsx";
 import { CommentEntry } from "./CommentEntry.tsx";
+import type { DoneRemovals } from "./DoneRemoval.tsx";
 import "./task-activity.css";
 
 /** A comment on its own, or the changes between two comments as one run, so they sit close together. */
@@ -31,7 +32,11 @@ type Props = {
 	/** Whether the current user is an editor or a manager of the task. */
 	edits: boolean;
 	/** With it, a done that the task still holds gets a trash icon; without, the dones are read-only. */
-	onRemoveRepeatDone?: (eventId: number) => void;
+	removals?: DoneRemovals;
+	/** The number of the comment the update form edits now, or null. */
+	editingComment: number | null;
+	/** A comment's pencil: load its number and current text into the update form. */
+	onEditComment: (number: number, body: string) => void;
 	/** The order is a reading habit the page keeps in the browser; the filter is a view of this task, kept in the URL. */
 	order: Order;
 	onOrder: (value: Order) => void;
@@ -47,12 +52,23 @@ type Props = {
  * at the top. By default only the comments show, whole with what else their write changed, and the menu says how many
  * changes that hides.
  */
-export function TaskActivity({ task, composer, edits, onRemoveRepeatDone, order, onOrder, showChanges, onShowChanges }: Props) {
+export function TaskActivity({
+	task,
+	composer,
+	edits,
+	removals,
+	editingComment,
+	onEditComment,
+	order,
+	onOrder,
+	showChanges,
+	onShowChanges,
+}: Props) {
 	const events = useSuspenseQuery(api.queries.listTaskEvents(task.id)).data;
 	const comments = events.filter(isComment);
 	const shown = showChanges ? [...events] : comments;
 	if (order === "newest") shown.reverse();
-	const entryProps = { task, events, onRemoveRepeatDone };
+	const entryProps = { task, events, removals };
 	// What the activity shows, for the line above it: "3 comments, newest first", the changes counted when shown.
 	const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 	const counted = comments.length > 0 ? [count(comments.length, "comment")] : [];
@@ -68,7 +84,14 @@ export function TaskActivity({ task, composer, edits, onRemoveRepeatDone, order,
 			</Group>
 			{toRuns(shown).map((run) =>
 				run.kind === "comment" ? (
-					<CommentEntry key={run.event.id} event={run.event} edits={edits} {...entryProps} />
+					<CommentEntry
+						key={run.event.id}
+						event={run.event}
+						edits={edits}
+						editingComment={editingComment}
+						onEditComment={onEditComment}
+						{...entryProps}
+					/>
 				) : (
 					<Stack key={run.events[0]?.id} gap={4}>
 						{run.events.map((event) => (

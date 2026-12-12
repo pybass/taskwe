@@ -5,7 +5,7 @@ import { ACTIVITY_COLUMNS, ActivityRow } from "../event/models.ts";
 import { READABLE_TASKS } from "../task/models.ts";
 
 /** The unread rows of `$username` with their event and task `t`, over the tasks the user is a member of now. */
-const UNREAD_FROM = `FROM notifications n JOIN task_events ON task_events.id = n.event_id JOIN tasks t ON t.id = task_events.task_id
+const UNREAD_FROM = `FROM notifications n JOIN events ON events.id = n.event_id JOIN tasks t ON t.id = events.task_id
 	WHERE n.username = $username AND t.id IN (${READABLE_TASKS})`;
 
 /** Owner of the `notifications` table: one row per user and event while unread. The rules are in notification.ts. */
@@ -38,7 +38,7 @@ export class NotificationService {
 		this.core.db
 			.query(
 				`DELETE FROM notifications WHERE username = $username
-				AND event_id IN (SELECT id FROM task_events WHERE task_id = $taskId AND id <= $upToEventId)`,
+				AND event_id IN (SELECT id FROM events WHERE task_id = $taskId AND id <= $upToEventId)`,
 			)
 			.run({ username, taskId, upToEventId });
 	}

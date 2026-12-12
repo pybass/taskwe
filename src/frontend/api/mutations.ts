@@ -1,6 +1,5 @@
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Backup, type BackupRename, type BackupUpload } from "#shared/backup.ts";
-import { Comment, type CommentPatch } from "#shared/comment.ts";
 import type { MarkTaskRead } from "#shared/notification.ts";
 import type { PushDevice } from "#shared/push.ts";
 import { type NewTag, Tag, type TagPatch } from "#shared/tag.ts";
@@ -186,26 +185,6 @@ export function useSetPushEnabled(vapidPublicKey: string) {
 			if (result !== "granted") throw new Error("Notifications are blocked for this app in the browser's settings.");
 			await httpClient.put("/api/push/subscription", await subscribeToPush(vapidPublicKey));
 		},
-	});
-}
-
-/** Removes one done of the task's repeat, by the id of the event that recorded it; the task's `updatedAt` moves. */
-export function useRemoveRepeatDone(task: Task) {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: async (eventId: number): Promise<Task> =>
-			Task.parse(await httpClient.delete(`/api/tasks/${task.id}/repeat/dones/${eventId}`)),
-		onSuccess: () => invalidateTaskQueries(queryClient),
-	});
-}
-
-/** Replaces the text of comment `number` of the task; the task's `updatedAt` moves, so its queries go stale like on a task write. */
-export function useUpdateComment(taskId: number, number: number) {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: async (patch: CommentPatch): Promise<Comment> =>
-			Comment.parse(await httpClient.patch(`/api/tasks/${taskId}/comments/${number}`, patch)),
-		onSuccess: () => invalidateTaskQueries(queryClient),
 	});
 }
 

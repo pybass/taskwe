@@ -1,32 +1,31 @@
 import { generateKeyPairSync } from "node:crypto";
 import { sendNotification, WebPushError } from "web-push";
 import { z } from "zod";
-import type { TaskChanges } from "#shared/event.ts";
 import type { PushPayload } from "#shared/push.ts";
 import type { Core } from "../../core.ts";
+import type { NewTaskEvent } from "../event/service.ts";
 
-/** The body of a push, after the actor's name; the writes that notify nobody get the last line and never reach here. */
-function describe(changes: TaskChanges): string {
-	switch (changes.action) {
-		case "created":
-			return "created the task";
-		case "updated":
-			if (changes.commentAdded !== undefined) {
-				// An excerpt: a push service refuses a payload over 4 KB, and a comment may hold 10,000 characters.
-				const body = changes.commentAdded.body;
-				return `commented: ${body.length > 100 ? `${body.slice(0, 100)}…` : body}`;
-			}
-			if (changes.closedAt !== undefined) return changes.closedAt.to === null ? "reopened the task" : "closed the task";
-			if (changes.repeatDoneRecorded === true) return "marked the task done";
-			if (changes.members !== undefined) return "shared the task";
-			if (changes.checklist?.checked !== undefined) {
-				const checked = changes.checklist.checked;
-				return checked.length === 1 ? `checked "${checked[0]}"` : `checked ${checked.length} items`;
-			}
-			return "updated the task";
-		default:
-			return "changed the task";
+/** The body of a push, after the actor's name. */
+function describe(event: NewTaskEvent): string {
+	if (event.kind === "task.created") return "created the task";
+	const { changes } = event;
+	if (changes.commentAdded !== undefined) {
+		// An excerpt: a push service refuses a payload over 4 KB, and a comment may hold 10,000 characters.
+		const body = changes.commentAdded.body;
+		return `commented: ${body.length > 100 ? `${body.slice(0, 100)}…` : body}`;
 	}
+	if (changes.closedAt !== undefined) return changes.closedAt.to === null ? "reopened the task" : "closed the task";
+	if (changes.repeatDoneRecorded === true) return "marked the task done";
+	if (changes.members !== undefined) return "shared the task";
+	if (changes.checklist?.checked !== undefined) {
+		const checked = changes.checklist.checked;
+		return checked.length === 1 ? `checked "${checked[0]}"` : `checked ${checked.length} items`;
+	}
+	// Named only when the write did nothing else.
+	const only = Object.keys(changes).length === 1;
+	if (only && changes.repeatDonesRemoved !== undefined) return "removed a done";
+	if (only && changes.commentEdited !== undefined) return "edited a comment";
+	return "updated the task";
 }
 
 /** Owner of the `settings` keys `vapid_public_key` and `vapid_private_key`, and the one caller of the push services. The rules are in push.ts. */
@@ -64,15 +63,16 @@ export class PushService {
 	}
 
 	/**
-	 * Send the write of `changes` on task `taskId` by `actor` to every subscribed device of each of `usernames`, the
-	 * users the write notified. Call after the transaction committed, without awaiting: the task row and the unread
-	 * rows are read at once, and the sends run on their own. Never rejects: a failed push is logged, since the write
-	 * is done and nobody waits for the push, and a 404 or 410 forgets the subscription.
+	 * Send the task write `event` to every subscribed device of each of `usernames`, the users the write notified. Call
+	 * after the transaction committed, without awaiting: the task row and the unread rows are read at once, and the
+	 * sends run on their own. Never rejects: a failed push is logged, since the write is done and nobody waits for the
+	 * push, and a 404 or 410 forgets the subscription.
 	 */
-	async sendTaskPush(actor: string, taskId: number, changes: TaskChanges, usernames: string[]): Promise<void> {
+	async sendTaskPush(event: NewTaskEvent, usernames: string[]): Promise<void> {
 		if (usernames.length === 0) return;
+		const { taskId } = event;
 		const title = `#${taskId} ${this.core.services.task.getTask(taskId).title}`;
-		const body = `${actor} ${describe(changes)}`;
+		const body = `${event.actor} ${describe(event)}`;
 		const vapidDetails = { subject: this.core.siteUrl, ...this.getVapidKeys() };
 		const sends = usernames.flatMap((username) => {
 			const subscriptions = this.core.services.session.listPushSubscriptions(username);

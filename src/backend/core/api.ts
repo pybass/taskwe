@@ -1,8 +1,7 @@
 // Reference file: the contract of every operation, for a web route, a CLI, or a script that acts for a user.
 
 import type { Backup, SchemaDifferences } from "#shared/backup.ts";
-import type { Comment, CommentPatch } from "#shared/comment.ts";
-import type { ActivityEntry, TaskEvent } from "#shared/event.ts";
+import type { ActivityEntry, AdminEvent, TaskEvent } from "#shared/event.ts";
 import type { UnreadCount } from "#shared/notification.ts";
 import type { PushConfig, PushDevice } from "#shared/push.ts";
 import type { SearchPage, SearchQuery } from "#shared/search.ts";
@@ -41,11 +40,12 @@ import { ForbiddenError, InvalidOperationError, NotFoundError, UnauthorizedError
  *   404, and 400.
  * - A body arrives parsed by its schema in src/shared, which owns the format, length, and default rules; Api does not
  *   check them again.
- * - A write is one transaction: an error leaves nothing behind. Every write to a task, its members, its tags, or its
- *   comments moves the task's `updatedAt` to the write's time, unless a method says otherwise, and records one event
- *   with the user as actor (`TaskChanges` in event.ts says what each write records), and an unread notification for
- *   each user the body's `notify` names, then sends each of them a push per subscribed device, push.ts, without
- *   waiting for it. Every method is synchronous and returns the record as it is after the write.
+ * - A write is one transaction: an error leaves nothing behind. Every write of data records one event with the user
+ *   as actor, `Event` in event.ts, which says what each kind records and lists the writes that record none. A user
+ *   changes a task only through `createTask` and `updateTask`: each moves the task's `updatedAt` to the write's time,
+ *   and records an unread notification for each user the body's `notify` names, then sends each of them a push per
+ *   subscribed device, push.ts, without waiting for it. No other write notifies anyone. Every method is synchronous
+ *   and returns the record as it is after the write.
  */
 export class Api {
 	constructor(private readonly core: Core) {}
@@ -77,13 +77,14 @@ export class Api {
 	}
 
 	/**
-	 * Create the first user, an admin, and start their session: the answer is as `login`'s. Anyone may call, but only
-	 * while the database has no user; after that it is an InvalidOperationError. Whoever calls first on a fresh server
-	 * becomes its admin.
+	 * Create the first user, an admin, and start their session: the answer is as `login`'s. The creation is recorded as
+	 * an event by the new admin. Nothing else is created: the tag list starts empty. Anyone may call, but only while the
+	 * database has no user; after that it is an InvalidOperationError. Whoever calls first on a fresh server becomes its
+	 * admin.
 	 */
 	setup(input: Setup): { user: User; token: string } {
 		if (!this.core.services.user.isEmpty()) throw new InvalidOperationError("The app is set up already: log in");
-		const user = this.core.services.user.createUser({ ...input, isAdmin: true });
+		const user = this.core.services.user.createUser(input.username, { ...input, isAdmin: true });
 		return { user, token: this.core.services.session.createSession(user.username) };
 	}
 
@@ -101,19 +102,18 @@ export class Api {
 	 * InvalidOperationError. The new user is a member of no task.
 	 */
 	createUser(token: string, input: NewUser): User {
-		this.ensureAdmin(token);
-		return this.core.services.user.createUser(input);
+		return this.core.services.user.createUser(this.ensureAdmin(token).username, input);
 	}
 
 	/**
 	 * Set the admin flag of user `username`. Admin only. An unknown username is a NotFoundError. An admin cannot clear
 	 * their own flag: InvalidOperationError. So every clear is done by another admin, who stays one, and the app always
-	 * keeps at least one admin.
+	 * keeps at least one admin. The flag the user has already succeeds and records no event.
 	 */
 	setAdmin(token: string, username: string, isAdmin: boolean): User {
 		const user = this.ensureAdmin(token);
 		if (username === user.username && !isAdmin) throw new InvalidOperationError("You cannot clear your own admin flag");
-		return this.core.services.user.setAdmin(username, isAdmin);
+		return this.core.services.user.setAdmin(user.username, username, isAdmin);
 	}
 
 	/**
@@ -126,7 +126,7 @@ export class Api {
 		if (!this.core.services.user.checkPassword(user.username, input.currentPassword)) {
 			throw new InvalidOperationError("The current password is wrong");
 		}
-		this.core.services.user.setPassword(user.username, input.password, token);
+		this.core.services.user.setPassword(user.username, user.username, input.password, token);
 	}
 
 	/**
@@ -135,13 +135,13 @@ export class Api {
 	 * keeps the session behind `token`.
 	 */
 	setPassword(token: string, username: string, password: string): void {
-		this.ensureAdmin(token);
-		this.core.services.user.setPassword(username, password, token);
+		this.core.services.user.setPassword(this.ensureAdmin(token).username, username, password, token);
 	}
 
 	// --- Tags ---
 	// One list for every user. A task carries its tags as names and keeps them after a delete; the list gives them a
 	// color and a place, and a name the list does not have shows in grey. A rename follows on the tasks, no `updatedAt`.
+	// Every write records its event, `AdminEvent` in event.ts, and notifies nobody.
 
 	/** Every tag, by position, then name. Any user may call: every tag name shows to every user. */
 	listTags(token: string): Tag[] {
@@ -154,27 +154,26 @@ export class Api {
 	 * task that carries the name shows this tag from now on, a name in grey included.
 	 */
 	createTag(token: string, input: NewTag): Tag {
-		this.ensureAdmin(token);
-		return this.core.services.tag.createTag(input);
+		return this.core.services.tag.createTag(this.ensureAdmin(token).username, input);
 	}
 
 	/**
 	 * Change the given fields of the tag named `name`, exact match; the rest stay. Admin only. An unknown name is a
 	 * NotFoundError; a name another tag has an InvalidOperationError. A rename renames the tag on every task that
-	 * carries it, in the same write; their `updatedAt` does not move and no event is written.
+	 * carries it, in the same write, under the tag's own event: the tasks get no event and their `updatedAt` does not
+	 * move. A patch that changes nothing succeeds and records no event.
 	 */
 	updateTag(token: string, name: string, patch: TagPatch): Tag {
-		this.ensureAdmin(token);
-		return this.core.services.tag.updateTag(name, patch);
+		return this.core.services.tag.updateTag(this.ensureAdmin(token).username, name, patch);
 	}
 
 	/**
 	 * Delete the tag named `name`, exact match. Admin only. An unknown name is a NotFoundError. The tasks keep the name,
-	 * in grey from now on, untouched: no `updatedAt` change, no event; a tag of that name created later takes them back.
+	 * in grey from now on, untouched: no `updatedAt` change, no task event; a tag of that name created later takes them
+	 * back.
 	 */
 	deleteTag(token: string, name: string): void {
-		this.ensureAdmin(token);
-		this.core.services.tag.deleteTag(name);
+		this.core.services.tag.deleteTag(this.ensureAdmin(token).username, name);
 	}
 
 	// --- Tasks ---
@@ -246,8 +245,12 @@ export class Api {
 	 * date and the repeat included; `closed: false` clears it; a task already so is an InvalidOperationError.
 	 * `recordRepeatDone` puts a done by the user, at the write's time, first in `repeatDones`, keyed by the event of
 	 * this write, and takes `dueDate` as the next due day; a closed task or one that does not repeat is an
-	 * InvalidOperationError. `comment` adds a comment by the user at the write's time, after the changes, with the
-	 * task's next number. `checklist` ticks, unticks, adds, renames, removes, and reorders items on the list the task has
+	 * InvalidOperationError. `removeRepeatDones` takes mistaken dones off, by anyone who may write, not only the doer;
+	 * the due date stays unless `dueDate` moves it: a closed task is an InvalidOperationError, a done the task does not
+	 * hold a NotFoundError. `comment` adds a comment by the user at the write's time, after the changes, with the
+	 * task's next number. `editComment` replaces the text of a comment: only its author, so a manager who is not the
+	 * author gets a ForbiddenError; an unknown number is a NotFoundError; the same text as now changes nothing; allowed
+	 * on a closed task. `checklist` ticks, unticks, adds, renames, removes, and reorders items on the list the task has
 	 * at the write, see `TaskPatch`: a renamed item the task does not have is a NotFoundError, and a list with two items
 	 * of one text an InvalidOperationError. A patch that changes nothing and adds no comment is an InvalidOperationError, whatever
 	 * `notify` holds; `updatedAt` moves on every write. `notify` follows the rule of `createTask`, against the members
@@ -256,17 +259,12 @@ export class Api {
 	updateTask(token: string, taskId: number, patch: TaskPatch): Task {
 		const { user, task } = this.ensureTaskAccess(token, taskId, "editor");
 		if (patch.members !== undefined && !sameMembers(patch.members, task.members)) this.ensureRole(user, task, "manager");
+		// After the role: a 404 before it would tell anyone how many comments the task has.
+		if (patch.editComment !== undefined) {
+			const comment = this.core.services.comment.getComment(taskId, patch.editComment.number);
+			if (comment.author !== user.username) throw new ForbiddenError("Only the author can change a comment");
+		}
 		return this.core.services.task.updateTask(user.username, taskId, patch);
-	}
-
-	/**
-	 * Remove the done `eventId`, the id of the event that recorded it, from task `taskId`, a mistaken press. An editor
-	 * of the task, not only the doer. The due date stays where it is. A closed task is an InvalidOperationError; an
-	 * unknown done, or a task that does not repeat, a NotFoundError.
-	 */
-	removeRepeatDone(token: string, taskId: number, eventId: number): Task {
-		const { user } = this.ensureTaskAccess(token, taskId, "editor");
-		return this.core.services.task.removeRepeatDone(user.username, taskId, eventId);
 	}
 
 	/**
@@ -281,7 +279,7 @@ export class Api {
 
 	/**
 	 * The events of task `taskId`, `TaskEvent` in event.ts, oldest first, no paging. A member of the task. The comments
-	 * are read through them: no operation returns a comment row but `updateComment`.
+	 * are read through them: no operation returns a comment row.
 	 */
 	listTaskEvents(token: string, taskId: number): TaskEvent[] {
 		this.ensureTaskAccess(token, taskId, "viewer");
@@ -294,6 +292,15 @@ export class Api {
 	 */
 	listActivity(token: string): ActivityEntry[] {
 		return this.core.services.event.listActivity(this.ensureAuthenticated(token).username);
+	}
+
+	/**
+	 * The events of the tags, the users, and the restores, `AdminEvent` in event.ts, newest first, no paging. Admin
+	 * only. No task event: the admin flag gives no access to a task.
+	 */
+	listAdminEvents(token: string): AdminEvent[] {
+		this.ensureAdmin(token);
+		return this.core.services.event.listAdminEvents();
 	}
 
 	// --- Notifications ---
@@ -327,20 +334,6 @@ export class Api {
 	markAllNotificationsRead(token: string): void {
 		const user = this.ensureAuthenticated(token);
 		this.core.services.notification.markAllNotificationsRead(user.username);
-	}
-
-	// --- Comments ---
-
-	/**
-	 * Replace the text of comment `number` of task `taskId`; a comment is added through `updateTask`, never deleted. Its
-	 * author only, while still an editor of the task: a manager or an admin who is not the author gets a ForbiddenError,
-	 * and so does an author who is now a viewer or no longer a member. Allowed on a closed task. An unknown task or
-	 * number is a NotFoundError; the same text as now an InvalidOperationError, as a write that changes nothing. The
-	 * task's `updatedAt` moves.
-	 */
-	updateComment(token: string, taskId: number, number: number, patch: CommentPatch): Comment {
-		const user = this.ensureCommentAuthor(token, taskId, number);
-		return this.core.services.comment.updateComment(user.username, taskId, number, patch);
 	}
 
 	// --- Backup ---
@@ -397,14 +390,15 @@ export class Api {
 	/**
 	 * Replace the database with the backup file `name` from `listBackups`, in this order: the file is checked, a backup
 	 * of the current database is made as by `createBackup`, and the file is copied over `taskwe.db` and reopened. Admin
-	 * only. The answer is the backup made before the swap. Every session ends, this one and those in the file included,
-	 * and the users log in again with the passwords of the file. NotFoundError for a name not in the list.
+	 * only. The answer is the backup made before the swap. The restore is recorded as an event by the user, in the
+	 * restored database, right after the swap. Every session ends, this one and those in the file included, and the
+	 * users log in again with the passwords of the file. NotFoundError for a name not in the list.
 	 * InvalidOperationError for a file that is not a SQLite database, fails its integrity check, or has a schema version
-	 * other than this build's; nothing is changed then, and no backup is made.
+	 * or a schema other than this build's, `SchemaDifferences` in backup.ts; nothing is changed then, and no backup is
+	 * made.
 	 */
 	restoreBackup(token: string, name: string): Backup {
-		this.ensureAdmin(token);
-		return this.core.services.backup.restoreBackup(name);
+		return this.core.services.backup.restoreBackup(this.ensureAdmin(token).username, name);
 	}
 
 	/** Remove the backup file `name` from `listBackups`. Admin only. NotFoundError for a name not in the list. */
@@ -477,16 +471,5 @@ export class Api {
 		if (hasTaskRole(user, task, minRole)) return;
 		const holders = { viewer: "a member", editor: "an editor or a manager", manager: "a manager" };
 		throw new ForbiddenError(`Only ${holders[minRole]} of the task can do this`);
-	}
-
-	/** A comment write is its author's, while still an editor of the task. */
-	private ensureCommentAuthor(token: string, taskId: number, number: number): User {
-		const user = this.ensureAuthenticated(token);
-		const task = this.core.services.task.getTask(taskId);
-		// The role first: a 404 before it would tell anyone how many comments the task has.
-		this.ensureRole(user, task, "editor");
-		const comment = this.core.services.comment.getComment(taskId, number);
-		if (comment.author !== user.username) throw new ForbiddenError("Only the author can change a comment");
-		return user;
 	}
 }

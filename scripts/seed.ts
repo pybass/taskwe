@@ -623,13 +623,15 @@ function pickBody(theme: Theme, taskCount: number): string {
 clock = start;
 const core = new Core(DATA_PATH);
 
-// A new database has no user: the admin is made here, as /setup would.
-core.services.user.createUser({ username: "admin", password: "admin", isAdmin: true });
-for (const username of USERS) core.services.user.createUser({ username, password: username, isAdmin: false });
+// A new database has no user and no tag: the admin is made here, as /setup would.
+core.services.user.createUser("admin", { username: "admin", password: "admin", isAdmin: true });
+for (const username of USERS) core.services.user.createUser("admin", { username, password: username, isAdmin: false });
 
-const tagNames = new Set(["waiting", ...CIRCLES.flatMap((circle) => [circle.tag, ...circle.tags])]);
-// Only a state tag is colored, as the new database's `urgent`, `paused`, and `cancelled` are; the areas stay plain.
-for (const name of tagNames) core.services.tag.createTag({ name, color: name === "waiting" ? "#1d76db" : null });
+// Only a state tag is colored; the areas stay plain.
+const STATE_TAGS: Record<string, string> = { urgent: "#d73a4a", paused: "#fbca04", cancelled: "#6a737d", waiting: "#1d76db" };
+for (const [name, color] of Object.entries(STATE_TAGS)) core.services.tag.createTag("admin", { name, color });
+const tagNames = new Set(CIRCLES.flatMap((circle) => [circle.tag, ...circle.tags]));
+for (const name of tagNames) if (!(name in STATE_TAGS)) core.services.tag.createTag("admin", { name, color: null });
 const membersOf = (circle: Circle): TaskMember[] => circle.members.map(([username, role]) => ({ username, role }));
 const circleWeights = CIRCLES.map((circle): [Circle, number] => [circle, circle.weight]);
 
@@ -697,19 +699,22 @@ function planCommentEdit(ref: Ref, at: number): void {
 	plan.push({
 		at,
 		run: () => {
-			// The rule of Api.updateComment: the author, while still an editor of the task.
+			// The rule of Api.updateTask's `editComment`: the author, while still an editor of the task.
 			const writers = writersOf(core.services.task.getTask(ref.taskId).members);
 			const added = core.services.event
 				.listTaskEvents(ref.taskId)
 				.flatMap((event) =>
-					event.changes.action === "updated" && event.changes.commentAdded !== undefined && writers.includes(event.actor)
+					event.kind === "task.updated" && event.changes.commentAdded !== undefined && writers.includes(event.actor)
 						? [{ actor: event.actor, number: event.changes.commentAdded.number }]
 						: [],
 				);
 			if (added.length === 0) return;
 			const { actor, number } = pick(added);
 			const comment = core.services.comment.getComment(ref.taskId, number);
-			core.services.comment.updateComment(actor, ref.taskId, number, { body: `${comment.body}\n\nEdit: ${pick(EDIT_NOTES)}` });
+			core.services.task.updateTask(actor, ref.taskId, {
+				editComment: { number, body: `${comment.body}\n\nEdit: ${pick(EDIT_NOTES)}` },
+				notify: [],
+			});
 		},
 	});
 }
@@ -787,7 +792,7 @@ function planRemoveDone(ref: Ref, at: number): void {
 			// Any editor removes a done, the doer while still one.
 			const writers = writersOf(task.members);
 			const actor = writers.includes(done.actor) ? done.actor : pick(writers);
-			core.services.task.removeRepeatDone(actor, ref.taskId, done.eventId);
+			core.services.task.updateTask(actor, ref.taskId, { removeRepeatDones: [done.eventId], notify: [] });
 		},
 	});
 }
@@ -925,7 +930,7 @@ familyTask(now - 1.5 * DAY, {
 });
 familyTask(now - 1.2 * DAY, {
 	title: "Every tag at once",
-	tags: [...tagNames],
+	tags: [...new Set([...Object.keys(STATE_TAGS), ...tagNames])],
 	assignee: "mark",
 	dueDate: day(now),
 });
@@ -988,7 +993,7 @@ const counts = z.object({ tasks: z.int(), open: z.int(), events: z.int(), commen
 	core.db
 		.query(
 			`SELECT (SELECT count(*) FROM tasks) AS tasks, (SELECT count(*) FROM tasks WHERE closed_at IS NULL) AS open,
-				(SELECT count(*) FROM task_events) AS events, (SELECT count(*) FROM task_comments) AS comments,
+				(SELECT count(*) FROM events) AS events, (SELECT count(*) FROM task_comments) AS comments,
 				(SELECT count(*) FROM notifications) AS notifications`,
 		)
 		.get(),

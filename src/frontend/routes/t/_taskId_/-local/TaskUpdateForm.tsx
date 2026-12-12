@@ -14,6 +14,7 @@ import {
 	IconPencil,
 	IconRepeat,
 	IconTag,
+	IconTrash,
 	IconUser,
 	IconUsers,
 	IconX,
@@ -42,16 +43,22 @@ import { TagsField } from "@/components/TagsField.tsx";
 import { TaskMembersEditor } from "@/components/TaskMembersEditor.tsx";
 import { UserSelect } from "@/components/UserSelect.tsx";
 import { zodResolver } from "@/utils/form.ts";
-import { addDays, formatDay, today } from "@/utils/format.ts";
+import { addDays, formatDay, formatShortDate, today } from "@/utils/format.ts";
 import { COMMENT_PLACEHOLDER } from "./ComposerFold.tsx";
+import { pendingRemovals } from "./DoneRemoval.tsx";
 import { type ChecklistTicks, pendingTicks } from "./TaskChecklist.tsx";
 
+/** A comment a pencil loaded into the box: its number and its text when loaded. */
+export type CommentEdit = { number: number; body: string };
+
 // The menu and the rows keep this order whatever the order of the picks: the frequent changes first, the text last.
-// The icon is for the menu; the status one depends on the task.
-type TaskField = "status" | "done" | "assignee" | "tags" | "dueDate" | "members" | "checklist" | "title" | "body";
+// The icon is for the menu; the status one depends on the task. `dones` is never in the menu: the trash icons in the
+// activity open it.
+type TaskField = "status" | "done" | "dones" | "assignee" | "tags" | "dueDate" | "members" | "checklist" | "title" | "body";
 const FIELDS: { name: TaskField; label: string; icon: typeof IconPencil }[] = [
 	{ name: "status", label: "Status", icon: IconCircleCheck },
 	{ name: "done", label: "Done", icon: IconRepeat },
+	{ name: "dones", label: "Dones", icon: IconTrash },
 	{ name: "assignee", label: "Assignee", icon: IconUser },
 	{ name: "tags", label: "Tags", icon: IconTag },
 	{ name: "dueDate", label: "Due date", icon: IconCalendar },
@@ -79,25 +86,38 @@ function formValues(task: Task) {
 /**
  * The one write of the task page. By default a plain comment box and two buttons. "Change" is the constructor: each
  * item adds one row, the close or reopen, the assignee, the due date, the tags, the members for a manager, the
- * checklist, the title, the description, and the Done of a repeating task. A tick on the task page is a draft of this
- * form, `ticks`, owned by the page: it shows in the checklist row without the menu, and the row's close drops it.
- * "Update" sends the rows, the ticks, and the comment as one patch, so one press is one change; it is disabled while
- * the form is empty. "Update" is the only submit button, always: a close, a reopen, or a done is a row, never a second
- * button that sends. "Change" also holds "Formatting", which swaps the
- * comment box for the markdown editor. The notify picker sits next to "Change". `onTouched` reports whether anything
- * is typed, picked, or opened, so a fold knows what a fold would lose; `onSent` fires after a successful write, so the
- * fold can close.
+ * checklist, the title, the description, and the Done of a repeating task. Three drafts of this form start on the
+ * page, which owns them: a tick, `ticks`, shows in the checklist row; a done marked by its trash icon,
+ * `removedDones`, shows in the dones row; each without the menu, and the row's close drops it. A comment's pencil,
+ * `commentEdit`, loads the comment into the box, marked "Editing comment #3", whose close drops the edit and empties
+ * the box; while it edits, the write adds no new comment. "Update" sends the rows, the drafts, and the comment as one
+ * patch, so one press is one change; it is disabled while the form is empty. "Update" is the only submit button,
+ * always: a close, a reopen, or a done is a row, never a second button that sends. "Change" also holds "Formatting",
+ * which swaps the comment box for the markdown editor. The notify picker sits next to "Change"; an edit ticks nobody.
+ * `onTouched` reports whether anything is typed, picked, or opened, so a fold knows what a fold would lose;
+ * `onBoxDirty` whether the box holds text a pencil would replace; `onSent` fires after a successful write, so the fold
+ * can close.
  */
 export function TaskUpdateForm({
 	task,
 	ticks,
 	onTicks,
+	removedDones,
+	onRemovedDones,
+	commentEdit,
+	onCommentEdit,
+	onBoxDirty,
 	onTouched,
 	onSent,
 }: {
 	task: Task;
 	ticks: ChecklistTicks;
 	onTicks: (ticks: ChecklistTicks) => void;
+	removedDones: number[];
+	onRemovedDones: (eventIds: number[]) => void;
+	commentEdit: CommentEdit | null;
+	onCommentEdit: (edit: CommentEdit | null) => void;
+	onBoxDirty: (dirty: boolean) => void;
 	onTouched?: (touched: boolean) => void;
 	onSent?: () => void;
 }) {
@@ -117,6 +137,18 @@ export function TaskUpdateForm({
 		validate: zodResolver(Values),
 		onValuesChange: tick,
 	});
+	const paperRef = useRef<HTMLDivElement>(null);
+	// A pencil loads its comment into the box, at once or when the fold opens with it, once per pencil click: the
+	// effect runs on every render, since `setFieldValue` changes with the inline `validate`. After the render: the box
+	// remounts with the value set.
+	const loadedEdit = useRef<CommentEdit | null>(null);
+	useEffect(() => {
+		if (commentEdit === loadedEdit.current) return;
+		loadedEdit.current = commentEdit;
+		if (commentEdit === null) return;
+		form.setFieldValue("comment", commentEdit.body);
+		setTimeout(() => paperRef.current?.querySelector("textarea")?.focus());
+	}, [commentEdit, form.setFieldValue]);
 	// The due date, the done, and the members live outside the form: their editors are controlled. `saved` is the
 	// value of the last save.
 	const [saved, setSaved] = useState<DueDateValue>({ dueDate: task.dueDate, invalidDay: false, repeatDays: task.repeatDays });
@@ -184,6 +216,7 @@ export function TaskUpdateForm({
 	const hide = (field: TaskField) => {
 		setShown((fields) => fields.filter((name) => name !== field));
 		if (field === "checklist") onTicks({});
+		if (field === "dones") onRemovedDones([]);
 		if (field === "title") form.setFieldValue("title", form.getInitialValues().title);
 		if (field === "body") form.setFieldValue("body", form.getInitialValues().body);
 		if (field === "assignee") {
@@ -240,6 +273,8 @@ export function TaskUpdateForm({
 			unchecked: sentTicks.filter((item) => !item.checked).map((item) => item.text),
 		};
 	}
+	const removing = pendingRemovals(task, removedDones);
+	if (removing.length > 0) changes.removeRepeatDones = removing.map((done) => done.eventId);
 	if ((repeatDays?.success ? repeatDays.data : null) !== (savedDays?.success ? savedDays.data : null)) {
 		changes.repeatDays = repeatDays?.success ? repeatDays.data : null;
 	}
@@ -247,18 +282,25 @@ export function TaskUpdateForm({
 	const done = shown.includes("done");
 	if (shown.includes("status")) changes.closed = closing;
 	const comment = values.comment.trim();
-	const dirty = Object.keys(changes).length > 0 || done || comment !== "";
+	const commentChanged = commentEdit === null ? comment !== "" : comment !== commentEdit.body;
+	const dirty = Object.keys(changes).length > 0 || done || commentChanged;
+	const boxDirty = comment !== "" && commentChanged;
+	useEffect(() => onBoxDirty(boxDirty), [onBoxDirty, boxDirty]);
 	useBlocker({
 		shouldBlockFn: () => dirty && !window.confirm("Leave the page? Your changes are not saved."),
 		enableBeforeUnload: () => dirty,
 	});
 	// An open row or a notify pick is not dirty, but it is work the user would lose with the form.
-	const touched = dirty || shown.length > 0 || notify.length > 0;
+	const touched = dirty || shown.length > 0 || notify.length > 0 || commentEdit !== null;
 	useEffect(() => onTouched?.(touched), [onTouched, touched]);
 
 	/** Validate, then send the rows and the comment as one patch. */
 	const send = () => {
 		if (form.validate().hasErrors) return;
+		if (commentEdit !== null && comment === "") {
+			form.setFieldError("comment", "A comment cannot be empty");
+			return;
+		}
 		if (dueDate.invalidDay) {
 			setDueDateError("Use dd.mm.yyyy for the due date");
 			return;
@@ -277,6 +319,10 @@ export function TaskUpdateForm({
 			notify: notify.filter((username) => members.some((member) => member.username === username)),
 		};
 		let message = "Task updated";
+		if (commentEdit !== null && commentChanged) {
+			patch.editComment = { number: commentEdit.number, body: comment };
+			message = "Comment updated";
+		}
 		if (patch.closed !== undefined) message = patch.closed ? "Task closed" : "Task reopened";
 		if (done) {
 			// An empty next due day leaves the task with none.
@@ -284,7 +330,7 @@ export function TaskUpdateForm({
 			patch.dueDate = nextDue;
 			message = nextDue === null ? "Done" : `Done. Next due ${formatDay(nextDue)}`;
 		}
-		if (comment !== "") patch.comment = comment;
+		if (commentEdit === null && comment !== "") patch.comment = comment;
 		updateMutation.mutate(patch, {
 			onSuccess: (updated) => {
 				// The task as saved is the base of the next diff, an assignee the member list cleared included; the
@@ -301,6 +347,10 @@ export function TaskUpdateForm({
 				setShown([]);
 				setNotify([]);
 				onTicks({});
+				onRemovedDones([]);
+				onCommentEdit(null);
+				// Now, not from the effect: the fold may unmount the form before it renders the empty box.
+				onBoxDirty(false);
 				listCleared.current = null;
 				// Taken off the list by their own write, the user no longer reads the task: its page would only fail. The
 				// blocker still holds this render's dirty state, and nothing is left unsaved, so it is skipped. Once the
@@ -319,6 +369,7 @@ export function TaskUpdateForm({
 	// drop; the members row is a manager's. Done is for an open repeating task. A done keeps the task open, and the
 	// done row carries the next due day, so the done row excludes the status row and the due date row.
 	const pickable = (name: TaskField): boolean =>
+		name !== "dones" &&
 		!shown.includes(name) &&
 		(name !== "tags" || tagNames.length > 0 || task.tags.length > 0) &&
 		(name !== "members" || manages) &&
@@ -379,6 +430,25 @@ export function TaskUpdateForm({
 				{shown.includes("checklist") && <ChecklistEditor value={checklist} onChange={setChecklist} />}
 			</Stack>
 		),
+		dones: (
+			// The marked dones, each a button that takes it back.
+			<Group gap={6} pt={4}>
+				{removing.map((done) => (
+					<Button
+						key={done.eventId}
+						size="compact-sm"
+						variant="light"
+						color="orange"
+						radius="xl"
+						leftSection={<IconTrash size={14} />}
+						rightSection={<IconX size={12} />}
+						onClick={() => onRemovedDones(removedDones.filter((eventId) => eventId !== done.eventId))}
+					>
+						Remove done of {formatShortDate(done.doneAt)}
+					</Button>
+				))}
+			</Group>
+		),
 		dueDate: (
 			<Stack gap={4}>
 				<DueDateFields
@@ -420,7 +490,7 @@ export function TaskUpdateForm({
 		),
 	};
 	return (
-		<Paper withBorder p="md">
+		<Paper ref={paperRef} withBorder p="md">
 			<form
 				onSubmit={(event) => {
 					event.preventDefault();
@@ -428,6 +498,20 @@ export function TaskUpdateForm({
 				}}
 			>
 				<Stack>
+					{commentEdit !== null && (
+						<Group gap="xs" justify="space-between" wrap="nowrap">
+							<Text size="xs" c="orange.8">
+								Editing comment #{commentEdit.number}
+							</Text>
+							<CloseButton
+								size="sm"
+								onClick={() => {
+									onCommentEdit(null);
+									form.setFieldValue("comment", "");
+								}}
+							/>
+						</Group>
+					)}
 					{/* The same key on both: the form holds the text, so a swap remounts the box with the current text. */}
 					{formatting ? (
 						<MarkdownEditor
@@ -445,27 +529,28 @@ export function TaskUpdateForm({
 							{...form.getInputProps("comment")}
 						/>
 					)}
-					{FIELDS.filter(({ name }) => shown.includes(name) || (name === "checklist" && ticked.length > 0)).map(
-						({ name, label }) => (
-							<Group
-								key={name}
-								ref={(element) => {
-									rowRefs.current[name] = element;
-								}}
-								gap="sm"
-								wrap="nowrap"
-								align="flex-start"
-							>
-								<Text size="xs" c="dimmed" w="5em" pt={8} style={{ flexShrink: 0 }}>
-									{label}
-								</Text>
-								<Box flex={1} style={{ minWidth: 0 }}>
-									{inputs[name]}
-								</Box>
-								<CloseButton mt={4} onClick={() => hide(name)} />
-							</Group>
-						),
-					)}
+					{FIELDS.filter(
+						({ name }) =>
+							shown.includes(name) || (name === "checklist" && ticked.length > 0) || (name === "dones" && removing.length > 0),
+					).map(({ name, label }) => (
+						<Group
+							key={name}
+							ref={(element) => {
+								rowRefs.current[name] = element;
+							}}
+							gap="sm"
+							wrap="nowrap"
+							align="flex-start"
+						>
+							<Text size="xs" c="dimmed" w="5em" pt={8} style={{ flexShrink: 0 }}>
+								{label}
+							</Text>
+							<Box flex={1} style={{ minWidth: 0 }}>
+								{inputs[name]}
+							</Box>
+							<CloseButton mt={4} onClick={() => hide(name)} />
+						</Group>
+					))}
 					<ErrorMessage error={updateMutation.error} />
 					{/* One line whatever the width: "Update" keeps its size, and the notify names give way first. */}
 					<Group justify="space-between" gap="xs" wrap="nowrap">

@@ -23,7 +23,7 @@ function readBackupInfo(path: string): BackupInfo | null {
 			.parse(
 				db
 					.query(
-						"SELECT (SELECT COUNT(*) FROM users) AS users, (SELECT COUNT(*) FROM tasks) AS tasks, (SELECT MAX(created_at) FROM task_events) AS last",
+						"SELECT (SELECT COUNT(*) FROM users) AS users, (SELECT COUNT(*) FROM tasks) AS tasks, (SELECT MAX(created_at) FROM events) AS last",
 					)
 					.get(),
 			);
@@ -125,17 +125,25 @@ export class BackupService {
 	}
 
 	/**
-	 * Replace the live database with the backup file `name`, in this order: the file is checked, the current database
-	 * is backed up with `createBackup`, and `Core.replaceDatabase` swaps the file in. The answer is the backup made
-	 * before the swap. NotFoundError as `getBackupPath`. InvalidOperationError for a file that is not a SQLite database,
-	 * fails its integrity check, or has a schema version other than this build's: a backup restores only with a binary
-	 * of its schema version.
+	 * Replace the live database with the backup file `name`, by `actor`, in this order: the file is checked, the current
+	 * database is backed up with `createBackup`, and `Core.replaceDatabase` swaps the file in, which then records the
+	 * restore's event in the restored database. The answer is the backup made before the swap. NotFoundError as
+	 * `getBackupPath`. InvalidOperationError for a file that is not a SQLite database, fails its integrity check, or has
+	 * a schema version or a schema other than this build's: a backup restores only with a binary of its schema.
 	 */
-	restoreBackup(name: string): Backup {
+	restoreBackup(actor: string, name: string): Backup {
 		const source = this.getBackupPath(name);
 		this.checkBackupFile(source);
 		const backup = this.createBackup();
-		this.core.replaceDatabase(source);
+		this.core.replaceDatabase(source, () =>
+			this.core.services.event.recordEvent({
+				kind: "backup.restored",
+				taskId: null,
+				actor,
+				changes: { file: name },
+				createdAt: new Date().toISOString(),
+			}),
+		);
 		return backup;
 	}
 
@@ -143,9 +151,11 @@ export class BackupService {
 		const db = new Database(source, { readonly: true });
 		let check: unknown;
 		let version: unknown;
+		let differences: string[];
 		try {
 			check = db.query("PRAGMA integrity_check").get();
 			version = db.query("PRAGMA user_version").get();
+			differences = schemaDifferences(db);
 		} catch (e) {
 			throw new InvalidOperationError("The file is not a SQLite database", { cause: e });
 		} finally {
@@ -156,6 +166,10 @@ export class BackupService {
 		const { user_version: found } = z.object({ user_version: z.int() }).parse(version);
 		if (found !== SCHEMA_VERSION) {
 			throw new InvalidOperationError(`The file has schema version ${found}; this build needs ${SCHEMA_VERSION}`);
+		}
+		// The version alone is not enough: a file of an older release may carry the same number with other tables.
+		if (differences.length > 0) {
+			throw new InvalidOperationError(`The file's schema differs from this build's: ${differences.join("; ")}`);
 		}
 	}
 

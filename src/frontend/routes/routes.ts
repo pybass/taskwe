@@ -19,6 +19,7 @@ export const routes = rootRoute("root.layout.tsx", [
 			route("/admin/tags", "admin/tags/index.page.tsx"),
 			route("/admin/users", "admin/users/index.page.tsx"),
 			route("/admin/backups", "admin/backups/index.page.tsx"),
+			route("/admin/events", "admin/events/index.page.tsx"),
 		]),
 	]),
 ]);

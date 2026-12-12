@@ -1,73 +1,48 @@
-import { ActionIcon, Box, Button, Group, Stack, Text } from "@mantine/core";
-import { useForm } from "@mantine/form";
+import { ActionIcon, Box, Text } from "@mantine/core";
 import { IconPencil } from "@tabler/icons-react";
 import { useLocation } from "@tanstack/react-router";
-import { useState } from "react";
-import { CommentPatch } from "#shared/comment.ts";
 import type { TaskEvent } from "#shared/event.ts";
 import type { Task } from "#shared/task.ts";
 import { api } from "@/api/index.ts";
 import { ChangeSentence } from "@/components/ChangeSentence.tsx";
-import { ErrorMessage } from "@/components/ErrorMessage.tsx";
 import { Markdown } from "@/components/Markdown.tsx";
-import { MarkdownEditor } from "@/components/MarkdownEditor.tsx";
 import { Username } from "@/components/Username.tsx";
-import { zodResolver } from "@/utils/form.ts";
 import { formatShortDate } from "@/utils/format.ts";
-import { RemoveDoneButton } from "./RemoveDoneButton.tsx";
+import { DoneRemoval, type DoneRemovals, isRemovalPending } from "./DoneRemoval.tsx";
 import { bodyVersions, commentVersions, TextHistoryLink } from "./TextHistory.tsx";
 import "./comment-entry.css";
 
-function CommentForm({ taskId, number, body, onDone }: { taskId: number; number: number; body: string; onDone: () => void }) {
-	const updateMutation = api.mutations.useUpdateComment(taskId, number);
-	const form = useForm({ mode: "uncontrolled", initialValues: { body }, validate: zodResolver(CommentPatch) });
-	return (
-		<form onSubmit={form.onSubmit((values) => updateMutation.mutate(values, { onSuccess: onDone }))}>
-			<Stack gap="sm">
-				<MarkdownEditor key={form.key("body")} minRows={3} autoFocus {...form.getInputProps("body")} />
-				<ErrorMessage error={updateMutation.error} />
-				<Group justify="flex-end" gap="xs">
-					<Button variant="default" onClick={onDone}>
-						Cancel
-					</Button>
-					<Button type="submit" loading={updateMutation.isPending}>
-						Save
-					</Button>
-				</Group>
-			</Stack>
-		</form>
-	);
-}
-
 type Props = {
-	/** An `updated` event with a comment; the activity picks these. */
+	/** A `task.updated` event with a comment; the activity picks these. */
 	event: TaskEvent;
 	task: Task;
 	/** The whole activity: the comment's current text and its history are the chain of its edits. */
 	events: TaskEvent[];
 	/** Whether the current user is an editor or a manager of the task; with it, their own comment gets a pencil. */
 	edits: boolean;
+	/** The number of the comment the update form edits now, or null. */
+	editingComment: number | null;
+	/** The pencil's action: load the comment's number and current text into the update form. */
+	onEditComment: (number: number, body: string) => void;
 	/** With it, a done that the task still holds gets a trash icon; without, the dones are read-only. */
-	onRemoveRepeatDone?: (eventId: number) => void;
+	removals?: DoneRemovals;
 };
 
 /**
  * A comment as a message: the author, then small and dim the date, what else the same write changed, and "edited"
- * with a link to the versions; under the line the text as it is now. The pencil, faint until hovered, swaps the
- * text for an editor in place. The entry is `#c{number}` on the page, tinted while the URL points at it.
+ * with a link to the versions; under the line the text as it is now. The pencil, faint until hovered, loads the text
+ * into the update form, which edits it; the line says "editing" meanwhile. The entry is `#c{number}` on the page,
+ * tinted while the URL points at it.
  */
-export function CommentEntry({ event, task, events, edits, onRemoveRepeatDone }: Props) {
+export function CommentEntry({ event, task, events, edits, editingComment, onEditComment, removals }: Props) {
 	const currentUser = api.cache.useCurrentUser();
 	const hash = useLocation({ select: (location) => location.hash });
-	const [editing, setEditing] = useState(false);
-	const { changes } = event;
-	if (changes.action !== "updated" || changes.commentAdded === undefined) return null;
-	const { action: _action, commentAdded, ...rest } = changes;
+	if (event.kind !== "task.updated" || event.changes.commentAdded === undefined) return null;
+	const { commentAdded, ...rest } = event.changes;
 	const hasNote = Object.values(rest).some((value) => value !== undefined);
 	const versions = commentVersions(events, commentAdded.number);
 	const current = versions[0];
-	// A done the task still holds can be removed; one already removed is history. A done is keyed by its event.
-	const removableDone = rest.repeatDoneRecorded !== undefined && task.repeatDones.some((done) => done.eventId === event.id);
+	const editing = editingComment === commentAdded.number;
 	return (
 		<Box
 			id={`c${commentAdded.number}`}
@@ -77,7 +52,7 @@ export function CommentEntry({ event, task, events, edits, onRemoveRepeatDone }:
 		>
 			<Text size="sm">
 				<Username username={event.actor} />
-				<Text span size="xs" c="dimmed">
+				<Text span size="xs" c={isRemovalPending(task, event, removals) ? "orange.8" : "dimmed"}>
 					{" "}
 					· {formatShortDate(event.createdAt)}
 					{hasNote && (
@@ -109,27 +84,29 @@ export function CommentEntry({ event, task, events, edits, onRemoveRepeatDone }:
 						</>
 					)}
 				</Text>
-				{edits && event.actor === currentUser.username && !editing && (
+				{editing && (
+					<Text span size="xs" c="orange.8">
+						{" "}
+						· editing
+					</Text>
+				)}
+				{edits && event.actor === currentUser.username && !editing && current !== undefined && (
 					<ActionIcon
 						variant="subtle"
 						color="gray"
 						size="xs"
 						ml={4}
 						className="comment-entry-pencil"
-						onClick={() => setEditing(true)}
+						onClick={() => onEditComment(commentAdded.number, current.body)}
 					>
 						<IconPencil size={14} />
 					</ActionIcon>
 				)}
-				{removableDone && onRemoveRepeatDone !== undefined && <RemoveDoneButton event={event} onRemove={onRemoveRepeatDone} />}
+				<DoneRemoval event={event} task={task} removals={removals} />
 			</Text>
 			{current !== undefined && (
 				<Box mt={4}>
-					{editing ? (
-						<CommentForm taskId={task.id} number={commentAdded.number} body={current.body} onDone={() => setEditing(false)} />
-					) : (
-						<Markdown fz="sm">{current.body}</Markdown>
-					)}
+					<Markdown fz="sm">{current.body}</Markdown>
 				</Box>
 			)}
 		</Box>

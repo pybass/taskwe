@@ -33,7 +33,7 @@ export const BackupInfo = z.object({
 	schemaDifferences: SchemaDifferences, // how the file's schema differs from this build's; a file of another version differs at least by the version
 	users: z.int(), // how many users the file has
 	tasks: z.int(), // how many tasks the file has, open and closed
-	lastEventAt: Timestamp.nullable(), // the newest task event's time; null when the file has no events
+	lastEventAt: Timestamp.nullable(), // the newest event's time, of any kind; null when the file has no events
 });
 export type BackupInfo = z.infer<typeof BackupInfo>;
 

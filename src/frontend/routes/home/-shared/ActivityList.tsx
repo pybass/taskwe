@@ -15,18 +15,11 @@ function preview(text: string): { text: string; cut: boolean } {
 	return { text: lines.slice(0, 10).join("\n"), cut: lines.length > 10 };
 }
 
-/** The text an event added, for the excerpt under its line: the description or the comment as written by that action. */
-function addedText({ changes }: ActivityEntry["event"]): string {
-	switch (changes.action) {
-		case "created":
-			return changes.body;
-		case "updated":
-			return changes.commentAdded?.body ?? changes.body?.to ?? "";
-		case "commentUpdated":
-			return changes.body.to;
-		default:
-			return "";
-	}
+/** The text an event added, for the excerpt under its line: the description or the comment as that write left it. */
+function addedText(event: ActivityEntry["event"]): string {
+	if (event.kind === "task.created") return event.changes.body;
+	const { commentAdded, commentEdited, body } = event.changes;
+	return commentAdded?.body ?? commentEdited?.body.to ?? body?.to ?? "";
 }
 
 type Block = { task: ActivityEntry["task"]; entries: ActivityEntry[] };

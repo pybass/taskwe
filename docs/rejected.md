@@ -13,9 +13,9 @@ Ideas we decided against, each with its reason. Do not propose one again unless 
   the task page for the author while nobody else had acted on the task. Rejected: a misclick could take a big task
   the author had led alone, with every comment, and any rule that guards against it, such as "only with no event
   after the creation", makes the feature too narrow to matter. A task that bothers someone is closed.
-- **A tag rename writes an event on every task renamed.** A rename rewrites the name on the tasks but writes no
-  event and keeps their `updatedAt`, so the rows do not rebuild from the events alone. The idea was one event per
-  task, moving its `updatedAt`, to close the gap. Rejected: the lists and My tasks sort by last update, so renaming a
-  busy tag would push every task that carries it to the top of every list; the Activity tab, the newest 300 events,
-  would fill with one admin's click; and one action would write thousands of events. Nothing replays the events, so
-  the exact rebuild has no consumer. The rename is a change of the tag, not of the task.
+- **A tag rename writes an event on every task renamed.** A rename rewrites the name on the tasks under the tag's own
+  `tag.updated` and keeps their `updatedAt`. The idea was one event per task, moving its `updatedAt`. Rejected: the
+  lists and My tasks sort by last update, so renaming a busy tag would push every task that carries it to the top of
+  every list; the Activity tab, the newest 300 events, would fill with one admin's click; and one action would write
+  thousands of events. The one `tag.updated` already lets the rows rebuild from the events. The rename is a change of
+  the tag, not of the task.

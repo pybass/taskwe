@@ -106,6 +106,11 @@ which every push to a phone names as the sender's contact, as Web Push requires;
 session cookie gets the `Secure` flag, since the app itself sees only Caddy's plain HTTP. The first start creates an
 empty database, with no user.
 
+Version 0.4 starts on an empty data folder: its schema starts again at v1, and it neither migrates nor restores a
+database or a backup of 0.3 or older. The 0.2 files are v1 too: the page refuses to restore one, since its schema
+differs, but the app would open one found as `taskwe.db` and then break. Before the first start of 0.4, move
+`taskwe.db` and `backups/` out of the data folder.
+
 ```sh
 journalctl -u taskwe -f    # expect "Listening on http://127.0.0.1:<port>"
 ```
@@ -150,7 +155,7 @@ for a database that was missing: `cp` onto an existing file keeps its owner.
 ssh host 'systemctl stop taskwe && cp /home/taskwe/taskwe/backups/taskwe-2026-09-12T10-30-00Z.db /home/taskwe/taskwe/taskwe.db && chown taskwe:taskwe /home/taskwe/taskwe/taskwe.db && systemctl start taskwe'
 ```
 
-Trap: a backup has the schema of the binary that made it. The page refuses any other version; by hand nothing does.
+Trap: a backup has the schema of the binary that made it. The page refuses any other version or schema; by hand nothing does.
 After a schema change, restore a backup only with the binary that made it.
 
 ## Update

@@ -7,7 +7,6 @@ import type { Api } from "../core/api.ts";
 import { errorResponse } from "./http.ts";
 import { createAuthRoutes } from "./routes/auth.ts";
 import { createBackupRoutes } from "./routes/backup.ts";
-import { createCommentRoutes } from "./routes/comment.ts";
 import { createEventRoutes } from "./routes/event.ts";
 import { createNotificationRoutes } from "./routes/notification.ts";
 import { createPushRoutes } from "./routes/push.ts";
@@ -33,7 +32,6 @@ export function createServer(api: Api, hostname: string, secureCookie: boolean):
 			...createUserRoutes(api),
 			...createTagRoutes(api),
 			...createTaskRoutes(api),
-			...createCommentRoutes(api),
 			...createEventRoutes(api),
 			...createSearchRoutes(api),
 			...createNotificationRoutes(api),

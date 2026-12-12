@@ -4,7 +4,10 @@ import type { Core } from "../../core.ts";
 import { InvalidOperationError, NotFoundError } from "../../errors.ts";
 import { UserRow } from "./models.ts";
 
-/** Owner of the `users` table. Reads come from `users` and `hashes`, a copy of the table; see `updateUsersCache`. */
+/**
+ * Owner of the `users` table. Every write records its event, by the actor given. Reads come from `users` and
+ * `hashes`, a copy of the table; see `updateUsersCache`.
+ */
 export class UserService {
 	/** Keyed by username. */
 	private users = new Map<string, User>();
@@ -59,41 +62,70 @@ export class UserService {
 		return hash !== undefined && Bun.password.verifySync(password, hash);
 	}
 
-	/** Create the user. A taken username is an InvalidOperationError. */
-	createUser(input: NewUser): User {
+	/**
+	 * Create the user, by `actor`, who is the new user at setup. A taken username is an InvalidOperationError. The event
+	 * records no password.
+	 */
+	createUser(actor: string, input: NewUser): User {
 		// Checked before the insert, so the answer is an InvalidOperationError rather than the key's constraint error.
 		if (this.users.has(input.username)) throw new InvalidOperationError(`The username "${input.username}" is taken`);
-		this.core.db
-			.query("INSERT INTO users (username, password_hash, is_admin, created_at) VALUES ($username, $hash, $isAdmin, $now)")
-			.run({
-				username: input.username,
-				hash: Bun.password.hashSync(input.password),
-				isAdmin: input.isAdmin ? 1 : 0,
-				now: new Date().toISOString(),
+		const now = new Date().toISOString();
+		const hash = Bun.password.hashSync(input.password);
+		this.core.db.transaction(() => {
+			this.core.db
+				.query("INSERT INTO users (username, password_hash, is_admin, created_at) VALUES ($username, $hash, $isAdmin, $now)")
+				.run({ username: input.username, hash, isAdmin: input.isAdmin ? 1 : 0, now });
+			this.core.services.event.recordEvent({
+				kind: "user.created",
+				taskId: null,
+				actor,
+				changes: { username: input.username, isAdmin: input.isAdmin },
+				createdAt: now,
 			});
+		})();
 		this.updateUsersCache();
 		return this.getUser(input.username);
 	}
 
-	setAdmin(username: string, isAdmin: boolean): User {
-		this.getUser(username);
-		this.core.db
-			.query("UPDATE users SET is_admin = $isAdmin WHERE username = $username")
-			.run({ isAdmin: isAdmin ? 1 : 0, username });
+	/** Set the admin flag of `username`, by `actor`. The flag the user has already writes nothing. */
+	setAdmin(actor: string, username: string, isAdmin: boolean): User {
+		const user = this.getUser(username);
+		if (user.isAdmin === isAdmin) return user;
+		this.core.db.transaction(() => {
+			this.core.db
+				.query("UPDATE users SET is_admin = $isAdmin WHERE username = $username")
+				.run({ isAdmin: isAdmin ? 1 : 0, username });
+			this.core.services.event.recordEvent({
+				kind: "user.updated",
+				taskId: null,
+				actor,
+				changes: { username, isAdmin: { from: user.isAdmin, to: isAdmin } },
+				createdAt: new Date().toISOString(),
+			});
+		})();
 		this.updateUsersCache();
 		return this.getUser(username);
 	}
 
-	/** Set a new password. Ends the user's other sessions; `currentToken` stays. */
-	setPassword(username: string, password: string, currentToken: string): void {
+	/**
+	 * Set a new password, by `actor`. Ends the user's other sessions; `currentToken` stays. The event records the fact
+	 * of the change, never the password or its hash.
+	 */
+	setPassword(actor: string, username: string, password: string, currentToken: string): void {
 		this.getUser(username);
+		const hash = Bun.password.hashSync(password);
 		this.core.db.transaction(() => {
-			this.core.db
-				.query("UPDATE users SET password_hash = $hash WHERE username = $username")
-				.run({ hash: Bun.password.hashSync(password), username });
+			this.core.db.query("UPDATE users SET password_hash = $hash WHERE username = $username").run({ hash, username });
 			// When an admin sets another user's password, the admin's own token is not among that user's sessions,
 			// so every session of that user ends.
 			this.core.services.session.deleteOtherSessions(username, currentToken);
+			this.core.services.event.recordEvent({
+				kind: "user.passwordChanged",
+				taskId: null,
+				actor,
+				changes: { username },
+				createdAt: new Date().toISOString(),
+			});
 		})();
 		this.updateUsersCache();
 	}

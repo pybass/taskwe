@@ -2,7 +2,7 @@
 // queries of the task routes.
 
 import { z } from "zod";
-import { Day, Id, Timestamp, Username } from "#shared/base.ts";
+import { Day, Id, ItemNumber, Timestamp, Username } from "#shared/base.ts";
 import { CommentBody } from "#shared/comment.ts";
 import { TagName } from "#shared/tag.ts";
 import type { User } from "#shared/user.ts";
@@ -174,9 +174,10 @@ export const NewTask = z.object({
 export type NewTask = z.infer<typeof NewTask>;
 
 /**
- * The one write of a task: every change goes through it, so one press of the user is one patch. Only the given fields
- * change; works on a closed task too. A new assignee follows the rule of `NewTask`. A patch that changes nothing and
- * adds no comment is rejected. The rest of the contract is on `Api.updateTask`.
+ * The one write of a task after its creation, the update form: every change goes through it, so one press of the user
+ * is one patch, one event, and one notify list, with no exception. Only the given fields change; works on a closed
+ * task too. A new assignee follows the rule of `NewTask`. A patch that changes nothing and adds no comment is
+ * rejected. The rest of the contract is on `Api.updateTask`.
  */
 export const TaskPatch = z
 	.object({
@@ -232,9 +233,18 @@ export const TaskPatch = z
 		// Records a done by the caller at the server's time, on an open repeating task; `dueDate` is the next due day,
 		// which the browser suggests from the days and the user may change. The server never computes a date.
 		recordRepeatDone: z.literal(true).optional(),
+		// Takes mistaken dones off an open task, each named by the id of the event that recorded it, each once. The due
+		// date stays unless `dueDate` moves it in the same patch.
+		removeRepeatDones: z
+			.array(Id)
+			.refine((eventIds) => new Set(eventIds).size === eventIds.length, "A done is named once")
+			.optional(),
 		comment: CommentBody.optional(), // added by the caller, after the changes
+		// Replaces the text of the caller's own comment `number`; the same text as now changes nothing.
+		editComment: z.object({ number: ItemNumber, body: CommentBody }).optional(),
 		notify: NotifyUsers,
 	})
+	.refine((patch) => patch.comment === undefined || patch.editComment === undefined, "A patch adds a comment or edits one")
 	.refine((patch) => patch.recordRepeatDone === undefined || patch.dueDate !== undefined, "A done sets the next due date")
 	.refine((patch) => patch.recordRepeatDone === undefined || patch.closed === undefined, "A done keeps the task open")
 	.refine((patch) => patch.recordRepeatDone === undefined || patch.repeatDays !== null, "A done needs the days");

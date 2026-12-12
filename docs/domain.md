@@ -12,7 +12,7 @@ This is the summary. Every rule lives in a reference file in the code, listed in
   person has the same username in aiwe. An admin is a user with the admin flag. An admin sets the flag of any other
   user and cannot clear their own, so the app always keeps at least one admin.
 - The admin flag gives no access to any task: an admin reads a task only as one of its members, like anyone. What the
-  flag adds is the admin pages: users, tags, and backups. An admin is a trusted operator: a backup holds the whole
+  flag adds is the admin pages: users, tags, backups, and events. An admin is a trusted operator: a backup holds the whole
   database.
 - A user changes their own password with the current one; an admin sets anyone's without it. A change ends every
   other session of that user.
@@ -20,7 +20,7 @@ This is the summary. Every rule lives in a reference file in the code, listed in
 - After 5 wrong passwords for a username within 15 minutes, its logins are refused until the window has passed. The
   count is in memory: a restart clears it.
 - The app never renames or deletes a user. A rename, very rare, is a job for a separate tool while both apps are
-  stopped: it must also rewrite the usernames inside the events.
+  stopped. The events keep the usernames as written, so a rename rewrites the rows and leaves the events alone.
 
 ## Tasks
 
@@ -35,8 +35,9 @@ This is the summary. Every rule lives in a reference file in the code, listed in
   task, from 1, and its link is `/t/42#c3`. A restore of an older backup may give a lost comment's number to the next
   new comment of the task, so an old link then shows another comment of the same task.
 - Every change of a task is one write: the fields, the members, the checklist and its ticks, close or reopen, the Done
-  of a repeating task, and a new comment go in one patch, so one press of the user is one change, with one event and
-  one notification. A patch that changes nothing is rejected. Apart from it, a task is only created. A patch names the
+  of a repeating task and a removed done, and a new or edited comment go in one patch, so one press of the user is one
+  change, with one event and one notification. A patch that changes nothing is rejected. Apart from it, a task is only
+  created. A patch names the
   tags added and removed, not the whole set, so two users' tag changes add up.
 - A checklist is a list of items, each one line of text with a tick, in an order the editors set; an item has no
   assignee and no due date. The text is the item's key: two items of one task never have the same text. The new task
@@ -49,8 +50,10 @@ This is the summary. Every rule lives in a reference file in the code, listed in
   up; a tick on an item another user removed meanwhile changes nothing. The task page shows the checklist under the
   body with its progress, "2 of 3 checked", and a task row in a list shows it as 2/3.
 - The body is the task's own text: any editor or manager rewrites it. A comment is a message: only its author edits
-  it, and only while still an editor of the task; a manager or an admin who is not the author cannot. A comment is
-  never deleted: a mistake is edited.
+  it, and only while still an editor of the task; a manager or an admin who is not the author cannot. The pencil on
+  one's own comment loads its text into the update form's box, marked "Editing comment #3", asking first when the box
+  holds unsent text; Update saves it. While the box edits a comment, the write adds no new comment. A comment is never
+  deleted: a mistake is edited.
 - The task list shows every task the user reads, open or closed. It is filtered by tags, a task must carry every tag
   chosen, author, and assignee, and sorted by last update, creation, or due date; the default is last update, newest
   first. The filter is in the URL, so a view is a link. A user's own open tasks come as one list: the overdue and the
@@ -86,7 +89,10 @@ ends. It carries a number of days, "every N days", and a list of dones.
 - The days are a helper for the due date, not a rule. Setting them suggests a due date, today plus the days, and
   pressing Done records who did it and when and suggests the next one. The user may pick another day, or none. The
   task stays open. So a month is 30 days: the drift does not matter for a suggestion.
-- Any editor removes a mistaken done. The due date does not move back.
+- Any editor removes a mistaken done, through the update form: the trash icon on the done's line in the history marks
+  it in orange, "not saved", and opens the form with a row naming it, "Remove done of 12 Dec"; Update removes it. The
+  same write may remove several dones, set the due date back, add a comment, and notify. The due date moves only
+  when the form sets it.
 - The days are set with a new task or changed and removed later. Removing them drops the dones too. Closing the task
   keeps everything: that is how a routine ends.
 - No task is ever created by the app. Nothing runs in the background.
@@ -102,39 +108,44 @@ name, even when its tasks are hidden from them. The menu lists the tags; each op
   holds. A deleted tag leaves its name on the tasks, shown in grey after the known ones; a filter may name it, and a
   task keeps or drops it but never adds one. A tag of that name created later gives it a color and a place again.
 - A name is unique, exact match.
-- Only an admin creates, renames, recolors, reorders, and deletes tags, on `/admin/tags`. A new database starts with
-  three: `urgent`, `paused`, and `cancelled`, for a task closed without being done.
+- Only an admin creates, renames, recolors, reorders, and deletes tags, on `/admin/tags`. A new database has none: the
+  app creates no tag on its own.
 - Every tag has a position, any integer, typed by the admin. Tags sort by position, then name; a new tag without a
   position goes last. Every list of tags and the tags on a task follow this order.
-- Renaming a tag renames it on every task that carries it, in the same write. Nothing else moves: no `updatedAt`, no
-  event.
+- Renaming a tag renames it on every task that carries it, in the same write, under the tag's own event. Nothing
+  else moves: no task's `updatedAt`, no task event.
 - There is no priority field. Tags such as `urgent` or `low`, put first, do that.
 
 ## Events
 
-One user action = one event. An event names its action, created, updated, repeat done removed, or comment updated,
-and carries that action's changes as one object, one key per kind of change, so it reads like a
-diff of the task: who acted, when, and what moved from what to what. Events are written in the same transaction as the change and never
-updated. A write that changes nothing writes no event and is rejected. The record of a task is its row plus its
-events.
+Every change of data writes one event, in one list for the whole app: who acted, when, its kind, and what moved from
+what to what. The kind names the subject and the verb in the past: `task.created`, `task.updated`, `tag.created`,
+`tag.updated`, `tag.deleted`, `user.created`, `user.updated`, `user.passwordChanged`, and `backup.restored`. An event of
+a task names the task; any other names none. Events are written in the same transaction as the change and never
+updated. A write that changes nothing writes no event: a task write is rejected, a save of a tag or a user succeeds.
 
-The events are append-only and complete. Every change of a task, its members, or its comments writes an event, so the
-task, member, and comment rows can be rebuilt from the events alone, each event's keys applied as its action's shape
-says. Every event moves the task's `updatedAt`: a task that changed shows as updated. A tag rename is the one change of
-a task's row outside the events: the names in the events are the names as written, and `task_tags` holds the names of
-today. The rows are the truth for every read, list, and search; nothing replays the events. Both are written in one
-transaction by the services, the only writers.
+Everything is recorded but a short list: the sessions, the passwords (a change is recorded as a fact), the unread
+notifications, the push subscriptions and the server's key pair, the backup files (a restore is recorded), and the
+search indexes. A new kind of data is recorded unless added to the list. So every other row can be rebuilt from the
+events alone, in id order, the users without their passwords, and with the usernames as they were before any rename
+by a script. The rows stay the truth for every read; nothing replays the events. `Event` in `src/shared/event.ts` holds the list and the rule in full.
+
+A user changes a task only through two forms, each one write with one event and one notify list: the new task form,
+`task.created`, and the update form, `task.updated`. A tick, a removed done, and a comment edit are parts of the
+update. Every task event moves the task's `updatedAt`. A tag rename rewrites the names on the tasks under its own
+`tag.updated`, and a restore replaces everything under `backup.restored`: the tasks get no event and keep their
+`updatedAt`.
 
 - Creating a task records the task as written: title, body, assignee, members, tags, due date, repeat days, and the
   checklist's items.
 - The one write of a task records only what differed: close or reopen, title, body, members, assignee, due date, tags
-  added and removed, repeat days, checklist items ticked, unticked, added, renamed, removed, and reordered, the Done, the
-  new comment with its text.
+  added and removed, repeat days, checklist items ticked, unticked, added, renamed, removed, and reordered, the dones
+  removed, the Done, the new comment with its text, and the comment edited with its text before and after.
   A member list records the whole list before and after; when it clears the assignee, the assignee change is in the
   same event. A Done is keyed by the event that recorded it, whose actor and time are the Done's.
-- Removing a done and editing a comment each record an event too.
-- Tags are named in events, a snapshot. A tag rename or delete writes no event: the tasks keep the name, renamed or in
-  grey.
+- Tags are named in events, a snapshot: the tasks' events keep the name, renamed or in grey; the tag's own events
+  follow it.
+- An event keeps the usernames as written.
 
 A member of a task reads its events, oldest first by id: the clock may step back, the id never does. The task page
 shows them as the task's activity, one entry per action: a comment, with its current text under the line, or a
@@ -145,6 +156,10 @@ current version from the same chain of edits.
 The Activity page is the newest 300 events over every task the user reads, grouped by task, newest first,
 each with an excerpt of the text it added.
 
+An admin sees the events of the tags, the users, and the restores on `/admin/events`, newest first, written like the
+history of a task. No task event shows there: the admin flag gives no access to tasks. Other users see none of these
+events.
+
 ## Notifications
 
 The actor says who should know. Creating and updating a task each take a list of members to notify, any number of
@@ -154,7 +169,8 @@ one user. It lives until the user opens the task, which clears the task's notifi
 or presses "Mark all read"; nothing is kept after that, so the app never knows who was told. The Notifications page
 lists the unread in the Activity page's shape, newest first, over the tasks the user reads now: a user taken off a
 task loses its rows from view, and they come back when the user is added again. The count in the menu is of tasks,
-not events. Editing a comment and removing a done notify nobody.
+not events. A comment edit ticks nobody by itself: the author ticks people when the fix matters. An event of a tag, a
+user, or a restore notifies nobody.
 
 A user gets the same notifications as pushes on a phone: the Notifications page has a switch on a device that
 can receive them, the installed app on iOS, and the phone shows each one while the app is closed, "#42 Clean the
@@ -194,7 +210,7 @@ is not listed. An admin deletes a backup from the list. A backup holds everythin
 included. A backup has the schema of the binary that made it: after a migration edit, it restores only with that binary.
 
 The list shows what each file holds, read from the file on every load: its user and task counts, the time of its last
-task event, and its schema version. A file that does not open as a database, or lacks these tables, is listed last,
+event of any kind, and its schema version. A file that does not open as a database, or lacks these tables, is listed last,
 as unreadable. A few small indexed queries per file: the list stays cheap with many backups, and nothing is cached, so
 files copied onto the host by hand show up as they are.
 
@@ -204,8 +220,8 @@ the list, so it can be inspected before a restore.
 
 An admin restores a backup from the list, and the app keeps running. In this order: the file is checked, a backup of
 the current database is made, and the file replaces `taskwe.db`. The check refuses a file that is not a SQLite
-database, is damaged, or has a schema version other than the running build's; then nothing changes and no backup is
-made. Every session ends, the admin's and those saved in the file included, and everyone logs in again with the
+database, is damaged, or has a schema version or a schema other than the running build's, as the list shows it; then
+nothing changes and no backup is made. Every session ends, the admin's and those saved in the file included, and everyone logs in again with the
 passwords of that time. The number counters do not go back: a task written after the backup is lost, but its
 number is not given to a new task, so a link or a `#42` in a chat never names a second task. Only a restore by hand
 onto a lost database can reuse numbers.
@@ -239,4 +255,5 @@ days ("Sat 12"), else a day and a month ("10 Mar"), with the year when more than
 | `/admin/tags`    | The tags, for an admin.                                                                                                                                                                                                                                                                                                                                                                                 |
 | `/setup`         | The first admin of a database with no user; once a user exists, it leads to the login.                                                                                                                                                                                                                                                                                                                  |
 | `/admin/users`   | Users: add, set the admin flag, set a password.                                                                                                                                                                                                                                                                                                                                                         |
+| `/admin/events`  | The events of the tags, the users, and the restores, for an admin, newest first.                                                                                                                                                                                                                                                                                                                        |
 | `/admin/backups` | Backups: whether the database matches the build's schema; the files with what they hold and whether each matches it too, each to rename, download, restore, or delete; a button to make one, a form to upload one.                                                                                                                                                                                      |

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { TaskChanges } from "#shared/event.ts";
+import type { TaskCreatedChanges, TaskUpdatedChanges } from "#shared/event.ts";
 import {
 	type ChecklistItem,
 	canBeAssignee,
@@ -16,6 +16,7 @@ import {
 } from "#shared/task.ts";
 import type { Core } from "../../core.ts";
 import { InvalidOperationError, NotFoundError } from "../../errors.ts";
+import type { NewTaskEvent } from "../event/service.ts";
 import { normalizeMembers, normalizeTags, READABLE_TASKS, TAGGED_TASKS, TASK_COLUMNS, TaskRow } from "./models.ts";
 
 /** An assignee must be an editor or a manager of the task. */
@@ -33,7 +34,7 @@ function assertNotifyUsers(members: TaskMember[], actor: string, usernames: stri
 }
 
 type ChecklistChange = NonNullable<TaskPatch["checklist"]>;
-type ChecklistChanged = NonNullable<Extract<TaskChanges, { action: "updated" }>["checklist"]>;
+type ChecklistChanged = NonNullable<z.infer<typeof TaskUpdatedChanges>["checklist"]>;
 
 /**
  * The checklist after `change`, and the part of it that changed something, for the event; see `TaskPatch` for the
@@ -180,8 +181,7 @@ export class TaskService {
 		assertNotifyUsers(members, author, input.notify);
 		this.assertTagsKnown(input.tags);
 		const tags = normalizeTags(input.tags);
-		const changes: TaskChanges = {
-			action: "created",
+		const changes: z.infer<typeof TaskCreatedChanges> = {
 			title: input.title,
 			body: input.body,
 			assignee: input.assignee,
@@ -191,8 +191,8 @@ export class TaskService {
 			repeatDays: input.repeatDays,
 			checklist: input.checklist,
 		};
-		const taskId = this.core.db.transaction(() => {
-			const now = new Date().toISOString();
+		const now = new Date().toISOString();
+		const event = this.core.db.transaction((): NewTaskEvent => {
 			const { lastInsertRowid } = this.core.db
 				.query(
 					`INSERT INTO tasks (title, body, due_date, assignee, repeat_days, author, created_at, updated_at)
@@ -214,12 +214,12 @@ export class TaskService {
 				taskId,
 				input.checklist.map((text) => ({ text, checked: false })),
 			);
-			const eventId = this.core.services.event.recordTaskEvent(author, taskId, changes, now);
-			this.core.services.notification.recordNotifications(eventId, input.notify);
-			return taskId;
+			const event: NewTaskEvent = { kind: "task.created", taskId, actor: author, changes, createdAt: now };
+			this.core.services.notification.recordNotifications(this.core.services.event.recordEvent(event), input.notify);
+			return event;
 		})();
-		this.core.services.push.sendTaskPush(author, taskId, changes, input.notify);
-		return this.getTask(taskId);
+		this.core.services.push.sendTaskPush(event, input.notify);
+		return this.getTask(event.taskId);
 	}
 
 	/** Apply a patch by `actor` in one transaction at one time; the rules and the errors are on `Api.updateTask`. */
@@ -229,7 +229,9 @@ export class TaskService {
 			repeatDays,
 			closed,
 			recordRepeatDone,
+			removeRepeatDones,
 			comment,
+			editComment,
 			notify,
 			tags: tagChange,
 			members: memberList,
@@ -246,6 +248,13 @@ export class TaskService {
 			if (task.closedAt !== null) throw new InvalidOperationError("The task is closed");
 			if (nextRepeatDays === null) throw new InvalidOperationError("The task does not repeat");
 		}
+		const unknownDone = removeRepeatDones?.find((eventId) => !task.repeatDones.some((done) => done.eventId === eventId));
+		if (unknownDone !== undefined) throw new NotFoundError(`No done ${unknownDone} on task ${taskId}`);
+		// In the task's order, newest first, whatever the patch's order.
+		const removedDones = task.repeatDones.filter((done) => removeRepeatDones?.includes(done.eventId));
+		if (removedDones.length > 0 && task.closedAt !== null) throw new InvalidOperationError("The task is closed");
+		const editedComment =
+			editComment === undefined ? undefined : this.core.services.comment.getComment(taskId, editComment.number);
 		const members = memberList === undefined ? task.members : normalizeMembers(memberList);
 		const membersChanged = !sameMembers(members, task.members);
 		if (membersChanged) {
@@ -271,27 +280,34 @@ export class TaskService {
 		this.assertTagsKnown(added);
 		const tags = normalizeTags([...task.tags.filter((name) => !removed.includes(name)), ...added]);
 		const checklist = checklistChange === undefined ? undefined : changeChecklist(task.checklist, checklistChange);
-		const changes: Extract<TaskChanges, { action: "updated" }> = { action: "updated" };
+		const changes: z.infer<typeof TaskUpdatedChanges> = {};
 		if (closed !== undefined) changes.closedAt = { from: task.closedAt, to: next.closedAt };
-		if (membersChanged) changes.members = { from: task.members, to: members };
+		if (next.title !== task.title) changes.title = { from: task.title, to: next.title };
+		if (next.body !== task.body) changes.body = { from: task.body, to: next.body };
 		if (next.assignee !== task.assignee) changes.assignee = { from: task.assignee, to: next.assignee };
+		if (membersChanged) changes.members = { from: task.members, to: members };
 		if (next.dueDate !== task.dueDate) changes.dueDate = { from: task.dueDate, to: next.dueDate };
 		if (added.length > 0 || removed.length > 0) changes.tags = { added, removed };
 		if (nextRepeatDays !== task.repeatDays) changes.repeatDays = { from: task.repeatDays, to: nextRepeatDays };
 		if (checklist !== undefined && Object.values(checklist.changed).some((list) => list !== undefined && list.length > 0)) {
 			changes.checklist = checklist.changed;
 		}
-		if (next.title !== task.title) changes.title = { from: task.title, to: next.title };
-		if (next.body !== task.body) changes.body = { from: task.body, to: next.body };
+		if (removedDones.length > 0) changes.repeatDonesRemoved = removedDones;
 		if (recordRepeatDone !== undefined) changes.repeatDoneRecorded = true;
-		// Only `action` set: nothing differed.
-		if (Object.keys(changes).length === 1 && comment === undefined) throw new InvalidOperationError("Nothing to change");
-		this.core.db.transaction(() => {
+		if (editComment !== undefined && editedComment !== undefined && editComment.body !== editedComment.body) {
+			changes.commentEdited = { number: editComment.number, body: { from: editedComment.body, to: editComment.body } };
+		}
+		if (Object.keys(changes).length === 0 && comment === undefined) throw new InvalidOperationError("Nothing to change");
+		const event = this.core.db.transaction((): NewTaskEvent => {
 			if (comment !== undefined) {
 				const number = this.core.services.comment.createComment(actor, taskId, comment, now);
 				changes.commentAdded = { number, body: comment };
 			}
-			const eventId = this.core.services.event.recordTaskEvent(actor, taskId, changes, now);
+			if (changes.commentEdited !== undefined) {
+				this.core.services.comment.updateCommentBody(taskId, changes.commentEdited.number, changes.commentEdited.body.to);
+			}
+			const event: NewTaskEvent = { kind: "task.updated", taskId, actor, changes, createdAt: now };
+			const eventId = this.core.services.event.recordEvent(event);
 			this.core.services.notification.recordNotifications(eventId, notify);
 			this.core.db
 				.query(
@@ -311,6 +327,8 @@ export class TaskService {
 			if (membersChanged) this.replaceMembers(taskId, members);
 			if (changes.tags !== undefined) this.replaceTags(taskId, tags);
 			if (changes.checklist !== undefined && checklist !== undefined) this.replaceChecklist(taskId, checklist.items);
+			const deleteDone = this.core.db.query("DELETE FROM task_dones WHERE event_id = $eventId");
+			for (const done of removedDones) deleteDone.run({ eventId: done.eventId });
 			// New days keep the dones; null drops them with it.
 			if (nextRepeatDays === null) this.core.db.query("DELETE FROM task_dones WHERE task_id = $taskId").run({ taskId });
 			if (recordRepeatDone !== undefined) {
@@ -318,29 +336,10 @@ export class TaskService {
 					.query("INSERT INTO task_dones (event_id, task_id, done_at, actor) VALUES ($eventId, $taskId, $now, $actor)")
 					.run({ eventId, taskId, now, actor });
 			}
+			return event;
 		})();
-		this.core.services.push.sendTaskPush(actor, taskId, changes, notify);
+		this.core.services.push.sendTaskPush(event, notify);
 		return this.getTask(taskId);
-	}
-
-	/** Remove the done `eventId`, a mistaken press, by `actor`; the due date stays. A closed task is an InvalidOperationError, an unknown done a NotFoundError. */
-	removeRepeatDone(actor: string, taskId: number, eventId: number): Task {
-		const task = this.getTask(taskId);
-		if (task.closedAt !== null) throw new InvalidOperationError("The task is closed");
-		const done = task.repeatDones.find((done) => done.eventId === eventId);
-		if (done === undefined) throw new NotFoundError(`No done ${eventId} on task ${taskId}`);
-		const now = new Date().toISOString();
-		this.core.db.transaction(() => {
-			this.core.db.query("DELETE FROM task_dones WHERE event_id = $eventId").run({ eventId });
-			this.setUpdatedAt(taskId, now);
-			this.core.services.event.recordTaskEvent(actor, taskId, { action: "repeatDoneRemoved", done }, now);
-		})();
-		return this.getTask(taskId);
-	}
-
-	/** Record a change outside the row, a comment edit or a removed done; call inside the caller's transaction. */
-	setUpdatedAt(taskId: number, updatedAt: string): void {
-		this.core.db.query("UPDATE tasks SET updated_at = $updatedAt WHERE id = $taskId").run({ updatedAt, taskId });
 	}
 
 	/** Replace the task's member rows. Call inside the caller's transaction. */

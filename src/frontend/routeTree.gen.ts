@@ -19,6 +19,7 @@ import { Route as homeActivityIndexDotpageRouteImport } from "./routes/home/acti
 import { Route as homeNotificationsIndexDotpageRouteImport } from "./routes/home/notifications/index.page.tsx";
 import { Route as tNewIndexDotpageRouteImport } from "./routes/t/new/index.page.tsx";
 import { Route as adminBackupsIndexDotpageRouteImport } from "./routes/admin/backups/index.page.tsx";
+import { Route as adminEventsIndexDotpageRouteImport } from "./routes/admin/events/index.page.tsx";
 import { Route as adminTagsIndexDotpageRouteImport } from "./routes/admin/tags/index.page.tsx";
 import { Route as adminUsersIndexDotpageRouteImport } from "./routes/admin/users/index.page.tsx";
 import { Route as tTaskIdIndexDotpageRouteImport } from "./routes/t/_taskId_/index.page.tsx";
@@ -83,6 +84,11 @@ const adminBackupsIndexDotpageRoute =
     path: "/admin/backups",
     getParentRoute: () => adminLayoutRoute,
   } as any);
+const adminEventsIndexDotpageRoute = adminEventsIndexDotpageRouteImport.update({
+  id: "/admin/events",
+  path: "/admin/events",
+  getParentRoute: () => adminLayoutRoute,
+} as any);
 const adminTagsIndexDotpageRoute = adminTagsIndexDotpageRouteImport.update({
   id: "/admin/tags",
   path: "/admin/tags",
@@ -109,6 +115,7 @@ export interface FileRoutesByFullPath {
   "/notifications": typeof homeNotificationsIndexDotpageRoute;
   "/t/new": typeof tNewIndexDotpageRoute;
   "/admin/backups": typeof adminBackupsIndexDotpageRoute;
+  "/admin/events": typeof adminEventsIndexDotpageRoute;
   "/admin/tags": typeof adminTagsIndexDotpageRoute;
   "/admin/users": typeof adminUsersIndexDotpageRoute;
   "/t/$taskId": typeof tTaskIdIndexDotpageRoute;
@@ -123,6 +130,7 @@ export interface FileRoutesByTo {
   "/notifications": typeof homeNotificationsIndexDotpageRoute;
   "/t/new": typeof tNewIndexDotpageRoute;
   "/admin/backups": typeof adminBackupsIndexDotpageRoute;
+  "/admin/events": typeof adminEventsIndexDotpageRoute;
   "/admin/tags": typeof adminTagsIndexDotpageRoute;
   "/admin/users": typeof adminUsersIndexDotpageRoute;
   "/t/$taskId": typeof tTaskIdIndexDotpageRoute;
@@ -141,6 +149,7 @@ export interface FileRoutesById {
   "/_auth/_home/notifications": typeof homeNotificationsIndexDotpageRoute;
   "/_auth/t/new": typeof tNewIndexDotpageRoute;
   "/_auth/_admin/admin/backups": typeof adminBackupsIndexDotpageRoute;
+  "/_auth/_admin/admin/events": typeof adminEventsIndexDotpageRoute;
   "/_auth/_admin/admin/tags": typeof adminTagsIndexDotpageRoute;
   "/_auth/_admin/admin/users": typeof adminUsersIndexDotpageRoute;
   "/_auth/_home/t/$taskId": typeof tTaskIdIndexDotpageRoute;
@@ -157,6 +166,7 @@ export interface FileRouteTypes {
     | "/notifications"
     | "/t/new"
     | "/admin/backups"
+    | "/admin/events"
     | "/admin/tags"
     | "/admin/users"
     | "/t/$taskId";
@@ -171,6 +181,7 @@ export interface FileRouteTypes {
     | "/notifications"
     | "/t/new"
     | "/admin/backups"
+    | "/admin/events"
     | "/admin/tags"
     | "/admin/users"
     | "/t/$taskId";
@@ -188,6 +199,7 @@ export interface FileRouteTypes {
     | "/_auth/_home/notifications"
     | "/_auth/t/new"
     | "/_auth/_admin/admin/backups"
+    | "/_auth/_admin/admin/events"
     | "/_auth/_admin/admin/tags"
     | "/_auth/_admin/admin/users"
     | "/_auth/_home/t/$taskId";
@@ -285,6 +297,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof adminBackupsIndexDotpageRouteImport;
       parentRoute: typeof adminLayoutRoute;
     };
+    "/_auth/_admin/admin/events": {
+      id: "/_auth/_admin/admin/events";
+      path: "/admin/events";
+      fullPath: "/admin/events";
+      preLoaderRoute: typeof adminEventsIndexDotpageRouteImport;
+      parentRoute: typeof adminLayoutRoute;
+    };
     "/_auth/_admin/admin/tags": {
       id: "/_auth/_admin/admin/tags";
       path: "/admin/tags";
@@ -311,12 +330,14 @@ declare module "@tanstack/react-router" {
 
 interface adminLayoutRouteChildren {
   adminBackupsIndexDotpageRoute: typeof adminBackupsIndexDotpageRoute;
+  adminEventsIndexDotpageRoute: typeof adminEventsIndexDotpageRoute;
   adminTagsIndexDotpageRoute: typeof adminTagsIndexDotpageRoute;
   adminUsersIndexDotpageRoute: typeof adminUsersIndexDotpageRoute;
 }
 
 const adminLayoutRouteChildren: adminLayoutRouteChildren = {
   adminBackupsIndexDotpageRoute: adminBackupsIndexDotpageRoute,
+  adminEventsIndexDotpageRoute: adminEventsIndexDotpageRoute,
   adminTagsIndexDotpageRoute: adminTagsIndexDotpageRoute,
   adminUsersIndexDotpageRoute: adminUsersIndexDotpageRoute,
 };

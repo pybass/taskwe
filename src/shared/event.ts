@@ -1,99 +1,144 @@
-// Reference file: the events of a task, one per write, each carrying the changes of that write as one object.
+// Reference file: the events, one per write of the data, each naming its kind and carrying what the write changed.
 
 import { z } from "zod";
+import { BackupName } from "#shared/backup.ts";
 import { Day, Id, ItemNumber, Timestamp, Username } from "#shared/base.ts";
 import { CommentBody } from "#shared/comment.ts";
-import { TagName } from "#shared/tag.ts";
+import { Tag, TagName } from "#shared/tag.ts";
 import { ChecklistItemText, RepeatDays, RepeatDone, Task, TaskBody, TaskMember, TaskTitle } from "#shared/task.ts";
 
 /** The value before and after, in full, null included: the events are the edit history. */
 const Change = <T extends z.ZodType>(value: T) => z.object({ from: value, to: value });
 
-/**
- * What one write changed on a task, named by the `Api` method that wrote it, `action`, with one shape per action, so
- * an event reads like a diff of the task. A key named like a task field holds that field's change, from and to; a
- * past-participle key holds something that happened. Tags are names, a snapshot: a page looks the name up in the tag
- * list of the moment for a color, and a renamed or deleted tag shows as plain text.
- * - Every change of a task, its members, its tags, its dones, its checklist, or its comments writes an event, so the
- *   rows of `tasks`, `task_members`, `task_tags`, `task_dones`, `task_checklist_items`, and `task_comments` can be
- *   rebuilt from the events alone: start from `created`, then apply each event's keys in id order as its action's shape
- *   says. The author and the creation time of a task or a comment are the actor and the time of the event that made
- *   it.
- * - Every event moves the task's `updatedAt` to its time, so `updatedAt` is the time of the newest event.
- * - A tag rename or delete is a change of the tag, not of the task: it writes no event and keeps `updatedAt`. So the
- *   rebuild gives the tag names as they were written, and `task_tags` alone knows the names of today.
- * The rows stay the truth for every read; nothing replays the events.
- */
-export const TaskChanges = z.discriminatedUnion("action", [
-	// `Api.createTask`: the task as written, the author among the members.
-	z.object({
-		action: z.literal("created"),
-		title: TaskTitle,
-		body: TaskBody,
-		assignee: Username.nullable(),
-		members: z.array(TaskMember),
-		tags: z.array(TagName),
-		dueDate: Day.nullable(),
-		repeatDays: RepeatDays.nullable(),
-		// The items' texts in order, all unchecked; absent on a task created before checklists.
-		checklist: z.array(ChecklistItemText).optional(),
-	}),
-	// `Api.updateTask`: the keys of the parts of the patch that differ from the task, then the done and the comment
-	// when the patch has them. At least one key besides `action`: a patch that changes nothing is rejected before the
-	// write. A done writes `dueDate` only when the day differs; the event's id is the done's `eventId` in `repeatDones`.
-	// A member list that clears the assignee writes `assignee` too.
-	z.object({
-		action: z.literal("updated"),
-		closedAt: Change(Timestamp.nullable()).optional(), // `to` set: closed; null: reopened, `from` says when it was closed
-		title: Change(TaskTitle).optional(),
-		body: Change(TaskBody).optional(),
-		assignee: Change(Username.nullable()).optional(),
-		members: Change(z.array(TaskMember)).optional(), // the whole lists, sorted by username
-		dueDate: Change(Day.nullable()).optional(),
-		tags: z.object({ added: z.array(TagName), removed: z.array(TagName) }).optional(), // not both empty
-		repeatDays: Change(RepeatDays.nullable()).optional(), // null drops the dones too; their events stay
-		// The items as the write changed them, not all empty: ticked and unticked, then removed, then renamed in place,
-		// then added at the end, then put in `order` when the write moved any. The ticks and the renames name each item
-		// by its text before the write, so two items may swap names and a renamed item keeps its tick.
-		checklist: z
-			.object({
-				added: z.array(ChecklistItemText),
-				edited: z.array(Change(ChecklistItemText)),
-				removed: z.array(ChecklistItemText),
-				order: z.array(ChecklistItemText).optional(), // every item's text after the write, in the new order
-				checked: z.array(ChecklistItemText).optional(), // absent when the write ticked none
-				unchecked: z.array(ChecklistItemText).optional(), // absent when the write unticked none
-			})
-			.optional(),
-		repeatDoneRecorded: z.literal(true).optional(), // the done is the event: its id, actor, and time
-		commentAdded: z.object({ number: ItemNumber, body: CommentBody }).optional(), // the comment's number and the text as written
-	}),
-	// `Api.removeRepeatDone`: the done as it was.
-	z.object({ action: z.literal("repeatDoneRemoved"), done: RepeatDone }),
-	// `Api.updateComment`: the comment's number within the task.
-	z.object({ action: z.literal("commentUpdated"), number: ItemNumber, body: Change(CommentBody) }),
-]);
-export type TaskChanges = z.infer<typeof TaskChanges>;
+/** `Api.createTask`: the task as written, the author among the members, the checklist's items in order, all unchecked. */
+export const TaskCreatedChanges = z.object({
+	title: TaskTitle,
+	body: TaskBody,
+	assignee: Username.nullable(),
+	members: z.array(TaskMember),
+	tags: z.array(TagName),
+	dueDate: Day.nullable(),
+	repeatDays: RepeatDays.nullable(),
+	checklist: z.array(ChecklistItemText),
+});
 
 /**
- * One write of a task, immutable, written in the same transaction as the change with the write's time; a write that
- * changes nothing writes no event. Read by a member of the task, oldest first by id, no paging. The record of a task
- * is its row plus its events. A comment is shown only through its events: its text as written in `commentAdded`,
- * the current one in the last `commentUpdated` with its number.
+ * `Api.updateTask`: the keys of the parts of the patch that differ from the task, in the order they apply. At least
+ * one key: a patch that changes nothing is rejected before the write. A done writes `dueDate` only when the day
+ * differs; the event's id is the done's `eventId` in `repeatDones`. A member list that clears the assignee writes
+ * `assignee` too.
  */
-export const TaskEvent = z.object({
-	id: Id, // one order over every task, and the key of the done it recorded
-	taskId: Id,
-	actor: Username,
-	changes: TaskChanges,
-	createdAt: Timestamp, // the write's time; the clock may step back, so the order is the id
+export const TaskUpdatedChanges = z.object({
+	closedAt: Change(Timestamp.nullable()).optional(), // `to` set: closed; null: reopened, `from` says when it was closed
+	title: Change(TaskTitle).optional(),
+	body: Change(TaskBody).optional(),
+	assignee: Change(Username.nullable()).optional(),
+	members: Change(z.array(TaskMember)).optional(), // the whole lists, sorted by username
+	dueDate: Change(Day.nullable()).optional(),
+	tags: z.object({ added: z.array(TagName), removed: z.array(TagName) }).optional(), // not both empty
+	repeatDays: Change(RepeatDays.nullable()).optional(), // null drops the dones too; their events stay
+	// The items as the write changed them, not all empty: ticked and unticked, then removed, then renamed in place,
+	// then added at the end, then put in `order` when the write moved any. The ticks and the renames name each item
+	// by its text before the write, so two items may swap names and a renamed item keeps its tick.
+	checklist: z
+		.object({
+			added: z.array(ChecklistItemText),
+			edited: z.array(Change(ChecklistItemText)),
+			removed: z.array(ChecklistItemText),
+			order: z.array(ChecklistItemText).optional(), // every item's text after the write, in the new order
+			checked: z.array(ChecklistItemText).optional(), // absent when the write ticked none
+			unchecked: z.array(ChecklistItemText).optional(), // absent when the write unticked none
+		})
+		.optional(),
+	repeatDonesRemoved: z.array(RepeatDone).optional(), // the dones taken off, as they were, newest first
+	repeatDoneRecorded: z.literal(true).optional(), // the done is the event: its id, actor, and time
+	commentAdded: z.object({ number: ItemNumber, body: CommentBody }).optional(), // the comment's number and the text as written
+	commentEdited: z.object({ number: ItemNumber, body: Change(CommentBody) }).optional(), // never with `commentAdded`
 });
+
+/** The fields every event has, whatever its kind. */
+const EventFields = {
+	id: Id, // one order over every event, and the key of the done it recorded
+	actor: Username, // as written: a username rename later rewrites the rows, never the events
+	createdAt: Timestamp, // the write's time; the clock may step back, so the order is the id
+};
+
+/** An event of a task: it names the task, which a member reads it with. */
+const taskEvent = <K extends string, C extends z.ZodType>(kind: K, changes: C) =>
+	z.object({ ...EventFields, kind: z.literal(kind), taskId: Id, changes });
+
+/** An event of no task: a tag, a user, or a restore. */
+const adminEvent = <K extends string, C extends z.ZodType>(kind: K, changes: C) =>
+	z.object({ ...EventFields, kind: z.literal(kind), taskId: z.null(), changes });
+
+/**
+ * A write of a task, the one way a task changes: a user changes a task only through the new task form,
+ * `task.created`, and the update form, `task.updated`, each one write with one event and one notify list. A tick, a
+ * removed done, and a comment edit are parts of `task.updated`. Read by a member of the task, oldest first by id, no
+ * paging. The record of a task is its row plus its events. A comment is shown only through its events: its text as
+ * written in `commentAdded`, the current one in the last `commentEdited` with its number.
+ */
+export const TaskEvent = z.discriminatedUnion("kind", [
+	taskEvent("task.created", TaskCreatedChanges),
+	taskEvent("task.updated", TaskUpdatedChanges),
+]);
 export type TaskEvent = z.infer<typeof TaskEvent>;
 
 /**
- * One entry of the activity, the Activity page: an event with its task as the task is now, the fields a
- * heading needs. The activity is the newest 300 events over the tasks the caller reads, newest first, no paging; a
- * page groups them by task.
+ * A write of the tag list, the users, or the whole database: by an admin, apart from the first admin made at setup and
+ * a user who changes their own password. Read by an admin only, on the events page, newest first, so an admin sees
+ * when each user changed their password; such an event notifies nobody.
+ */
+export const AdminEvent = z.discriminatedUnion("kind", [
+	// `Api.createTag`.
+	adminEvent("tag.created", Tag.pick({ name: true, color: true, position: true })),
+	// `Api.updateTag`: `tag` is the name before the write, then the fields that differ. A rename also renames the tag on
+	// every task that carries it, under this event alone: the tasks get no event and keep their `updatedAt`.
+	adminEvent(
+		"tag.updated",
+		z.object({
+			tag: TagName,
+			name: Change(TagName).optional(),
+			color: Change(Tag.shape.color).optional(),
+			position: Change(Tag.shape.position).optional(),
+		}),
+	),
+	// `Api.deleteTag`: the tasks keep the name.
+	adminEvent("tag.deleted", z.object({ tag: TagName })),
+	// `Api.createUser`, and the first admin at `Api.setup`, who is the actor of their own creation.
+	adminEvent("user.created", z.object({ username: Username, isAdmin: z.boolean() })),
+	// `Api.setAdmin`.
+	adminEvent("user.updated", z.object({ username: Username, isAdmin: Change(z.boolean()) })),
+	// `Api.changePassword` when the actor is the user, `Api.setPassword` otherwise. A fact: no password and no hash.
+	adminEvent("user.passwordChanged", z.object({ username: Username })),
+	// `Api.restoreBackup`: the file restored. Written into the restored database right after the swap.
+	adminEvent("backup.restored", z.object({ file: BackupName })),
+]);
+export type AdminEvent = z.infer<typeof AdminEvent>;
+
+/**
+ * One write of the data, immutable, written in the same transaction as the change with the write's time; a write that
+ * changes nothing writes no event. `kind` names the subject and the verb in the past; `taskId` is set exactly on the
+ * events of a task.
+ * - Every change of data writes an event, except these, which write none: the sessions (a login, a logout, an expired
+ *   session, the sessions a password change ends); the passwords, of which an event records only the fact of a
+ *   change; the unread notifications and their clearing; Web Push, the devices' subscriptions and the server's key
+ *   pair; the backup files, made, uploaded, renamed, deleted, or downloaded, a restore apart; and the search indexes,
+ *   which the database derives from the rows. A new kind of data is in the events unless added to this list.
+ * - So every other row can be rebuilt from the events alone: start from an empty database and apply each event in id
+ *   order as its kind's shape says, the users without their passwords. A username rename, which only a script does,
+ *   rewrites the rows and not the events, so a rebuild gives the usernames as they were before it. The author and the creation time of a task, a
+ *   comment, a tag, or a user are the actor and the time of the event that made it; a tag rename renames the name on
+ *   the tasks too. The rows stay the truth for every read; nothing replays the events.
+ * - Every task event moves the task's `updatedAt` to its time, so `updatedAt` is the time of the newest one.
+ */
+export const Event = z.discriminatedUnion("kind", [TaskEvent, AdminEvent]);
+export type Event = z.infer<typeof Event>;
+
+/**
+ * One entry of the activity, the Activity page: a task event with its task as the task is now, the fields a heading
+ * needs. The activity is the newest 300 events over the tasks the caller reads, newest first, no paging; a page groups
+ * them by task.
  */
 export const ActivityEntry = z.object({
 	event: TaskEvent,

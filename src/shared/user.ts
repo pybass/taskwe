@@ -6,12 +6,12 @@ import { Timestamp, Username } from "#shared/base.ts";
 /**
  * A username and a password. There is no self-registration: only an admin adds users, apart from the first admin made
  * at setup, see `Setup`. Every user sees the list of all users. The app never renames or deletes a user, so a task or
- * a comment always has its author; only a script can, with both apps stopped, see schema.sql. This is the row without
- * the password hash, which is never sent.
+ * a comment always has its author; only a script can, with both apps stopped, see schema.sql. Every write of a user
+ * records an event, see `AdminEvent` in event.ts. This is the row without the password hash, which is never sent.
  */
 export const User = z.object({
 	username: Username, // the key; shown as the user's name everywhere; the same person has the same username in aiwe
-	isAdmin: z.boolean(), // no role in any task: the admin pages, users, tags, and backups
+	isAdmin: z.boolean(), // no role in any task: the admin pages, users, tags, backups, and events
 	createdAt: Timestamp,
 });
 export type User = z.infer<typeof User>;

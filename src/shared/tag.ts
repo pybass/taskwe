@@ -18,14 +18,15 @@ export const TagName = z
  * A named tag, like a GitHub issue label. Tags are the whole organization of the tasks: an area of life (`music`,
  * `health`) and a kind of action (`buy`) are both tags, and a task list is filtered by them. One global list for every
  * user: every user sees every tag name, even when its tasks are hidden from them. Only an admin creates, renames,
- * recolors, reorders, and deletes tags; an editor of a task puts them on it. A new database has three, `urgent`,
- * `paused`, and `cancelled`, all colored.
+ * recolors, reorders, and deletes tags; an editor of a task puts them on it. A new database has none. Every write of a
+ * tag records an event, see `AdminEvent`.
  * - Color is for the few tags that ask for attention or mark a state, such as `urgent`: such a tag shows in that
  *   color. Most tags, the areas and kinds, have none and show in grey, so the colored ones stand out.
  * - A task carries its tags as names. The list constrains what an editor adds, not what a task holds: a deleted tag
  *   leaves its name on the tasks, shown in grey after the known ones; a task keeps or drops such a name but never adds
  *   one, and a tag of that name created later gives it a color and a place again.
- * - Renaming a tag renames it on every task that carries it, in the same write; `updatedAt` does not move, no event.
+ * - Renaming a tag renames it on every task that carries it, in the same write, under the tag's own event: the tasks
+ *   get no event, and their `updatedAt` does not move.
  * There is no priority field: tags such as `urgent` or `low`, put first, do that.
  */
 export const Tag = z.object({
