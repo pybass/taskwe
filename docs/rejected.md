@@ -1,7 +1,6 @@
 # Rejected
 
 Ideas we decided against, each with its reason. Do not propose one again unless its reason no longer holds.
-Planned work belongs in tasko.
 
 - **The app picks who gets a notification.** An earlier rule notified the assignee and the author on some events.
   It both spammed, the author got every change of their own task, and missed the people who cared but held neither
