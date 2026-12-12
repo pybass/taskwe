@@ -18,9 +18,6 @@ import { z } from "zod";
  */
 export const Id = z.int();
 
-/** A number within its parent, from 1: a comment's within its task. Unique only together with the parent's id. */
-export const ItemNumber = z.int().min(1);
-
 /** ISO 8601 in UTC, set by the server. */
 export const Timestamp = z.iso.datetime();
 

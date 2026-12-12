@@ -8,42 +8,41 @@ import type { NewTaskEvent } from "../event/service.ts";
 /** The body of a push, after the actor's name. */
 function describe(event: NewTaskEvent): string {
 	if (event.kind === "task.created") return "created the task";
-	const { changes } = event;
-	if (changes.commentAdded !== undefined) {
+	const { data } = event;
+	if (data.commentAdded !== undefined) {
 		// An excerpt: a push service refuses a payload over 4 KB, and a comment may hold 10,000 characters.
-		const body = changes.commentAdded.body;
+		const body = data.commentAdded.body;
 		return `commented: ${body.length > 100 ? `${body.slice(0, 100)}…` : body}`;
 	}
-	if (changes.closedAt !== undefined) return changes.closedAt.to === null ? "reopened the task" : "closed the task";
-	if (changes.repeatDoneRecorded === true) return "marked the task done";
-	if (changes.members !== undefined) return "shared the task";
-	if (changes.checklist?.checked !== undefined) {
-		const checked = changes.checklist.checked;
+	if (data.closedAt !== undefined) return data.closedAt.to === null ? "reopened the task" : "closed the task";
+	if (data.repeatDoneRecorded === true) return "marked the task done";
+	if (data.members !== undefined) return "shared the task";
+	if (data.checklist?.checked !== undefined) {
+		const checked = data.checklist.checked;
 		return checked.length === 1 ? `checked "${checked[0]}"` : `checked ${checked.length} items`;
 	}
 	// Named only when the write did nothing else.
-	const only = Object.keys(changes).length === 1;
-	if (only && changes.repeatDonesRemoved !== undefined) return "removed a done";
-	if (only && changes.commentEdited !== undefined) return "edited a comment";
+	const only = Object.keys(data).length === 1;
+	if (only && data.repeatDonesRemoved !== undefined) return "removed a done";
+	if (only && data.commentEdited !== undefined) return "edited a comment";
 	return "updated the task";
 }
 
-/** Owner of the `settings` keys `vapid_public_key` and `vapid_private_key`, and the one caller of the push services. The rules are in push.ts. */
+/** Owner of the `push_keys` table, and the one caller of the push services. The rules are in push.ts. */
 export class PushService {
 	constructor(private readonly core: Core) {}
 
 	/**
 	 * The server's VAPID key pair, base64url as Web Push wants them: the raw 65-byte public point and the 32-byte
-	 * private scalar. Generated on the first call and kept in `settings`: a subscription is bound to the public key it
+	 * private scalar. Generated on the first call and kept in `push_keys`: a subscription is bound to the public key it
 	 * was made with, so the pair lives as long as the database, backups included.
 	 */
 	getVapidKeys(): { publicKey: string; privateKey: string } {
 		const stored = z
-			.array(z.object({ key: z.string(), value: z.string() }))
-			.parse(this.core.db.query("SELECT key, value FROM settings WHERE key IN ('vapid_public_key', 'vapid_private_key')").all());
-		const publicKey = stored.find((row) => row.key === "vapid_public_key")?.value;
-		const privateKey = stored.find((row) => row.key === "vapid_private_key")?.value;
-		if (publicKey !== undefined && privateKey !== undefined) return { publicKey, privateKey };
+			.object({ publicKey: z.string(), privateKey: z.string() })
+			.nullable()
+			.parse(this.core.db.query("SELECT public_key AS publicKey, private_key AS privateKey FROM push_keys").get());
+		if (stored !== null) return stored;
 		// P-256 is the one curve Web Push allows. The JWK export gives the point as x and y and the scalar as d.
 		const jwk = z
 			.object({ x: z.base64url(), y: z.base64url(), d: z.base64url() })
@@ -54,11 +53,7 @@ export class PushService {
 			),
 			privateKey: jwk.d,
 		};
-		this.core.db.transaction(() => {
-			const insert = this.core.db.query("INSERT INTO settings (key, value) VALUES ($key, $value)");
-			insert.run({ key: "vapid_public_key", value: keys.publicKey });
-			insert.run({ key: "vapid_private_key", value: keys.privateKey });
-		})();
+		this.core.db.query("INSERT INTO push_keys (id, public_key, private_key) VALUES (1, $publicKey, $privateKey)").run(keys);
 		return keys;
 	}
 
@@ -77,8 +72,8 @@ export class PushService {
 		const sends = usernames.flatMap((username) => {
 			const subscriptions = this.core.services.session.listPushSubscriptions(username);
 			if (subscriptions.length === 0) return [];
-			const unread = this.core.services.notification.countUnreadTasks(username);
-			const payload: PushPayload = { taskId, title, body, unread };
+			const unreadTaskCount = this.core.services.notification.countUnreadTasks(username);
+			const payload: PushPayload = { taskId, title, body, unreadTaskCount };
 			return subscriptions.map((subscription) => ({ subscription, payload: JSON.stringify(payload) }));
 		});
 		// All at once, so a push service that hangs until the timeout holds back no other device.

@@ -92,16 +92,16 @@ async function cacheFirst(name, request) {
 // The payload is `PushPayload` in src/shared/push.ts. The worker is stopped after the handler's promise settles, so
 // everything goes through waitUntil.
 self.addEventListener("push", (event) => {
-	const { taskId, title, body, unread } = event.data.json();
-	event.waitUntil(showPush(taskId, title, body, unread));
+	const { taskId, title, body, unreadTaskCount } = event.data.json();
+	event.waitUntil(showPush(taskId, title, body, unreadTaskCount));
 });
 
-async function showPush(taskId, title, body, unread) {
+async function showPush(taskId, title, body, unreadTaskCount) {
 	// iOS drops the subscription when a push shows no notification. One notification per task: the tag makes a newer
 	// push replace the shown one.
 	await self.registration.showNotification(title, { body, icon: "/icon-192.png", tag: `task-${taskId}`, data: { taskId } });
 	// Android Chrome accepts the call and ignores it: there the launcher counts the notifications in the tray instead.
-	if (self.navigator.setAppBadge) await self.navigator.setAppBadge(unread);
+	if (self.navigator.setAppBadge) await self.navigator.setAppBadge(unreadTaskCount);
 	// An open page refetches what the write changed.
 	for (const client of await self.clients.matchAll({ type: "window" })) client.postMessage({ taskId });
 }

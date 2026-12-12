@@ -38,7 +38,7 @@ export function checklistChange(
 	const added = checklistTexts(draft.filter((item) => item.from === null));
 	const change = {
 		added,
-		edited: kept.flatMap(({ from, text }) => (from === null || from === text.trim() ? [] : [{ from, to: text.trim() }])),
+		renamed: kept.flatMap(({ from, text }) => (from === null || from === text.trim() ? [] : [{ from, to: text.trim() }])),
 		removed: texts.filter((text) => !kept.some((item) => item.from === text)),
 	};
 	const inPlace = [
@@ -47,7 +47,7 @@ export function checklistChange(
 	];
 	const order = checklistTexts(draft);
 	const moved = order.some((text, index) => text !== inPlace[index]);
-	return change.added.length > 0 || change.edited.length > 0 || change.removed.length > 0 || moved
+	return change.added.length > 0 || change.renamed.length > 0 || change.removed.length > 0 || moved
 		? { ...change, ...(moved ? { order } : {}) }
 		: undefined;
 }

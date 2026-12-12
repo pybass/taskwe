@@ -17,8 +17,8 @@ function preview(text: string): { text: string; cut: boolean } {
 
 /** The text an event added, for the excerpt under its line: the description or the comment as that write left it. */
 function addedText(event: ActivityEntry["event"]): string {
-	if (event.kind === "task.created") return event.changes.body;
-	const { commentAdded, commentEdited, body } = event.changes;
+	if (event.kind === "task.created") return event.data.body;
+	const { commentAdded, commentEdited, body } = event.data;
 	return commentAdded?.body ?? commentEdited?.body.to ?? body?.to ?? "";
 }
 

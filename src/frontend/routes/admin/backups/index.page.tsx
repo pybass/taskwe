@@ -173,7 +173,7 @@ function BackupsPage() {
 												{backup.name}
 											</Text>
 											<Text size="xs" c="dimmed">
-												{formatSize(backup.size)}
+												{formatSize(backup.sizeBytes)}
 												{backup.info === null ? null : (
 													<>
 														, <BackupSchema name={backup.name} info={backup.info} />

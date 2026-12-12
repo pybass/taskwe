@@ -46,5 +46,5 @@ export type PushDevice = z.infer<typeof PushDevice>;
  * push service takes 4 KB at most, and the badge to set, the recipient's unread task count at the time of the write.
  * The worker keeps one notification per task, so a newer push replaces the shown one.
  */
-export const PushPayload = z.object({ taskId: Id, title: z.string(), body: z.string(), unread: z.int() });
+export const PushPayload = z.object({ taskId: Id, title: z.string(), body: z.string(), unreadTaskCount: z.int() });
 export type PushPayload = z.infer<typeof PushPayload>;

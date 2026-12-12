@@ -37,8 +37,8 @@ type Props = {
 export function CommentEntry({ event, task, events, edits, editingComment, onEditComment, removals }: Props) {
 	const currentUser = api.cache.useCurrentUser();
 	const hash = useLocation({ select: (location) => location.hash });
-	if (event.kind !== "task.updated" || event.changes.commentAdded === undefined) return null;
-	const { commentAdded, ...rest } = event.changes;
+	if (event.kind !== "task.updated" || event.data.commentAdded === undefined) return null;
+	const { commentAdded, ...rest } = event.data;
 	const hasNote = Object.values(rest).some((value) => value !== undefined);
 	const versions = commentVersions(events, commentAdded.number);
 	const current = versions[0];

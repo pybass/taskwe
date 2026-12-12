@@ -20,7 +20,7 @@ export function useActivityOrder() {
 
 /** Whether the event is a comment: the events with one make the activity's default view; any other is a change. */
 export function isComment(event: TaskEvent): boolean {
-	return event.kind === "task.updated" && event.changes.commentAdded !== undefined;
+	return event.kind === "task.updated" && event.data.commentAdded !== undefined;
 }
 
 type Props = {

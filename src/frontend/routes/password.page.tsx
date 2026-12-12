@@ -15,7 +15,7 @@ function ChangePasswordPage() {
 	const changeMutation = api.mutations.useChangePassword();
 	const form = useForm({
 		mode: "uncontrolled",
-		initialValues: { currentPassword: "", password: "" },
+		initialValues: { currentPassword: "", newPassword: "" },
 		validate: zodResolver(PasswordChange),
 	});
 	return (
@@ -39,7 +39,7 @@ function ChangePasswordPage() {
 							autoFocus
 							{...form.getInputProps("currentPassword")}
 						/>
-						<PasswordInput label="New password" autoComplete="new-password" {...form.getInputProps("password")} />
+						<PasswordInput label="New password" autoComplete="new-password" {...form.getInputProps("newPassword")} />
 						<ErrorMessage error={changeMutation.error} />
 						<Group justify="flex-end">
 							<Button type="submit" loading={changeMutation.isPending}>

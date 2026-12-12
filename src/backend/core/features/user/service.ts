@@ -79,7 +79,7 @@ export class UserService {
 				kind: "user.created",
 				taskId: null,
 				actor,
-				changes: { username: input.username, isAdmin: input.isAdmin },
+				data: { username: input.username, isAdmin: input.isAdmin },
 				createdAt: now,
 			});
 		})();
@@ -99,7 +99,7 @@ export class UserService {
 				kind: "user.updated",
 				taskId: null,
 				actor,
-				changes: { username, isAdmin: { from: user.isAdmin, to: isAdmin } },
+				data: { username, isAdmin: { from: user.isAdmin, to: isAdmin } },
 				createdAt: new Date().toISOString(),
 			});
 		})();
@@ -123,7 +123,7 @@ export class UserService {
 				kind: "user.passwordChanged",
 				taskId: null,
 				actor,
-				changes: { username },
+				data: { username },
 				createdAt: new Date().toISOString(),
 			});
 		})();

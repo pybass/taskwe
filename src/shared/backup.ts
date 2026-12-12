@@ -46,7 +46,7 @@ export type BackupInfo = z.infer<typeof BackupInfo>;
  */
 export const Backup = z.object({
 	name: BackupName,
-	size: z.int(), // bytes
+	sizeBytes: z.int(),
 	info: BackupInfo.nullable(), // null when the file does not open as a database or a query fails: a damaged file, or a schema without these tables
 });
 export type Backup = z.infer<typeof Backup>;

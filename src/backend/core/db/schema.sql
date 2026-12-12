@@ -12,12 +12,12 @@
 -- parent: a comment is its task and its number. A column that points at a user is named by the role it holds,
 -- `author`, `assignee`, `actor`, else `username`. Every table that belongs to a task starts with `task_`.
 -- A list that belongs to a row is a child table, never a JSON column: a read packs it with json_group_array. The one
--- JSON column is events.changes, a document of varying shape that nothing filters on.
+-- JSON column is events.data, a document of varying shape that nothing filters on.
 -- AUTOINCREMENT on the ids of tasks and events: an id is never reused after a delete. A restore keeps the counters at
 -- the higher of the two databases' (Core.replaceDatabase), so a task id in a link never names a second task.
 
 -- A user; see user.ts. Never renamed and never deleted by the app: every author, member, and assignee column below,
--- and task_dones.actor, point here without a cascade, so a script that renames or deletes a user must first rewrite or delete the
+-- and task_repeat_dones.actor, point here without a cascade, so a script that renames or deletes a user must first rewrite or delete the
 -- rows that refer to it. The events keep the usernames as written and have no key here, so a rename leaves them alone.
 -- A new database has no user: the first one is the admin made at /setup.
 CREATE TABLE users (
@@ -82,12 +82,12 @@ CREATE INDEX task_members_username ON task_members (username, task_id);
 -- no foreign key, so a deleted tag leaves its name here.
 CREATE TABLE task_tags (
 	task_id INTEGER NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
-	tag     TEXT    NOT NULL,
-	PRIMARY KEY (task_id, tag)
+	name    TEXT    NOT NULL,
+	PRIMARY KEY (task_id, name)
 ) STRICT, WITHOUT ROWID;
 
 -- The tasks carrying a name: the tag filter of a list, a rename, and the counts per tag.
-CREATE INDEX task_tags_tag ON task_tags (tag, task_id);
+CREATE INDEX task_tags_name ON task_tags (name, task_id);
 
 -- A comment; see comment.ts. Its key is the task and the number, 1 for the first comment of the task, then the
 -- highest plus one. A row goes only with its task.
@@ -115,40 +115,36 @@ CREATE TABLE tags (
 
 -- One write of the data, one row, of a task or of anything else; see event.ts, which also lists what writes none.
 -- Rows are never updated. Written by the app inside the transaction of the change, never by a trigger: SQLite cannot
--- know who acted. `changes` is JSON: its keys vary with the kind, it is read whole, and no query filters on its
+-- know who acted. `data` is JSON: its keys vary with the kind, it is read whole, and no query filters on its
 -- content. The id is global: the activity and the notifications need one order over every task.
 CREATE TABLE events (
 	id         INTEGER PRIMARY KEY AUTOINCREMENT, -- the order of the events; the id of a done that the event recorded
 	kind       TEXT    NOT NULL,                  -- the subject and the verb in the past, `task.updated`; `kind` in event.ts
 	task_id    INTEGER REFERENCES tasks (id) ON DELETE CASCADE, -- set on a task's event, NULL on any other
 	actor      TEXT    NOT NULL,                  -- a username as written; no key, so a rename of the user leaves it
-	changes    TEXT    NOT NULL CHECK (json_valid(changes) AND json_type(changes) = 'object'), -- `changes` in event.ts
+	data       TEXT    NOT NULL CHECK (json_valid(data) AND json_type(data) = 'object'), -- `data` in event.ts
 	created_at TEXT    NOT NULL,                  -- the write's time
 	-- A kind names its subject: every event of a task starts with `task.`, and no other one does.
 	CHECK ((task_id IS NOT NULL) = (kind LIKE 'task.%'))
 ) STRICT;
 
--- The events of a task, oldest first: by id, since the clock may step back and the id never does.
-CREATE INDEX events_task ON events (task_id, id);
+-- The events of a task, oldest first: by id, since the clock may step back and the id never does. The events of no
+-- task, the admin's events page, are its NULL part, newest first. Unique for the key of task_repeat_dones.
+CREATE UNIQUE INDEX events_task ON events (task_id, id);
 
--- The events of some kinds, newest first: the admin's events page.
-CREATE INDEX events_kind ON events (kind, id);
-
--- The time of the newest event, which the backup list shows for every file.
-CREATE INDEX events_time ON events (created_at, id);
-
--- One press of Done on a repeating task; `repeatDones` in task.ts. Keyed by the event that recorded it, whose actor
--- and time the row repeats: the state of a task never reads from its events. The app deletes a task's rows when it
--- drops the days; a removed done goes, its event stays.
-CREATE TABLE task_dones (
-	event_id INTEGER PRIMARY KEY REFERENCES events (id),
+-- One press of Done on a repeating task; `repeatDones` in task.ts. Keyed by the event that recorded it, an event of
+-- the same task, whose actor and time the row repeats: the state of a task never reads from its events. The app
+-- deletes a task's rows when it drops the days; a removed done goes, its event stays.
+CREATE TABLE task_repeat_dones (
+	event_id INTEGER PRIMARY KEY,
 	task_id  INTEGER NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
 	done_at  TEXT    NOT NULL,
-	actor    TEXT    NOT NULL REFERENCES users (username)
+	actor    TEXT    NOT NULL REFERENCES users (username),
+	FOREIGN KEY (task_id, event_id) REFERENCES events (task_id, id)
 ) STRICT;
 
 -- The dones of a task, newest first.
-CREATE INDEX task_dones_task ON task_dones (task_id, event_id DESC);
+CREATE INDEX task_repeat_dones_task ON task_repeat_dones (task_id, event_id DESC);
 
 -- One item of a task's checklist; `checklist` in task.ts. Keyed by its text: two items of one task never share one.
 -- Who checked an item and when lives only in the events.
@@ -172,12 +168,13 @@ CREATE TABLE notifications (
 -- The cascade from the event.
 CREATE INDEX notifications_event ON notifications (event_id);
 
--- Values of the server as a whole, as text, one row each. The push service keeps its VAPID key pair here: a
--- subscription is bound to the key it was made with, so the keys stay with the subscriptions through every backup.
-CREATE TABLE settings (
-	key   TEXT NOT NULL PRIMARY KEY,
-	value TEXT NOT NULL
-) STRICT, WITHOUT ROWID;
+-- The server's VAPID key pair for Web Push, one row at most, made on first use; see push.ts. A subscription is bound to
+-- the key it was made with, so the keys stay with the subscriptions through every backup.
+CREATE TABLE push_keys (
+	id          INTEGER PRIMARY KEY CHECK (id = 1), -- the one row
+	public_key  TEXT    NOT NULL,                   -- the uncompressed P-256 point, base64url
+	private_key TEXT    NOT NULL                    -- the private scalar, base64url; never leaves core
+) STRICT;
 
 -- Full-text search over the current text of the tasks and their comments; see the search service. Two FTS5 indexes
 -- over the rows themselves (external content), so the text is not stored twice: `task_search` over the title and the

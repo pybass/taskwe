@@ -2,8 +2,8 @@
 
 import { z } from "zod";
 import { BackupName } from "#shared/backup.ts";
-import { Day, Id, ItemNumber, Timestamp, Username } from "#shared/base.ts";
-import { CommentBody } from "#shared/comment.ts";
+import { Day, Id, Timestamp, Username } from "#shared/base.ts";
+import { CommentBody, CommentNumber } from "#shared/comment.ts";
 import { Tag, TagName } from "#shared/tag.ts";
 import { ChecklistItemText, RepeatDays, RepeatDone, Task, TaskBody, TaskMember, TaskTitle } from "#shared/task.ts";
 
@@ -11,7 +11,7 @@ import { ChecklistItemText, RepeatDays, RepeatDone, Task, TaskBody, TaskMember, 
 const Change = <T extends z.ZodType>(value: T) => z.object({ from: value, to: value });
 
 /** `Api.createTask`: the task as written, the author among the members, the checklist's items in order, all unchecked. */
-export const TaskCreatedChanges = z.object({
+export const TaskCreatedData = z.object({
 	title: TaskTitle,
 	body: TaskBody,
 	assignee: Username.nullable(),
@@ -22,39 +22,49 @@ export const TaskCreatedChanges = z.object({
 	checklist: z.array(ChecklistItemText),
 });
 
+/** A list of a change that the event holds only when the write changed something there: absent, never empty. */
+const Some = <T extends z.ZodType>(item: T) => z.array(item).min(1).optional();
+
 /**
  * `Api.updateTask`: the keys of the parts of the patch that differ from the task, in the order they apply. At least
  * one key: a patch that changes nothing is rejected before the write. A done writes `dueDate` only when the day
  * differs; the event's id is the done's `eventId` in `repeatDones`. A member list that clears the assignee writes
  * `assignee` too.
  */
-export const TaskUpdatedChanges = z.object({
-	closedAt: Change(Timestamp.nullable()).optional(), // `to` set: closed; null: reopened, `from` says when it was closed
-	title: Change(TaskTitle).optional(),
-	body: Change(TaskBody).optional(),
-	assignee: Change(Username.nullable()).optional(),
-	members: Change(z.array(TaskMember)).optional(), // the whole lists, sorted by username
-	dueDate: Change(Day.nullable()).optional(),
-	tags: z.object({ added: z.array(TagName), removed: z.array(TagName) }).optional(), // not both empty
-	repeatDays: Change(RepeatDays.nullable()).optional(), // null drops the dones too; their events stay
-	// The items as the write changed them, not all empty: ticked and unticked, then removed, then renamed in place,
-	// then added at the end, then put in `order` when the write moved any. The ticks and the renames name each item
-	// by its text before the write, so two items may swap names and a renamed item keeps its tick.
-	checklist: z
-		.object({
-			added: z.array(ChecklistItemText),
-			edited: z.array(Change(ChecklistItemText)),
-			removed: z.array(ChecklistItemText),
-			order: z.array(ChecklistItemText).optional(), // every item's text after the write, in the new order
-			checked: z.array(ChecklistItemText).optional(), // absent when the write ticked none
-			unchecked: z.array(ChecklistItemText).optional(), // absent when the write unticked none
-		})
-		.optional(),
-	repeatDonesRemoved: z.array(RepeatDone).optional(), // the dones taken off, as they were, newest first
-	repeatDoneRecorded: z.literal(true).optional(), // the done is the event: its id, actor, and time
-	commentAdded: z.object({ number: ItemNumber, body: CommentBody }).optional(), // the comment's number and the text as written
-	commentEdited: z.object({ number: ItemNumber, body: Change(CommentBody) }).optional(), // never with `commentAdded`
-});
+export const TaskUpdatedData = z
+	.object({
+		closedAt: Change(Timestamp.nullable()).optional(), // `to` set: closed; null: reopened, `from` says when it was closed
+		title: Change(TaskTitle).optional(),
+		body: Change(TaskBody).optional(),
+		assignee: Change(Username.nullable()).optional(),
+		members: Change(z.array(TaskMember)).optional(), // the whole lists, sorted by username
+		dueDate: Change(Day.nullable()).optional(),
+		tags: z
+			.object({ added: Some(TagName), removed: Some(TagName) })
+			.refine(({ added, removed }) => added !== undefined || removed !== undefined, "A tag change names a tag")
+			.optional(),
+		repeatDays: Change(RepeatDays.nullable()).optional(), // null drops the dones too; their events stay
+		// The items as the write changed them: ticked and unticked, then removed, then renamed in place, then added at
+		// the end, then put in `order` when the write moved any. The ticks and the renames name each item by its text
+		// before the write, so two items may swap names and a renamed item keeps its tick.
+		checklist: z
+			.object({
+				checked: Some(ChecklistItemText),
+				unchecked: Some(ChecklistItemText),
+				removed: Some(ChecklistItemText),
+				renamed: Some(Change(ChecklistItemText)),
+				added: Some(ChecklistItemText),
+				order: z.array(ChecklistItemText).optional(), // every item's text after the write, in the new order
+			})
+			.refine((checklist) => Object.values(checklist).some((value) => value !== undefined), "A checklist change names an item")
+			.optional(),
+		repeatDonesRemoved: Some(RepeatDone), // the dones taken off, as they were, newest first
+		repeatDoneRecorded: z.literal(true).optional(), // the done is the event: its id, actor, and time
+		commentAdded: z.object({ number: CommentNumber, body: CommentBody }).optional(), // the comment's number and the text as written
+		commentEdited: z.object({ number: CommentNumber, body: Change(CommentBody) }).optional(),
+	})
+	.refine((data) => Object.values(data).some((value) => value !== undefined), "An update changes something")
+	.refine((data) => data.commentAdded === undefined || data.commentEdited === undefined, "A write adds a comment or edits one");
 
 /** The fields every event has, whatever its kind. */
 const EventFields = {
@@ -64,12 +74,12 @@ const EventFields = {
 };
 
 /** An event of a task: it names the task, which a member reads it with. */
-const taskEvent = <K extends string, C extends z.ZodType>(kind: K, changes: C) =>
-	z.object({ ...EventFields, kind: z.literal(kind), taskId: Id, changes });
+const taskEvent = <K extends string, D extends z.ZodType>(kind: K, data: D) =>
+	z.object({ ...EventFields, kind: z.literal(kind), taskId: Id, data });
 
 /** An event of no task: a tag, a user, or a restore. */
-const adminEvent = <K extends string, C extends z.ZodType>(kind: K, changes: C) =>
-	z.object({ ...EventFields, kind: z.literal(kind), taskId: z.null(), changes });
+const adminEvent = <K extends string, D extends z.ZodType>(kind: K, data: D) =>
+	z.object({ ...EventFields, kind: z.literal(kind), taskId: z.null(), data });
 
 /**
  * A write of a task, the one way a task changes: a user changes a task only through the new task form,
@@ -79,8 +89,8 @@ const adminEvent = <K extends string, C extends z.ZodType>(kind: K, changes: C) 
  * written in `commentAdded`, the current one in the last `commentEdited` with its number.
  */
 export const TaskEvent = z.discriminatedUnion("kind", [
-	taskEvent("task.created", TaskCreatedChanges),
-	taskEvent("task.updated", TaskUpdatedChanges),
+	taskEvent("task.created", TaskCreatedData),
+	taskEvent("task.updated", TaskUpdatedData),
 ]);
 export type TaskEvent = z.infer<typeof TaskEvent>;
 
@@ -92,34 +102,35 @@ export type TaskEvent = z.infer<typeof TaskEvent>;
 export const AdminEvent = z.discriminatedUnion("kind", [
 	// `Api.createTag`.
 	adminEvent("tag.created", Tag.pick({ name: true, color: true, position: true })),
-	// `Api.updateTag`: `tag` is the name before the write, then the fields that differ. A rename also renames the tag on
-	// every task that carries it, under this event alone: the tasks get no event and keep their `updatedAt`.
+	// `Api.updateTag`: `name` is the name before the write, then the fields that differ, at least one. A rename also
+	// renames the tag on every task that carries it, under this event alone: the tasks get no event and keep their
+	// `updatedAt`.
 	adminEvent(
 		"tag.updated",
 		z.object({
-			tag: TagName,
-			name: Change(TagName).optional(),
+			name: TagName,
+			renamedTo: TagName.optional(),
 			color: Change(Tag.shape.color).optional(),
 			position: Change(Tag.shape.position).optional(),
 		}),
 	),
 	// `Api.deleteTag`: the tasks keep the name.
-	adminEvent("tag.deleted", z.object({ tag: TagName })),
+	adminEvent("tag.deleted", z.object({ name: TagName })),
 	// `Api.createUser`, and the first admin at `Api.setup`, who is the actor of their own creation.
 	adminEvent("user.created", z.object({ username: Username, isAdmin: z.boolean() })),
 	// `Api.setAdmin`.
 	adminEvent("user.updated", z.object({ username: Username, isAdmin: Change(z.boolean()) })),
 	// `Api.changePassword` when the actor is the user, `Api.setPassword` otherwise. A fact: no password and no hash.
 	adminEvent("user.passwordChanged", z.object({ username: Username })),
-	// `Api.restoreBackup`: the file restored. Written into the restored database right after the swap.
-	adminEvent("backup.restored", z.object({ file: BackupName })),
+	// `Api.restoreBackup`: the name of the file restored. Written into the restored database right after the swap.
+	adminEvent("backup.restored", z.object({ name: BackupName })),
 ]);
 export type AdminEvent = z.infer<typeof AdminEvent>;
 
 /**
  * One write of the data, immutable, written in the same transaction as the change with the write's time; a write that
- * changes nothing writes no event. `kind` names the subject and the verb in the past; `taskId` is set exactly on the
- * events of a task.
+ * changes nothing writes no event. `kind` names the subject and the verb in the past, and the shape of `data`;
+ * `taskId` is set exactly on the events of a task.
  * - Every change of data writes an event, except these, which write none: the sessions (a login, a logout, an expired
  *   session, the sessions a password change ends); the passwords, of which an event records only the fact of a
  *   change; the unread notifications and their clearing; Web Push, the devices' subscriptions and the server's key

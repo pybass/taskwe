@@ -19,7 +19,7 @@ type Props = {
 
 /** A change as a log line: dim, the actor, what changed, and the date, at the size of the line around it; orange while its done is marked for removal. */
 export function ChangeEntry({ event, task, events, removals }: Props) {
-	const editedComment = event.kind === "task.updated" ? event.changes.commentEdited : undefined;
+	const editedComment = event.kind === "task.updated" ? event.data.commentEdited : undefined;
 	return (
 		<Text inherit c={isRemovalPending(task, event, removals) ? "orange.8" : "dimmed"}>
 			<Username username={event.actor} />{" "}

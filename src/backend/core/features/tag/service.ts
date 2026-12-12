@@ -46,7 +46,7 @@ export class TagService {
 			this.core.db
 				.query("INSERT INTO tags (name, color, position, created_at) VALUES ($name, $color, $position, $now)")
 				.run({ ...tag, now });
-			this.core.services.event.recordEvent({ kind: "tag.created", taskId: null, actor, changes: tag, createdAt: now });
+			this.core.services.event.recordEvent({ kind: "tag.created", taskId: null, actor, data: tag, createdAt: now });
 		})();
 		this.updateTagsCache();
 		return this.getTag(input.name);
@@ -61,24 +61,26 @@ export class TagService {
 		const tag = this.getTag(name);
 		const next = { ...tag, ...patch };
 		if (next.name !== tag.name) this.assertNameFree(next.name);
-		const changes: Extract<AdminEvent, { kind: "tag.updated" }>["changes"] = { tag: tag.name };
-		if (next.name !== tag.name) changes.name = { from: tag.name, to: next.name };
-		if (next.color !== tag.color) changes.color = { from: tag.color, to: next.color };
-		if (next.position !== tag.position) changes.position = { from: tag.position, to: next.position };
-		if (Object.keys(changes).length === 1) return tag;
+		const data: Extract<AdminEvent, { kind: "tag.updated" }>["data"] = { name: tag.name };
+		if (next.name !== tag.name) data.renamedTo = next.name;
+		if (next.color !== tag.color) data.color = { from: tag.color, to: next.color };
+		if (next.position !== tag.position) data.position = { from: tag.position, to: next.position };
+		if (Object.keys(data).length === 1) return tag;
 		this.core.db.transaction(() => {
 			this.core.db
 				.query("UPDATE tags SET name = $next, color = $color, position = $position WHERE name = $name")
 				.run({ next: next.name, color: next.color, position: next.position, name });
 			// OR REPLACE: a task that carries the new name too, in grey, keeps one row.
 			if (next.name !== tag.name) {
-				this.core.db.query("UPDATE OR REPLACE task_tags SET tag = $to WHERE tag = $from").run({ from: tag.name, to: next.name });
+				this.core.db
+					.query("UPDATE OR REPLACE task_tags SET name = $to WHERE name = $from")
+					.run({ from: tag.name, to: next.name });
 			}
 			this.core.services.event.recordEvent({
 				kind: "tag.updated",
 				taskId: null,
 				actor,
-				changes,
+				data,
 				createdAt: new Date().toISOString(),
 			});
 		})();
@@ -95,7 +97,7 @@ export class TagService {
 				kind: "tag.deleted",
 				taskId: null,
 				actor,
-				changes: { tag: name },
+				data: { name },
 				createdAt: new Date().toISOString(),
 			});
 		})();

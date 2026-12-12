@@ -1,7 +1,8 @@
 // Reference file: a text search over the tasks, its query and its answer.
 
 import { z } from "zod";
-import { ItemNumber, Username } from "#shared/base.ts";
+import { Username } from "#shared/base.ts";
+import { CommentNumber } from "#shared/comment.ts";
 import { TagName } from "#shared/tag.ts";
 import { Task } from "#shared/task.ts";
 
@@ -42,7 +43,7 @@ export const Snippet = z.array(SnippetPart);
 export const SearchFound = z.discriminatedUnion("in", [
 	z.object({ in: z.literal("title") }),
 	z.object({ in: z.literal("body"), snippet: Snippet }),
-	z.object({ in: z.literal("comment"), snippet: Snippet, number: ItemNumber, author: Username }),
+	z.object({ in: z.literal("comment"), snippet: Snippet, number: CommentNumber, author: Username }),
 ]);
 export type SearchFound = z.infer<typeof SearchFound>;
 

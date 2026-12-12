@@ -5,15 +5,15 @@ import { tagsJson } from "../task/models.ts";
 
 /** An event's columns aliased to the JSON names, qualified so a join is unambiguous; parsed with the rows below. */
 export const EVENT_COLUMNS =
-	"events.id, events.kind, events.task_id AS taskId, events.actor, events.changes, events.created_at AS createdAt";
+	"events.id, events.kind, events.task_id AS taskId, events.actor, events.data, events.created_at AS createdAt";
 
-/** A row of `EVENT_COLUMNS` before its kind is checked: `changes` is JSON text. */
+/** A row of `EVENT_COLUMNS` before its kind is checked: `data` is JSON text. */
 const EventColumns = z.object({
 	id: z.unknown(),
 	kind: z.unknown(),
 	taskId: z.unknown(),
 	actor: z.unknown(),
-	changes: jsonText,
+	data: jsonText,
 	createdAt: z.unknown(),
 });
 

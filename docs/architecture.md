@@ -138,11 +138,11 @@ file is the source of truth.
 | -------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `src/backend/core/api.ts`        | Every operation: who may call it, what it does, its side effects, its errors.                        |
 | `src/backend/core/db/schema.sql` | The SQLite schema: what the database enforces, the cascades, the indexes.                            |
-| `src/shared/base.ts`             | The primitives: keys, ids, numbers, timestamps, days, usernames, and the conventions of every field. |
+| `src/shared/base.ts`             | The primitives: keys, ids, timestamps, days, usernames, and the conventions of every field.          |
 | `src/shared/user.ts`             | A user, the login body, the create body, and the setup of the first admin.                           |
 | `src/shared/tag.ts`              | A tag, the bodies that create and change tags, and the order both sides show.                        |
 | `src/shared/task.ts`             | A task, its members, repeat, and checklist, the role check, the task routes' bodies and queries.     |
-| `src/shared/comment.ts`          | A comment on a task, and who adds and edits one.                                                     |
+| `src/shared/comment.ts`          | A comment on a task, its number, and who adds and edits one.                                         |
 | `src/shared/event.ts`            | Every event, what each kind records, what is not recorded, and the rebuild rule.                     |
 | `src/shared/search.ts`           | A text search over the tasks: the query, what a word matches, and the ranked results.                |
 | `src/shared/notification.ts`     | The unread notifications of a user and the bodies that clear them.                                   |

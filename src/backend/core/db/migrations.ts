@@ -58,11 +58,11 @@ const v1: Migration = (db) => {
 
 		CREATE TABLE task_tags (
 			task_id INTEGER NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
-			tag     TEXT    NOT NULL,
-			PRIMARY KEY (task_id, tag)
+			name    TEXT    NOT NULL,
+			PRIMARY KEY (task_id, name)
 		) STRICT, WITHOUT ROWID;
 
-		CREATE INDEX task_tags_tag ON task_tags (tag, task_id);
+		CREATE INDEX task_tags_name ON task_tags (name, task_id);
 
 		CREATE TABLE task_comments (
 			id         INTEGER PRIMARY KEY,
@@ -86,23 +86,22 @@ const v1: Migration = (db) => {
 			kind       TEXT    NOT NULL,
 			task_id    INTEGER REFERENCES tasks (id) ON DELETE CASCADE,
 			actor      TEXT    NOT NULL,
-			changes    TEXT    NOT NULL CHECK (json_valid(changes) AND json_type(changes) = 'object'),
+			data       TEXT    NOT NULL CHECK (json_valid(data) AND json_type(data) = 'object'),
 			created_at TEXT    NOT NULL,
 			CHECK ((task_id IS NOT NULL) = (kind LIKE 'task.%'))
 		) STRICT;
 
-		CREATE INDEX events_task ON events (task_id, id);
-		CREATE INDEX events_kind ON events (kind, id);
-		CREATE INDEX events_time ON events (created_at, id);
+		CREATE UNIQUE INDEX events_task ON events (task_id, id);
 
-		CREATE TABLE task_dones (
-			event_id INTEGER PRIMARY KEY REFERENCES events (id),
+		CREATE TABLE task_repeat_dones (
+			event_id INTEGER PRIMARY KEY,
 			task_id  INTEGER NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
 			done_at  TEXT    NOT NULL,
-			actor    TEXT    NOT NULL REFERENCES users (username)
+			actor    TEXT    NOT NULL REFERENCES users (username),
+			FOREIGN KEY (task_id, event_id) REFERENCES events (task_id, id)
 		) STRICT;
 
-		CREATE INDEX task_dones_task ON task_dones (task_id, event_id DESC);
+		CREATE INDEX task_repeat_dones_task ON task_repeat_dones (task_id, event_id DESC);
 
 		CREATE TABLE task_checklist_items (
 			task_id  INTEGER NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
@@ -120,10 +119,11 @@ const v1: Migration = (db) => {
 
 		CREATE INDEX notifications_event ON notifications (event_id);
 
-		CREATE TABLE settings (
-			key   TEXT NOT NULL PRIMARY KEY,
-			value TEXT NOT NULL
-		) STRICT, WITHOUT ROWID;
+		CREATE TABLE push_keys (
+			id          INTEGER PRIMARY KEY CHECK (id = 1),
+			public_key  TEXT    NOT NULL,
+			private_key TEXT    NOT NULL
+		) STRICT;
 
 		CREATE VIRTUAL TABLE task_search USING fts5(
 			title, body, content = 'tasks', content_rowid = 'id', tokenize = 'unicode61 remove_diacritics 2'

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { TaskCreatedChanges, TaskUpdatedChanges } from "#shared/event.ts";
+import type { TaskCreatedData, TaskUpdatedData } from "#shared/event.ts";
 import {
 	type ChecklistItem,
 	canBeAssignee,
@@ -33,49 +33,52 @@ function assertNotifyUsers(members: TaskMember[], actor: string, usernames: stri
 	if (outsider !== undefined) throw new InvalidOperationError(`User "${outsider}" is not a member of the task`);
 }
 
-type ChecklistChange = NonNullable<TaskPatch["checklist"]>;
-type ChecklistChanged = NonNullable<z.infer<typeof TaskUpdatedChanges>["checklist"]>;
+type ChecklistPatch = NonNullable<TaskPatch["checklist"]>;
+type ChecklistChanges = NonNullable<z.infer<typeof TaskUpdatedData>["checklist"]>;
 
 /**
- * The checklist after `change`, and the part of it that changed something, for the event; see `TaskPatch` for the
- * rules. An edited item the list lacks is a NotFoundError, a result with two items of one text an InvalidOperationError.
+ * The checklist after `patch`, and the part of it that changed something, for the event; null when nothing changed.
+ * See `TaskPatch` for the rules. A renamed item the list lacks is a NotFoundError, a result with two items of one text
+ * an InvalidOperationError.
  */
-function changeChecklist(items: ChecklistItem[], change: ChecklistChange): { items: ChecklistItem[]; changed: ChecklistChanged } {
-	const checked = change.checked.filter((text) => items.some((item) => item.text === text && !item.checked));
-	const unchecked = change.unchecked.filter((text) => items.some((item) => item.text === text && item.checked));
-	const removed = change.removed.filter((text) => items.some((item) => item.text === text));
-	const edited = change.edited.filter(({ from, to }) => from !== to);
-	const missing = edited.find(({ from }) => !items.some((item) => item.text === from));
+function patchChecklist(
+	items: ChecklistItem[],
+	patch: ChecklistPatch,
+): { items: ChecklistItem[]; changes: ChecklistChanges | null } {
+	const checked = patch.checked.filter((text) => items.some((item) => item.text === text && !item.checked));
+	const unchecked = patch.unchecked.filter((text) => items.some((item) => item.text === text && item.checked));
+	const removed = patch.removed.filter((text) => items.some((item) => item.text === text));
+	const renamed = patch.renamed.filter(({ from, to }) => from !== to);
+	const missing = renamed.find(({ from }) => !items.some((item) => item.text === from));
 	if (missing !== undefined) throw new NotFoundError(`No checklist item "${missing.from}"`);
 	const next = [
 		...items
 			.filter((item) => !removed.includes(item.text))
 			.map((item) => ({
-				text: edited.find(({ from }) => from === item.text)?.to ?? item.text,
+				text: renamed.find(({ from }) => from === item.text)?.to ?? item.text,
 				checked: checked.includes(item.text) || (item.checked && !unchecked.includes(item.text)),
 			})),
-		...change.added.map((text) => ({ text, checked: false })),
+		...patch.added.map((text) => ({ text, checked: false })),
 	];
 	const twice = next.find((item, index) => next.findIndex((other) => other.text === item.text) !== index);
 	if (twice !== undefined) throw new InvalidOperationError(`The checklist has "${twice.text}" already`);
-	const named = (change.order ?? []).flatMap((text) => next.filter((item) => item.text === text));
+	const named = (patch.order ?? []).flatMap((text) => next.filter((item) => item.text === text));
 	const ordered = [...named, ...next.filter((item) => !named.includes(item))];
 	const moved = ordered.some((item, index) => item !== next[index]);
-	return {
-		items: ordered,
-		changed: {
-			added: change.added,
-			edited,
-			removed,
-			...(moved ? { order: ordered.map((item) => item.text) } : {}),
-			...(checked.length > 0 ? { checked } : {}),
-			...(unchecked.length > 0 ? { unchecked } : {}),
-		},
+	// An event holds no empty list.
+	const changes: ChecklistChanges = {
+		...(checked.length > 0 ? { checked } : {}),
+		...(unchecked.length > 0 ? { unchecked } : {}),
+		...(removed.length > 0 ? { removed } : {}),
+		...(renamed.length > 0 ? { renamed } : {}),
+		...(patch.added.length > 0 ? { added: patch.added } : {}),
+		...(moved ? { order: ordered.map((item) => item.text) } : {}),
 	};
+	return { items: ordered, changes: Object.keys(changes).length > 0 ? changes : null };
 }
 
 /**
- * Owner of the `tasks`, `task_members`, `task_dones`, and `task_checklist_items` tables and of the rows of `task_tags`;
+ * Owner of the `tasks`, `task_members`, `task_repeat_dones`, and `task_checklist_items` tables and of the rows of `task_tags`;
  * the tag service renames the names in them. Not cached: there may be thousands of tasks.
  */
 export class TaskService {
@@ -154,10 +157,10 @@ export class TaskService {
 		const tags = TaskCounts.shape.tags.parse(
 			this.core.db
 				.query(
-					`SELECT task_tags.tag AS name, count(*) AS open
+					`SELECT task_tags.name, count(*) AS open
 					FROM task_tags JOIN tasks ON tasks.id = task_tags.task_id
 					WHERE tasks.closed_at IS NULL AND tasks.id IN (${READABLE_TASKS})
-					GROUP BY task_tags.tag ORDER BY task_tags.tag`,
+					GROUP BY task_tags.name ORDER BY task_tags.name`,
 				)
 				.all({ username }),
 		);
@@ -181,7 +184,7 @@ export class TaskService {
 		assertNotifyUsers(members, author, input.notify);
 		this.assertTagsKnown(input.tags);
 		const tags = normalizeTags(input.tags);
-		const changes: z.infer<typeof TaskCreatedChanges> = {
+		const data: z.infer<typeof TaskCreatedData> = {
 			title: input.title,
 			body: input.body,
 			assignee: input.assignee,
@@ -214,7 +217,7 @@ export class TaskService {
 				taskId,
 				input.checklist.map((text) => ({ text, checked: false })),
 			);
-			const event: NewTaskEvent = { kind: "task.created", taskId, actor: author, changes, createdAt: now };
+			const event: NewTaskEvent = { kind: "task.created", taskId, actor: author, data, createdAt: now };
 			this.core.services.notification.recordNotifications(this.core.services.event.recordEvent(event), input.notify);
 			return event;
 		})();
@@ -230,13 +233,13 @@ export class TaskService {
 			closed,
 			recordRepeatDone,
 			removeRepeatDones,
-			comment,
+			addComment,
 			editComment,
 			notify,
-			tags: tagChange,
+			tags: tagPatch,
 			members: memberList,
 			assignee,
-			checklist: checklistChange,
+			checklist: checklistPatch,
 			...fields
 		} = patch;
 		if (closed !== undefined && (task.closedAt !== null) === closed) {
@@ -275,38 +278,37 @@ export class TaskService {
 			assignee: nextAssignee,
 			closedAt: closed === undefined ? task.closedAt : closed ? now : null,
 		};
-		const added = normalizeTags((tagChange?.added ?? []).filter((name) => !task.tags.includes(name)));
-		const removed = task.tags.filter((name) => tagChange?.removed.includes(name));
+		const added = normalizeTags((tagPatch?.added ?? []).filter((name) => !task.tags.includes(name)));
+		const removed = task.tags.filter((name) => tagPatch?.removed.includes(name));
 		this.assertTagsKnown(added);
 		const tags = normalizeTags([...task.tags.filter((name) => !removed.includes(name)), ...added]);
-		const checklist = checklistChange === undefined ? undefined : changeChecklist(task.checklist, checklistChange);
-		const changes: z.infer<typeof TaskUpdatedChanges> = {};
-		if (closed !== undefined) changes.closedAt = { from: task.closedAt, to: next.closedAt };
-		if (next.title !== task.title) changes.title = { from: task.title, to: next.title };
-		if (next.body !== task.body) changes.body = { from: task.body, to: next.body };
-		if (next.assignee !== task.assignee) changes.assignee = { from: task.assignee, to: next.assignee };
-		if (membersChanged) changes.members = { from: task.members, to: members };
-		if (next.dueDate !== task.dueDate) changes.dueDate = { from: task.dueDate, to: next.dueDate };
-		if (added.length > 0 || removed.length > 0) changes.tags = { added, removed };
-		if (nextRepeatDays !== task.repeatDays) changes.repeatDays = { from: task.repeatDays, to: nextRepeatDays };
-		if (checklist !== undefined && Object.values(checklist.changed).some((list) => list !== undefined && list.length > 0)) {
-			changes.checklist = checklist.changed;
-		}
-		if (removedDones.length > 0) changes.repeatDonesRemoved = removedDones;
-		if (recordRepeatDone !== undefined) changes.repeatDoneRecorded = true;
+		const checklist = checklistPatch === undefined ? undefined : patchChecklist(task.checklist, checklistPatch);
+		const data: z.infer<typeof TaskUpdatedData> = {};
+		if (closed !== undefined) data.closedAt = { from: task.closedAt, to: next.closedAt };
+		if (next.title !== task.title) data.title = { from: task.title, to: next.title };
+		if (next.body !== task.body) data.body = { from: task.body, to: next.body };
+		if (next.assignee !== task.assignee) data.assignee = { from: task.assignee, to: next.assignee };
+		if (membersChanged) data.members = { from: task.members, to: members };
+		if (next.dueDate !== task.dueDate) data.dueDate = { from: task.dueDate, to: next.dueDate };
+		if (added.length > 0 || removed.length > 0)
+			data.tags = { ...(added.length > 0 ? { added } : {}), ...(removed.length > 0 ? { removed } : {}) };
+		if (nextRepeatDays !== task.repeatDays) data.repeatDays = { from: task.repeatDays, to: nextRepeatDays };
+		if (checklist?.changes) data.checklist = checklist.changes;
+		if (removedDones.length > 0) data.repeatDonesRemoved = removedDones;
+		if (recordRepeatDone !== undefined) data.repeatDoneRecorded = true;
 		if (editComment !== undefined && editedComment !== undefined && editComment.body !== editedComment.body) {
-			changes.commentEdited = { number: editComment.number, body: { from: editedComment.body, to: editComment.body } };
+			data.commentEdited = { number: editComment.number, body: { from: editedComment.body, to: editComment.body } };
 		}
-		if (Object.keys(changes).length === 0 && comment === undefined) throw new InvalidOperationError("Nothing to change");
+		if (Object.keys(data).length === 0 && addComment === undefined) throw new InvalidOperationError("Nothing to change");
 		const event = this.core.db.transaction((): NewTaskEvent => {
-			if (comment !== undefined) {
-				const number = this.core.services.comment.createComment(actor, taskId, comment, now);
-				changes.commentAdded = { number, body: comment };
+			if (addComment !== undefined) {
+				const number = this.core.services.comment.createComment(actor, taskId, addComment, now);
+				data.commentAdded = { number, body: addComment };
 			}
-			if (changes.commentEdited !== undefined) {
-				this.core.services.comment.updateCommentBody(taskId, changes.commentEdited.number, changes.commentEdited.body.to);
+			if (data.commentEdited !== undefined) {
+				this.core.services.comment.updateCommentBody(taskId, data.commentEdited.number, data.commentEdited.body.to);
 			}
-			const event: NewTaskEvent = { kind: "task.updated", taskId, actor, changes, createdAt: now };
+			const event: NewTaskEvent = { kind: "task.updated", taskId, actor, data, createdAt: now };
 			const eventId = this.core.services.event.recordEvent(event);
 			this.core.services.notification.recordNotifications(eventId, notify);
 			this.core.db
@@ -325,15 +327,15 @@ export class TaskService {
 					taskId,
 				});
 			if (membersChanged) this.replaceMembers(taskId, members);
-			if (changes.tags !== undefined) this.replaceTags(taskId, tags);
-			if (changes.checklist !== undefined && checklist !== undefined) this.replaceChecklist(taskId, checklist.items);
-			const deleteDone = this.core.db.query("DELETE FROM task_dones WHERE event_id = $eventId");
+			if (data.tags !== undefined) this.replaceTags(taskId, tags);
+			if (data.checklist !== undefined && checklist !== undefined) this.replaceChecklist(taskId, checklist.items);
+			const deleteDone = this.core.db.query("DELETE FROM task_repeat_dones WHERE event_id = $eventId");
 			for (const done of removedDones) deleteDone.run({ eventId: done.eventId });
 			// New days keep the dones; null drops them with it.
-			if (nextRepeatDays === null) this.core.db.query("DELETE FROM task_dones WHERE task_id = $taskId").run({ taskId });
+			if (nextRepeatDays === null) this.core.db.query("DELETE FROM task_repeat_dones WHERE task_id = $taskId").run({ taskId });
 			if (recordRepeatDone !== undefined) {
 				this.core.db
-					.query("INSERT INTO task_dones (event_id, task_id, done_at, actor) VALUES ($eventId, $taskId, $now, $actor)")
+					.query("INSERT INTO task_repeat_dones (event_id, task_id, done_at, actor) VALUES ($eventId, $taskId, $now, $actor)")
 					.run({ eventId, taskId, now, actor });
 			}
 			return event;
@@ -352,8 +354,8 @@ export class TaskService {
 	/** Replace the task's tag rows; `tags` must hold each name once, see `normalizeTags`. Call inside the caller's transaction. */
 	private replaceTags(taskId: number, tags: string[]): void {
 		this.core.db.query("DELETE FROM task_tags WHERE task_id = $taskId").run({ taskId });
-		const insert = this.core.db.query("INSERT INTO task_tags (task_id, tag) VALUES ($taskId, $tag)");
-		for (const tag of tags) insert.run({ taskId, tag });
+		const insert = this.core.db.query("INSERT INTO task_tags (task_id, name) VALUES ($taskId, $name)");
+		for (const name of tags) insert.run({ taskId, name });
 	}
 
 	/** Replace the task's checklist rows with `items`, positions from 0 in their order. Call inside the caller's transaction. */

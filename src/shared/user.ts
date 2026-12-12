@@ -58,7 +58,7 @@ export type Setup = z.infer<typeof Setup>;
  */
 export const PasswordChange = z.object({
 	currentPassword: PasswordText,
-	password: Password, // the new one
+	newPassword: Password,
 });
 export type PasswordChange = z.infer<typeof PasswordChange>;
 
@@ -67,5 +67,5 @@ export const AdminFlag = z.object({ isAdmin: z.boolean() });
 export type AdminFlag = z.infer<typeof AdminFlag>;
 
 /** The body an admin sends to set any user's password. No current password: this is the recovery path. */
-export const PasswordSet = PasswordChange.omit({ currentPassword: true });
+export const PasswordSet = z.object({ password: Password });
 export type PasswordSet = z.infer<typeof PasswordSet>;

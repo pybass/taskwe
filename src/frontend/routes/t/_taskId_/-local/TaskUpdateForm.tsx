@@ -266,7 +266,7 @@ export function TaskUpdateForm({
 	if (checklistPatch !== undefined || sentTicks.length > 0) {
 		changes.checklist = {
 			added: [],
-			edited: [],
+			renamed: [],
 			removed: [],
 			...checklistPatch,
 			checked: sentTicks.filter((item) => item.checked).map((item) => item.text),
@@ -330,7 +330,7 @@ export function TaskUpdateForm({
 			patch.dueDate = nextDue;
 			message = nextDue === null ? "Done" : `Done. Next due ${formatDay(nextDue)}`;
 		}
-		if (commentEdit === null && comment !== "") patch.comment = comment;
+		if (commentEdit === null && comment !== "") patch.addComment = comment;
 		updateMutation.mutate(patch, {
 			onSuccess: (updated) => {
 				// The task as saved is the base of the next diff, an assignee the member list cleared included; the

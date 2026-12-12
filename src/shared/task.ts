@@ -2,8 +2,8 @@
 // queries of the task routes.
 
 import { z } from "zod";
-import { Day, Id, ItemNumber, Timestamp, Username } from "#shared/base.ts";
-import { CommentBody } from "#shared/comment.ts";
+import { Day, Id, Timestamp, Username } from "#shared/base.ts";
+import { CommentBody, CommentNumber } from "#shared/comment.ts";
 import { TagName } from "#shared/tag.ts";
 import type { User } from "#shared/user.ts";
 
@@ -200,17 +200,17 @@ export const TaskPatch = z
 		// A new value keeps the task's dones; null drops them with it.
 		repeatDays: RepeatDays.nullable().optional(),
 		// Applied to the items the task has at the write, so two users' changes add up; only `order` names the whole list. `removed`
-		// takes items out; one the task no longer has changes nothing. `edited` renames an item, keeping its tick and its
+		// takes items out; one the task no longer has changes nothing. `renamed` renames an item, keeping its tick and its
 		// place; an item the task does not have is a NotFoundError, and the same text as now changes nothing. The renames
 		// apply at once, each to the text before the write, so two items may swap names. `added`
-		// goes at the end, unchecked. A result with two items of one text is rejected. A text is removed or edited, once.
+		// goes at the end, unchecked. A result with two items of one text is rejected. A text is removed or renamed, once.
 		// `checked` and `unchecked` tick and untick items by their text before the write, so a renamed item keeps the
 		// tick. An item the task does not have, or one already so, changes nothing. A text is ticked or unticked once,
 		// and never in `removed`.
 		checklist: z
 			.object({
 				added: ChecklistItemTexts.default([]),
-				edited: z.array(z.object({ from: ChecklistItemText, to: ChecklistItemText })).default([]),
+				renamed: z.array(z.object({ from: ChecklistItemText, to: ChecklistItemText })).default([]),
 				removed: ChecklistItemTexts.default([]),
 				checked: ChecklistItemTexts.default([]),
 				unchecked: ChecklistItemTexts.default([]),
@@ -221,8 +221,8 @@ export const TaskPatch = z
 				order: ChecklistItemTexts.optional(),
 			})
 			.refine(
-				({ edited, removed }) => ChecklistItemTexts.safeParse([...removed, ...edited.map(({ from }) => from)]).success,
-				"An item is edited or removed, once",
+				({ renamed, removed }) => ChecklistItemTexts.safeParse([...removed, ...renamed.map(({ from }) => from)]).success,
+				"An item is renamed or removed, once",
 			)
 			.refine(
 				({ checked, unchecked, removed }) => ChecklistItemTexts.safeParse([...checked, ...unchecked, ...removed]).success,
@@ -239,12 +239,12 @@ export const TaskPatch = z
 			.array(Id)
 			.refine((eventIds) => new Set(eventIds).size === eventIds.length, "A done is named once")
 			.optional(),
-		comment: CommentBody.optional(), // added by the caller, after the changes
+		addComment: CommentBody.optional(), // a new comment by the caller, after the changes
 		// Replaces the text of the caller's own comment `number`; the same text as now changes nothing.
-		editComment: z.object({ number: ItemNumber, body: CommentBody }).optional(),
+		editComment: z.object({ number: CommentNumber, body: CommentBody }).optional(),
 		notify: NotifyUsers,
 	})
-	.refine((patch) => patch.comment === undefined || patch.editComment === undefined, "A patch adds a comment or edits one")
+	.refine((patch) => patch.addComment === undefined || patch.editComment === undefined, "A patch adds a comment or edits one")
 	.refine((patch) => patch.recordRepeatDone === undefined || patch.dueDate !== undefined, "A done sets the next due date")
 	.refine((patch) => patch.recordRepeatDone === undefined || patch.closed === undefined, "A done keeps the task open")
 	.refine((patch) => patch.recordRepeatDone === undefined || patch.repeatDays !== null, "A done needs the days");

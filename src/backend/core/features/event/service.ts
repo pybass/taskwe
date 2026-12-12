@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type ActivityEntry, AdminEvent, type Event, type TaskEvent } from "#shared/event.ts";
+import { type ActivityEntry, AdminEvent, type Event, TaskEvent } from "#shared/event.ts";
 import type { Core } from "../../core.ts";
 import { READABLE_TASKS } from "../task/models.ts";
 import { ACTIVITY_COLUMNS, ActivityRow, AdminEventRow, EVENT_COLUMNS, TaskEventRow } from "./models.ts";
@@ -12,8 +12,10 @@ export type NewEvent = DistributiveOmit<Event, "id">;
 /** A task event to record: what the task service writes and the push service describes. */
 export type NewTaskEvent = DistributiveOmit<TaskEvent, "id">;
 
-/** The kinds the admin's events page lists: every kind that is not a task's. */
-const ADMIN_KINDS = JSON.stringify(AdminEvent.options.map((option) => option.shape.kind.value));
+/** The schema of `data` for each kind, which every event written must pass. */
+const DATA_SCHEMAS = new Map<string, z.ZodType>(
+	[...TaskEvent.options, ...AdminEvent.options].map((option) => [option.shape.kind.value, option.shape.data]),
+);
 
 /** Owner of the `events` table. Rows are never updated; a task's go with it. */
 export class EventService {
@@ -43,33 +45,27 @@ export class EventService {
 			);
 	}
 
-	/** Every event of a tag, a user, or a restore, newest first. */
+	/** Every event of a tag, a user, or a restore, newest first: the events of no task. */
 	listAdminEvents(): AdminEvent[] {
 		return z
 			.array(AdminEventRow)
-			.parse(
-				this.core.db
-					.query(
-						`SELECT ${EVENT_COLUMNS} FROM events WHERE kind IN (SELECT value FROM json_each($kinds)) ORDER BY events.id DESC`,
-					)
-					.all({ kinds: ADMIN_KINDS }),
-			);
+			.parse(this.core.db.query(`SELECT ${EVENT_COLUMNS} FROM events WHERE task_id IS NULL ORDER BY events.id DESC`).all());
 	}
 
 	/**
 	 * Insert one event and return its id; call inside the transaction of the write it records, with the write's time.
-	 * The one insert point of an event.
+	 * The one insert point of an event. A `data` that fails its kind's schema throws, which rolls the write back: it
+	 * is a bug, since a read could not parse the event.
 	 */
 	recordEvent(event: NewEvent): number {
+		DATA_SCHEMAS.get(event.kind)?.parse(event.data);
 		const { lastInsertRowid } = this.core.db
-			.query(
-				"INSERT INTO events (kind, task_id, actor, changes, created_at) VALUES ($kind, $taskId, $actor, $changes, $createdAt)",
-			)
+			.query("INSERT INTO events (kind, task_id, actor, data, created_at) VALUES ($kind, $taskId, $actor, $data, $createdAt)")
 			.run({
 				kind: event.kind,
 				taskId: event.taskId,
 				actor: event.actor,
-				changes: JSON.stringify(event.changes),
+				data: JSON.stringify(event.data),
 				createdAt: event.createdAt,
 			});
 		return Number(lastInsertRowid);

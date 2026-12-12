@@ -52,15 +52,15 @@ function quoted(texts: string[]): ReactNode {
 /** The pieces of a checklist change, one per kind: the items ticked, unticked, added, renamed, and removed, and a new order. */
 function checklistChange({
 	added,
-	edited,
+	renamed,
 	removed,
 	order,
 	checked,
 	unchecked,
 }: {
-	added: string[];
-	edited: { from: string; to: string }[];
-	removed: string[];
+	added?: string[];
+	renamed?: { from: string; to: string }[];
+	removed?: string[];
 	order?: string[];
 	checked?: string[];
 	unchecked?: string[];
@@ -68,14 +68,14 @@ function checklistChange({
 	const parts: Part[] = [];
 	if (checked !== undefined) parts.push({ key: "checklistChecked", node: <>checked {quoted(checked)}</> });
 	if (unchecked !== undefined) parts.push({ key: "checklistUnchecked", node: <>unchecked {quoted(unchecked)}</> });
-	if (added.length > 0) parts.push({ key: "checklistAdded", node: <>added {quoted(added)} to the checklist</> });
-	if (edited.length > 0) {
+	if (added !== undefined) parts.push({ key: "checklistAdded", node: <>added {quoted(added)} to the checklist</> });
+	if (renamed !== undefined) {
 		parts.push({
-			key: "checklistEdited",
+			key: "checklistRenamed",
 			node: (
 				<>
 					renamed{" "}
-					{edited.map(({ from, to }, index) => (
+					{renamed.map(({ from, to }, index) => (
 						<Fragment key={from}>
 							{index > 0 && ", "}
 							<q>{from}</q> to <q>{to}</q>
@@ -85,7 +85,7 @@ function checklistChange({
 			),
 		});
 	}
-	if (removed.length > 0) parts.push({ key: "checklistRemoved", node: <>removed {quoted(removed)} from the checklist</> });
+	if (removed !== undefined) parts.push({ key: "checklistRemoved", node: <>removed {quoted(removed)} from the checklist</> });
 	if (order !== undefined) parts.push({ key: "checklistOrder", node: <>reordered the checklist</> });
 	return parts;
 }
@@ -142,17 +142,17 @@ function tagMark(name: string): ReactNode {
 function describeAdmin(event: AdminEvent): Part[] {
 	switch (event.kind) {
 		case "tag.created":
-			return [{ key: "tag", node: <>created the tag {tagMark(event.changes.name)}</> }];
+			return [{ key: "tag", node: <>created the tag {tagMark(event.data.name)}</> }];
 		case "tag.updated": {
-			const { tag, name, color, position } = event.changes;
-			const current = name?.to ?? tag;
+			const { name, renamedTo, color, position } = event.data;
+			const current = renamedTo ?? name;
 			const parts: Part[] = [];
-			if (name !== undefined)
+			if (renamedTo !== undefined)
 				parts.push({
 					key: "name",
 					node: (
 						<>
-							renamed the tag {name.from} to {tagMark(name.to)}
+							renamed the tag {name} to {tagMark(renamedTo)}
 						</>
 					),
 				});
@@ -175,18 +175,18 @@ function describeAdmin(event: AdminEvent): Part[] {
 			return parts;
 		}
 		case "tag.deleted":
-			return [{ key: "tag", node: <>deleted the tag {event.changes.tag}</> }];
+			return [{ key: "tag", node: <>deleted the tag {event.data.name}</> }];
 		case "user.created":
 			return [
 				{
 					key: "user",
 					node:
-						event.changes.username === event.actor ? (
+						event.data.username === event.actor ? (
 							"set up the app as its first admin"
 						) : (
 							<>
-								added the user <Username username={event.changes.username} />
-								{event.changes.isAdmin && " as an admin"}
+								added the user <Username username={event.data.username} />
+								{event.data.isAdmin && " as an admin"}
 							</>
 						),
 				},
@@ -195,13 +195,13 @@ function describeAdmin(event: AdminEvent): Part[] {
 			return [
 				{
 					key: "user",
-					node: event.changes.isAdmin.to ? (
+					node: event.data.isAdmin.to ? (
 						<>
-							made <Username username={event.changes.username} /> an admin
+							made <Username username={event.data.username} /> an admin
 						</>
 					) : (
 						<>
-							took the admin flag from <Username username={event.changes.username} />
+							took the admin flag from <Username username={event.data.username} />
 						</>
 					),
 				},
@@ -211,22 +211,22 @@ function describeAdmin(event: AdminEvent): Part[] {
 				{
 					key: "user",
 					node:
-						event.changes.username === event.actor ? (
+						event.data.username === event.actor ? (
 							"changed their password"
 						) : (
 							<>
-								set the password of <Username username={event.changes.username} />
+								set the password of <Username username={event.data.username} />
 							</>
 						),
 				},
 			];
 		case "backup.restored":
-			return [{ key: "backup", node: <>restored the backup {event.changes.file}</> }];
+			return [{ key: "backup", node: <>restored the backup {event.data.name}</> }];
 	}
 }
 
 /**
- * The pieces of the sentence, one per change, in the order of the keys in the event's `changes`. A comment is
+ * The pieces of the sentence, one per change, in the order of the keys in the event's `data`. A comment is
  * "commented" unless `comment` is false, where the page shows the text itself. With `brief` a creation is only
  * "created the task", without what was set with it.
  */
@@ -234,38 +234,38 @@ function describe(event: Event, link: (key: TextEditKey, text: string) => ReactN
 	const parts: Part[] = [];
 	switch (event.kind) {
 		case "task.created": {
-			const { changes } = event;
+			const { data } = event;
 			parts.push({ key: "created", node: "created the task" });
 			if (brief) break;
 			// The author is always a member of a new task: only the others are news.
-			const others = changes.members.filter((member) => member.username !== event.actor);
+			const others = data.members.filter((member) => member.username !== event.actor);
 			if (others.length > 0) parts.push({ key: "members", node: <>shared it with {withRoles(others)}</> });
-			if (changes.assignee !== null) parts.push({ key: "assignee", node: assigned(changes.assignee) });
-			if (changes.tags.length > 0) {
+			if (data.assignee !== null) parts.push({ key: "assignee", node: assigned(data.assignee) });
+			if (data.tags.length > 0) {
 				parts.push({
 					key: "tags",
 					node: (
 						<>
-							tagged it <TagMarks tags={changes.tags} />
+							tagged it <TagMarks tags={data.tags} />
 						</>
 					),
 				});
 			}
-			if (changes.dueDate !== null) {
+			if (data.dueDate !== null) {
 				parts.push({
 					key: "dueDate",
 					node: (
 						<>
-							set the due date to <DueDate day={changes.dueDate} />
+							set the due date to <DueDate day={data.dueDate} />
 						</>
 					),
 				});
 			}
-			if (changes.repeatDays !== null) {
-				parts.push({ key: "repeatDays", node: `set it to repeat ${formatRepeat(changes.repeatDays)}` });
+			if (data.repeatDays !== null) {
+				parts.push({ key: "repeatDays", node: `set it to repeat ${formatRepeat(data.repeatDays)}` });
 			}
-			if (changes.checklist.length > 0) {
-				parts.push({ key: "checklist", node: <>made a checklist of {quoted(changes.checklist)}</> });
+			if (data.checklist.length > 0) {
+				parts.push({ key: "checklist", node: <>made a checklist of {quoted(data.checklist)}</> });
 			}
 			break;
 		}
@@ -284,7 +284,7 @@ function describe(event: Event, link: (key: TextEditKey, text: string) => ReactN
 				repeatDoneRecorded,
 				commentAdded,
 				commentEdited,
-			} = event.changes;
+			} = event.data;
 			if (closedAt !== undefined)
 				parts.push({ key: "closedAt", node: closedAt.to !== null ? "closed the task" : "reopened the task" });
 			if (title !== undefined) {
@@ -323,7 +323,7 @@ function describe(event: Event, link: (key: TextEditKey, text: string) => ReactN
 				}
 			}
 			if (tags !== undefined) {
-				if (tags.added.length > 0) {
+				if (tags.added !== undefined) {
 					parts.push({
 						key: "tagsAdded",
 						node: (
@@ -333,7 +333,7 @@ function describe(event: Event, link: (key: TextEditKey, text: string) => ReactN
 						),
 					});
 				}
-				if (tags.removed.length > 0) {
+				if (tags.removed !== undefined) {
 					parts.push({
 						key: "tagsRemoved",
 						node: (

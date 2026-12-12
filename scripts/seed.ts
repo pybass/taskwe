@@ -686,7 +686,7 @@ function planComment(ref: Ref, at: number, body?: string): void {
 		return {
 			actor,
 			patch: {
-				comment: body ?? pickComment(),
+				addComment: body ?? pickComment(),
 				notify: recipients(task.members, actor, chance(0.5) ? task.assignee : null),
 			},
 		};
@@ -704,8 +704,8 @@ function planCommentEdit(ref: Ref, at: number): void {
 			const added = core.services.event
 				.listTaskEvents(ref.taskId)
 				.flatMap((event) =>
-					event.kind === "task.updated" && event.changes.commentAdded !== undefined && writers.includes(event.actor)
-						? [{ actor: event.actor, number: event.changes.commentAdded.number }]
+					event.kind === "task.updated" && event.data.commentAdded !== undefined && writers.includes(event.actor)
+						? [{ actor: event.actor, number: event.data.commentAdded.number }]
 						: [],
 				);
 			if (added.length === 0) return;
@@ -725,7 +725,7 @@ function planClose(ref: Ref, at: number): void {
 		const actor = pick(writersOf(task.members));
 		const patch: TaskPatch = { closed: true, notify: recipients(task.members, actor, task.assignee) };
 		if (chance(0.1) && !task.tags.includes("cancelled")) patch.tags = { added: ["cancelled"], removed: [] };
-		if (chance(0.25)) patch.comment = pick(CLOSING_COMMENTS);
+		if (chance(0.25)) patch.addComment = pick(CLOSING_COMMENTS);
 		return { actor, patch };
 	});
 }
@@ -759,7 +759,7 @@ function planTick(ref: Ref, at: number, text: string): void {
 			const task = core.services.task.getTask(ref.taskId);
 			if (!task.checklist.some((item) => item.text === text && !item.checked)) return;
 			core.services.task.updateTask(pick(writersOf(task.members)), ref.taskId, {
-				checklist: { added: [], edited: [], removed: [], checked: [text], unchecked: [] },
+				checklist: { added: [], renamed: [], removed: [], checked: [text], unchecked: [] },
 				notify: [],
 			});
 		},
@@ -774,7 +774,7 @@ function planRepeatDones(ref: Ref, from: number, repeatDays: number, limit: numb
 		planUpdate(ref, at, (task) => {
 			if (task.closedAt !== null || task.repeatDays === null) return null;
 			const patch: TaskPatch = { recordRepeatDone: true, dueDate: day(clock + task.repeatDays * DAY), notify: [] };
-			if (chance(0.2)) patch.comment = pick(DONE_COMMENTS);
+			if (chance(0.2)) patch.addComment = pick(DONE_COMMENTS);
 			return { actor: pick(writersOf(task.members)), patch };
 		});
 		if (chance(0.03)) planRemoveDone(ref, at + exponential(DAY));
@@ -887,7 +887,7 @@ function planTask(circle: Circle, createdAt: number, taskCount: number): void {
 				? null
 				: {
 						actor: pick(writersOf(task.members)),
-						patch: { closed: false, comment: "Reopened: not done yet.", notify: [] },
+						patch: { closed: false, addComment: "Reopened: not done yet.", notify: [] },
 					},
 		);
 		if (chance(0.6)) planClose(ref, reopenAt + exponential(5 * DAY));

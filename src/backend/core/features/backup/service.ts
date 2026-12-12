@@ -23,7 +23,7 @@ function readBackupInfo(path: string): BackupInfo | null {
 			.parse(
 				db
 					.query(
-						"SELECT (SELECT COUNT(*) FROM users) AS users, (SELECT COUNT(*) FROM tasks) AS tasks, (SELECT MAX(created_at) FROM events) AS last",
+						"SELECT (SELECT COUNT(*) FROM users) AS users, (SELECT COUNT(*) FROM tasks) AS tasks, (SELECT created_at FROM events ORDER BY id DESC LIMIT 1) AS last",
 					)
 					.get(),
 			);
@@ -42,7 +42,7 @@ function readBackupInfo(path: string): BackupInfo | null {
 }
 
 function readBackup(path: string, name: string): Backup {
-	return { name, size: statSync(path).size, info: readBackupInfo(path) };
+	return { name, sizeBytes: statSync(path).size, info: readBackupInfo(path) };
 }
 
 /** The backup files under the data path. A system service: it owns no table and works on the file system. */
@@ -140,7 +140,7 @@ export class BackupService {
 				kind: "backup.restored",
 				taskId: null,
 				actor,
-				changes: { file: name },
+				data: { name },
 				createdAt: new Date().toISOString(),
 			}),
 		);

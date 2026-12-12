@@ -5,7 +5,7 @@ import { jsonText } from "../../db/json.ts";
 
 /** The tag names of the task `taskId` as one JSON array, sorted; '[]' for none. `taskId` is a column reference. */
 export function tagsJson(taskId: string): string {
-	return `(SELECT json_group_array(tag ORDER BY tag) FROM task_tags WHERE task_id = ${taskId})`;
+	return `(SELECT json_group_array(name ORDER BY name) FROM task_tags WHERE task_id = ${taskId})`;
 }
 
 /**
@@ -18,7 +18,7 @@ export const READABLE_TASKS = "SELECT task_id FROM task_members WHERE username =
  * The tasks that carry every name of `$tags`, a JSON array of names, as a subquery of task ids:
  * `tasks.id IN (${TAGGED_TASKS})`. A name given twice counts once.
  */
-export const TAGGED_TASKS = `SELECT task_id FROM task_tags WHERE tag IN (SELECT value FROM json_each($tags))
+export const TAGGED_TASKS = `SELECT task_id FROM task_tags WHERE name IN (SELECT value FROM json_each($tags))
 	GROUP BY task_id HAVING count(*) = (SELECT count(DISTINCT value) FROM json_each($tags))`;
 
 /**
@@ -32,7 +32,7 @@ export const TASK_COLUMNS = `id, title, body, closed_at AS closedAt, due_date AS
 		FROM task_members WHERE task_id = tasks.id) AS members,
 	${tagsJson("tasks.id")} AS tags, repeat_days AS repeatDays,
 	(SELECT json_group_array(json_object('eventId', event_id, 'doneAt', done_at, 'actor', actor) ORDER BY event_id DESC)
-		FROM task_dones WHERE task_id = tasks.id) AS repeatDones,
+		FROM task_repeat_dones WHERE task_id = tasks.id) AS repeatDones,
 	(SELECT count(*) FROM task_comments WHERE task_id = tasks.id) AS commentCount,
 	(SELECT json_group_array(
 			json_object('text', text, 'checked', json(CASE WHEN checked THEN 'true' ELSE 'false' END)) ORDER BY position
