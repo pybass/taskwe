@@ -247,9 +247,9 @@ export class Api {
 	 * `recordRepeatDone` puts a done by the user, at the write's time, first in `repeatDones`, keyed by the event of
 	 * this write, and takes `dueDate` as the next due day; a closed task or one that does not repeat is an
 	 * InvalidOperationError. `comment` adds a comment by the user at the write's time, after the changes, with the
-	 * task's next number. `checklist` adds, renames, removes, and reorders items on the list the task has at the write, see
-	 * `TaskPatch`: a renamed item the task does not have is a NotFoundError, and a list with two items of one text an
-	 * InvalidOperationError. A patch that changes nothing and adds no comment is an InvalidOperationError, whatever
+	 * task's next number. `checklist` ticks, unticks, adds, renames, removes, and reorders items on the list the task has
+	 * at the write, see `TaskPatch`: a renamed item the task does not have is a NotFoundError, and a list with two items
+	 * of one text an InvalidOperationError. A patch that changes nothing and adds no comment is an InvalidOperationError, whatever
 	 * `notify` holds; `updatedAt` moves on every write. `notify` follows the rule of `createTask`, against the members
 	 * after the write.
 	 */
@@ -267,17 +267,6 @@ export class Api {
 	removeRepeatDone(token: string, taskId: number, eventId: number): Task {
 		const { user } = this.ensureTaskAccess(token, taskId, "editor");
 		return this.core.services.task.removeRepeatDone(user.username, taskId, eventId);
-	}
-
-	/**
-	 * Tick or untick the checklist item `text` of task `taskId`: a write of its own, outside `updateTask`, with its own
-	 * event, that notifies nobody, like a comment edit. An editor of the task, on an open or a closed task. An item the
-	 * task does not have, such as one renamed a moment ago, is a NotFoundError; an item already in that state an
-	 * InvalidOperationError, as a write that changes nothing.
-	 */
-	setChecklistItemChecked(token: string, taskId: number, text: string, checked: boolean): Task {
-		const { user } = this.ensureTaskAccess(token, taskId, "editor");
-		return this.core.services.task.setChecklistItemChecked(user.username, taskId, text, checked);
 	}
 
 	/**

@@ -49,19 +49,25 @@ function quoted(texts: string[]): ReactNode {
 	));
 }
 
-/** The pieces of a checklist change, one per kind: the items added, renamed, and removed, and a new order. */
+/** The pieces of a checklist change, one per kind: the items ticked, unticked, added, renamed, and removed, and a new order. */
 function checklistChange({
 	added,
 	edited,
 	removed,
 	order,
+	checked,
+	unchecked,
 }: {
 	added: string[];
 	edited: { from: string; to: string }[];
 	removed: string[];
 	order?: string[];
+	checked?: string[];
+	unchecked?: string[];
 }): Part[] {
 	const parts: Part[] = [];
+	if (checked !== undefined) parts.push({ key: "checklistChecked", node: <>checked {quoted(checked)}</> });
+	if (unchecked !== undefined) parts.push({ key: "checklistUnchecked", node: <>unchecked {quoted(unchecked)}</> });
 	if (added.length > 0) parts.push({ key: "checklistAdded", node: <>added {quoted(added)} to the checklist</> });
 	if (edited.length > 0) {
 		parts.push({
@@ -266,16 +272,6 @@ function describe(
 			break;
 		case "commentUpdated":
 			parts.push({ key: "commentUpdated", node: link("commentUpdated", "edited a comment") });
-			break;
-		case "checklistItemToggled":
-			parts.push({
-				key: "checklistItemToggled",
-				node: (
-					<>
-						{changes.checked ? "checked" : "unchecked"} <q>{changes.text}</q>
-					</>
-				),
-			});
 			break;
 	}
 	return parts;

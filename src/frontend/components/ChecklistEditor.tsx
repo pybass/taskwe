@@ -25,11 +25,15 @@ export function checklistTexts(draft: ChecklistDraftItem[]): string[] {
 }
 
 /**
- * The patch's `checklist` that turns `texts`, the task's items, into `draft`, or undefined when nothing differs. An item
- * whose row was removed or emptied is removed; a new row left blank adds nothing. `order` is sent only when the rows
- * stand otherwise than the other changes alone would put them: the kept items in their place, the new ones at the end.
+ * The patch's `checklist` without the ticks, which the editor does not make, that turns `texts`, the task's items, into
+ * `draft`, or undefined when nothing differs. An item whose row was removed or emptied is removed; a new row left blank
+ * adds nothing. `order` is sent only when the rows stand otherwise than the other changes alone would put them: the
+ * kept items in their place, the new ones at the end.
  */
-export function checklistChange(texts: string[], draft: ChecklistDraftItem[]): TaskPatch["checklist"] {
+export function checklistChange(
+	texts: string[],
+	draft: ChecklistDraftItem[],
+): Omit<NonNullable<TaskPatch["checklist"]>, "checked" | "unchecked"> | undefined {
 	const kept = draft.filter((item) => item.from !== null && item.text.trim() !== "");
 	const added = checklistTexts(draft.filter((item) => item.from === null));
 	const change = {

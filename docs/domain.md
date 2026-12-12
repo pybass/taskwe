@@ -34,17 +34,20 @@ This is the summary. Every rule lives in a reference file in the code, listed in
 - A task has comments. The body and the comments are markdown, GitHub flavor. A comment has a number within its
   task, from 1, and its link is `/t/42#c3`. A restore of an older backup may give a lost comment's number to the next
   new comment of the task, so an old link then shows another comment of the same task.
-- Every change of a task is one write: the fields, the members, close or reopen, the Done of a repeating task, and a
-  new comment go in one patch, so one press of the user is one change. A patch that changes nothing is rejected. Apart
-  from it, a task is only created, and a checklist item is ticked. A patch names the tags added and removed, not the
-  whole set, so two users' tag changes add up.
+- Every change of a task is one write: the fields, the members, the checklist and its ticks, close or reopen, the Done
+  of a repeating task, and a new comment go in one patch, so one press of the user is one change, with one event and
+  one notification. A patch that changes nothing is rejected. Apart from it, a task is only created. A patch names the
+  tags added and removed, not the whole set, so two users' tag changes add up.
 - A checklist is a list of items, each one line of text with a tick, in an order the editors set; an item has no
   assignee and no due date. The text is the item's key: two items of one task never have the same text. The new task
   form adds items; the patch adds, renames, and removes them, naming only the items it changes, like tags, so two
   users' changes add up. A new item goes at the end. The form's rows are dragged into a new order, and the patch then
-  carries the whole order: the last write's order wins, and an item another user added meanwhile follows. A tick or
-  an untick is a write of its own, saved by a click on the task page, that notifies nobody. The task page shows the
-  checklist under the body with its progress, "2 of 3 checked", and a task row in a list shows it as 2/3.
+  carries the whole order: the last write's order wins, and an item another user added meanwhile follows. A click on
+  an item on the task page is a draft of the update form, not a write: the item turns orange, "not saved", the folded
+  form opens with a Checklist row naming the clicked items, and Update sends them with the rest of the form. Other
+  members see the ticks only after Update. The patch names only the items ticked and unticked, so two users' ticks add
+  up; a tick on an item another user removed meanwhile changes nothing. The task page shows the checklist under the
+  body with its progress, "2 of 3 checked", and a task row in a list shows it as 2/3.
 - The body is the task's own text: any editor or manager rewrites it. A comment is a message: only its author edits
   it, and only while still an editor of the task; a manager or an admin who is not the author cannot. A comment is
   never deleted: a mistake is edited.
@@ -109,8 +112,8 @@ name, even when its tasks are hidden from them. The menu lists the tags; each op
 
 ## Events
 
-One user action = one event. An event names its action, created, updated, repeat done removed, comment updated, or
-checklist item toggled, and carries that action's changes as one object, one key per kind of change, so it reads like a
+One user action = one event. An event names its action, created, updated, repeat done removed, or comment updated,
+and carries that action's changes as one object, one key per kind of change, so it reads like a
 diff of the task: who acted, when, and what moved from what to what. Events are written in the same transaction as the change and never
 updated. A write that changes nothing writes no event and is rejected. The record of a task is its row plus its
 events.
@@ -125,10 +128,11 @@ transaction by the services, the only writers.
 - Creating a task records the task as written: title, body, assignee, members, tags, due date, repeat days, and the
   checklist's items.
 - The one write of a task records only what differed: close or reopen, title, body, members, assignee, due date, tags
-  added and removed, repeat days, checklist items added, renamed, removed, and reordered, the Done, the new comment with its text.
+  added and removed, repeat days, checklist items ticked, unticked, added, renamed, removed, and reordered, the Done, the
+  new comment with its text.
   A member list records the whole list before and after; when it clears the assignee, the assignee change is in the
   same event. A Done is keyed by the event that recorded it, whose actor and time are the Done's.
-- Removing a done, editing a comment, and ticking or unticking a checklist item each record an event too.
+- Removing a done and editing a comment each record an event too.
 - Tags are named in events, a snapshot. A tag rename or delete writes no event: the tasks keep the name, renamed or in
   grey.
 
@@ -150,7 +154,7 @@ one user. It lives until the user opens the task, which clears the task's notifi
 or presses "Mark all read"; nothing is kept after that, so the app never knows who was told. The Notifications page
 lists the unread in the Activity page's shape, newest first, over the tasks the user reads now: a user taken off a
 task loses its rows from view, and they come back when the user is added again. The count in the menu is of tasks,
-not events. Editing a comment, removing a done, and a tick notify nobody.
+not events. Editing a comment and removing a done notify nobody.
 
 A user gets the same notifications as pushes on a phone: the Notifications page has a switch on a device that
 can receive them, the installed app on iOS, and the phone shows each one while the app is closed, "#42 Clean the

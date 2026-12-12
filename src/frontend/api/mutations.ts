@@ -4,7 +4,7 @@ import { Comment, type CommentPatch } from "#shared/comment.ts";
 import type { MarkTaskRead } from "#shared/notification.ts";
 import type { PushDevice } from "#shared/push.ts";
 import { type NewTag, Tag, type TagPatch } from "#shared/tag.ts";
-import { type ChecklistItemCheck, type NewTask, Task, type TaskPatch } from "#shared/task.ts";
+import { type NewTask, Task, type TaskPatch } from "#shared/task.ts";
 import { type Credentials, type NewUser, type PasswordChange, type PasswordSet, type Setup, User } from "#shared/user.ts";
 import { subscribeToPush, unsubscribeFromPush } from "../utils/push.ts";
 import { httpClient } from "./httpClient.ts";
@@ -186,20 +186,6 @@ export function useSetPushEnabled(vapidPublicKey: string) {
 			if (result !== "granted") throw new Error("Notifications are blocked for this app in the browser's settings.");
 			await httpClient.put("/api/push/subscription", await subscribeToPush(vapidPublicKey));
 		},
-	});
-}
-
-/**
- * Ticks or unticks one checklist item of the task, saved at once and notifying nobody; the task's `updatedAt` moves.
- * A refused tick refetches too: the item may have been renamed or removed by another user, and the page must show that
- * before the user tries again.
- */
-export function useSetChecklistItemChecked(taskId: number) {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: async (input: ChecklistItemCheck): Promise<Task> =>
-			Task.parse(await httpClient.patch(`/api/tasks/${taskId}/checklist`, input)),
-		onSettled: () => invalidateTaskQueries(queryClient),
 	});
 }
 

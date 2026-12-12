@@ -185,12 +185,28 @@ const v3: Migration = (db) => {
 	`);
 };
 
+// Schema v4: a tick is part of the one update of a task, so the events of the separate tick write become "updated"
+// events that tick or untick the one item. The tables do not change.
+const v4: Migration = (db) => {
+	db.run(`
+		UPDATE task_events SET changes = json_object(
+			'action', 'updated',
+			'checklist', json_object(
+				'added', json_array(), 'edited', json_array(), 'removed', json_array(),
+				CASE WHEN json_extract(changes, '$.checked') THEN 'checked' ELSE 'unchecked' END,
+				json_array(json_extract(changes, '$.text'))
+			)
+		)
+		WHERE json_extract(changes, '$.action') = 'checklistItemToggled';
+	`);
+};
+
 /**
  * Applied in order by db.ts to a database behind the latest version: `MIGRATIONS[i]` brings it to version `i + 1`,
  * and each one commits together with its version bump. A new database runs schema.sql instead and starts at
  * `SCHEMA_VERSION`. A schema change is a new migration appended here and the same change in schema.sql.
  */
-export const MIGRATIONS: readonly Migration[] = [v1, v2, v3];
+export const MIGRATIONS: readonly Migration[] = [v1, v2, v3, v4];
 
 /** The schema version this build makes and reads: the `PRAGMA user_version` of a current database. */
 export const SCHEMA_VERSION = MIGRATIONS.length;

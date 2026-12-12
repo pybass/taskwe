@@ -6,6 +6,7 @@ import {
 	IconCalendar,
 	IconCheck,
 	IconChevronDown,
+	IconCircle,
 	IconCircleCheck,
 	IconCircleDot,
 	IconListCheck,
@@ -15,6 +16,7 @@ import {
 	IconTag,
 	IconUser,
 	IconUsers,
+	IconX,
 } from "@tabler/icons-react";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useReducer, useRef, useState } from "react";
@@ -42,6 +44,7 @@ import { UserSelect } from "@/components/UserSelect.tsx";
 import { zodResolver } from "@/utils/form.ts";
 import { addDays, formatDay, today } from "@/utils/format.ts";
 import { COMMENT_PLACEHOLDER } from "./ComposerFold.tsx";
+import { type ChecklistTicks, pendingTicks } from "./TaskChecklist.tsx";
 
 // The menu and the rows keep this order whatever the order of the picks: the frequent changes first, the text last.
 // The icon is for the menu; the status one depends on the task.
@@ -76,20 +79,25 @@ function formValues(task: Task) {
 /**
  * The one write of the task page. By default a plain comment box and two buttons. "Change" is the constructor: each
  * item adds one row, the close or reopen, the assignee, the due date, the tags, the members for a manager, the
- * checklist, the title, the description, and the Done of a repeating task. A tick is not here: the task page saves it
- * on its own. "Update" sends the rows and the comment as one patch, so one
- * press is one change; it is disabled while the form is empty. "Update" is the only submit button, always: a close, a
- * reopen, or a done is a row, never a second button that sends. "Change" also holds "Formatting", which swaps the
+ * checklist, the title, the description, and the Done of a repeating task. A tick on the task page is a draft of this
+ * form, `ticks`, owned by the page: it shows in the checklist row without the menu, and the row's close drops it.
+ * "Update" sends the rows, the ticks, and the comment as one patch, so one press is one change; it is disabled while
+ * the form is empty. "Update" is the only submit button, always: a close, a reopen, or a done is a row, never a second
+ * button that sends. "Change" also holds "Formatting", which swaps the
  * comment box for the markdown editor. The notify picker sits next to "Change". `onTouched` reports whether anything
  * is typed, picked, or opened, so a fold knows what a fold would lose; `onSent` fires after a successful write, so the
  * fold can close.
  */
 export function TaskUpdateForm({
 	task,
+	ticks,
+	onTicks,
 	onTouched,
 	onSent,
 }: {
 	task: Task;
+	ticks: ChecklistTicks;
+	onTicks: (ticks: ChecklistTicks) => void;
 	onTouched?: (touched: boolean) => void;
 	onSent?: () => void;
 }) {
@@ -175,6 +183,7 @@ export function TaskUpdateForm({
 	/** Take the row away and put its value back. */
 	const hide = (field: TaskField) => {
 		setShown((fields) => fields.filter((name) => name !== field));
+		if (field === "checklist") onTicks({});
 		if (field === "title") form.setFieldValue("title", form.getInitialValues().title);
 		if (field === "body") form.setFieldValue("body", form.getInitialValues().body);
 		if (field === "assignee") {
@@ -217,8 +226,20 @@ export function TaskUpdateForm({
 	if (tagsAdded.length > 0 || tagsRemoved.length > 0) changes.tags = { added: tagsAdded, removed: tagsRemoved };
 	if (!sameMembers(members, savedMembers)) changes.members = members;
 	if (dueDate.dueDate !== saved.dueDate) changes.dueDate = dueDate.dueDate;
+	const ticked = pendingTicks(task, ticks);
 	const checklistPatch = shown.includes("checklist") ? checklistChange(checklistBase, checklist) : undefined;
-	if (checklistPatch !== undefined) changes.checklist = checklistPatch;
+	// The server rejects a tick on an item the same patch removes.
+	const sentTicks = ticked.filter((item) => !checklistPatch?.removed.includes(item.text));
+	if (checklistPatch !== undefined || sentTicks.length > 0) {
+		changes.checklist = {
+			added: [],
+			edited: [],
+			removed: [],
+			...checklistPatch,
+			checked: sentTicks.filter((item) => item.checked).map((item) => item.text),
+			unchecked: sentTicks.filter((item) => !item.checked).map((item) => item.text),
+		};
+	}
 	if ((repeatDays?.success ? repeatDays.data : null) !== (savedDays?.success ? savedDays.data : null)) {
 		changes.repeatDays = repeatDays?.success ? repeatDays.data : null;
 	}
@@ -279,6 +300,7 @@ export function TaskUpdateForm({
 				setNextDueInvalid(false);
 				setShown([]);
 				setNotify([]);
+				onTicks({});
 				listCleared.current = null;
 				// Taken off the list by their own write, the user no longer reads the task: its page would only fail. The
 				// blocker still holds this render's dirty state, and nothing is left unsaved, so it is skipped. Once the
@@ -329,7 +351,34 @@ export function TaskUpdateForm({
 			<TagsField key={form.key("tags")} names={[...new Set([...tagNames, ...task.tags])]} {...form.getInputProps("tags")} />
 		),
 		members: <TaskMembersEditor value={members} onChange={changeMembers} />,
-		checklist: <ChecklistEditor value={checklist} onChange={setChecklist} />,
+		checklist: (
+			<Stack gap="xs">
+				{ticked.length > 0 && (
+					// The page's ticks, each a button that takes it back; the editor below is there only when picked in the menu.
+					<Group gap={6} pt={4}>
+						{ticked.map((item) => (
+							<Button
+								key={item.text}
+								size="compact-sm"
+								variant="light"
+								color="orange"
+								radius="xl"
+								leftSection={item.checked ? <IconCheck size={14} /> : <IconCircle size={14} />}
+								rightSection={<IconX size={12} />}
+								aria-label={`Take back: ${item.checked ? "check" : "uncheck"} ${item.text}`}
+								onClick={() => {
+									const { [item.text]: _, ...others } = ticks;
+									onTicks(others);
+								}}
+							>
+								{item.text}
+							</Button>
+						))}
+					</Group>
+				)}
+				{shown.includes("checklist") && <ChecklistEditor value={checklist} onChange={setChecklist} />}
+			</Stack>
+		),
 		dueDate: (
 			<Stack gap={4}>
 				<DueDateFields
@@ -396,25 +445,27 @@ export function TaskUpdateForm({
 							{...form.getInputProps("comment")}
 						/>
 					)}
-					{FIELDS.filter(({ name }) => shown.includes(name)).map(({ name, label }) => (
-						<Group
-							key={name}
-							ref={(element) => {
-								rowRefs.current[name] = element;
-							}}
-							gap="sm"
-							wrap="nowrap"
-							align="flex-start"
-						>
-							<Text size="xs" c="dimmed" w="5em" pt={8} style={{ flexShrink: 0 }}>
-								{label}
-							</Text>
-							<Box flex={1} style={{ minWidth: 0 }}>
-								{inputs[name]}
-							</Box>
-							<CloseButton mt={4} onClick={() => hide(name)} />
-						</Group>
-					))}
+					{FIELDS.filter(({ name }) => shown.includes(name) || (name === "checklist" && ticked.length > 0)).map(
+						({ name, label }) => (
+							<Group
+								key={name}
+								ref={(element) => {
+									rowRefs.current[name] = element;
+								}}
+								gap="sm"
+								wrap="nowrap"
+								align="flex-start"
+							>
+								<Text size="xs" c="dimmed" w="5em" pt={8} style={{ flexShrink: 0 }}>
+									{label}
+								</Text>
+								<Box flex={1} style={{ minWidth: 0 }}>
+									{inputs[name]}
+								</Box>
+								<CloseButton mt={4} onClick={() => hide(name)} />
+							</Group>
+						),
+					)}
 					<ErrorMessage error={updateMutation.error} />
 					{/* One line whatever the width: "Update" keeps its size, and the notify names give way first. */}
 					<Group justify="space-between" gap="xs" wrap="nowrap">

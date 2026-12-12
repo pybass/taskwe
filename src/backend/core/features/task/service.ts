@@ -33,12 +33,15 @@ function assertNotifyUsers(members: TaskMember[], actor: string, usernames: stri
 }
 
 type ChecklistChange = NonNullable<TaskPatch["checklist"]>;
+type ChecklistChanged = NonNullable<Extract<TaskChanges, { action: "updated" }>["checklist"]>;
 
 /**
  * The checklist after `change`, and the part of it that changed something, for the event; see `TaskPatch` for the
  * rules. An edited item the list lacks is a NotFoundError, a result with two items of one text an InvalidOperationError.
  */
-function changeChecklist(items: ChecklistItem[], change: ChecklistChange): { items: ChecklistItem[]; changed: ChecklistChange } {
+function changeChecklist(items: ChecklistItem[], change: ChecklistChange): { items: ChecklistItem[]; changed: ChecklistChanged } {
+	const checked = change.checked.filter((text) => items.some((item) => item.text === text && !item.checked));
+	const unchecked = change.unchecked.filter((text) => items.some((item) => item.text === text && item.checked));
 	const removed = change.removed.filter((text) => items.some((item) => item.text === text));
 	const edited = change.edited.filter(({ from, to }) => from !== to);
 	const missing = edited.find(({ from }) => !items.some((item) => item.text === from));
@@ -46,7 +49,10 @@ function changeChecklist(items: ChecklistItem[], change: ChecklistChange): { ite
 	const next = [
 		...items
 			.filter((item) => !removed.includes(item.text))
-			.map((item) => ({ ...item, text: edited.find(({ from }) => from === item.text)?.to ?? item.text })),
+			.map((item) => ({
+				text: edited.find(({ from }) => from === item.text)?.to ?? item.text,
+				checked: checked.includes(item.text) || (item.checked && !unchecked.includes(item.text)),
+			})),
 		...change.added.map((text) => ({ text, checked: false })),
 	];
 	const twice = next.find((item, index) => next.findIndex((other) => other.text === item.text) !== index);
@@ -56,7 +62,14 @@ function changeChecklist(items: ChecklistItem[], change: ChecklistChange): { ite
 	const moved = ordered.some((item, index) => item !== next[index]);
 	return {
 		items: ordered,
-		changed: { added: change.added, edited, removed, ...(moved ? { order: ordered.map((item) => item.text) } : {}) },
+		changed: {
+			added: change.added,
+			edited,
+			removed,
+			...(moved ? { order: ordered.map((item) => item.text) } : {}),
+			...(checked.length > 0 ? { checked } : {}),
+			...(unchecked.length > 0 ? { unchecked } : {}),
+		},
 	};
 }
 
@@ -325,26 +338,7 @@ export class TaskService {
 		return this.getTask(taskId);
 	}
 
-	/**
-	 * Tick or untick the checklist item `text` by `actor`, a write of its own that notifies nobody. An item the task
-	 * does not have is a NotFoundError; one already in that state an InvalidOperationError.
-	 */
-	setChecklistItemChecked(actor: string, taskId: number, text: string, checked: boolean): Task {
-		const item = this.getTask(taskId).checklist.find((item) => item.text === text);
-		if (item === undefined) throw new NotFoundError(`No checklist item "${text}"`);
-		if (item.checked === checked) throw new InvalidOperationError(`The item is ${checked ? "checked" : "unchecked"} already`);
-		const now = new Date().toISOString();
-		this.core.db.transaction(() => {
-			this.core.db
-				.query("UPDATE task_checklist_items SET checked = $checked WHERE task_id = $taskId AND text = $text")
-				.run({ checked: checked ? 1 : 0, taskId, text });
-			this.setUpdatedAt(taskId, now);
-			this.core.services.event.recordTaskEvent(actor, taskId, { action: "checklistItemToggled", text, checked }, now);
-		})();
-		return this.getTask(taskId);
-	}
-
-	/** Record a change outside the row, a comment edit, a removed done, or a tick; call inside the caller's transaction. */
+	/** Record a change outside the row, a comment edit or a removed done; call inside the caller's transaction. */
 	setUpdatedAt(taskId: number, updatedAt: string): void {
 		this.core.db.query("UPDATE tasks SET updated_at = $updatedAt WHERE id = $taskId").run({ updatedAt, taskId });
 	}

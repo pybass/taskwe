@@ -753,7 +753,10 @@ function planTick(ref: Ref, at: number, text: string): void {
 		run: () => {
 			const task = core.services.task.getTask(ref.taskId);
 			if (!task.checklist.some((item) => item.text === text && !item.checked)) return;
-			core.services.task.setChecklistItemChecked(pick(writersOf(task.members)), ref.taskId, text, true);
+			core.services.task.updateTask(pick(writersOf(task.members)), ref.taskId, {
+				checklist: { added: [], edited: [], removed: [], checked: [text], unchecked: [] },
+				notify: [],
+			});
 		},
 	});
 }

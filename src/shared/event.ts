@@ -52,15 +52,17 @@ export const TaskChanges = z.discriminatedUnion("action", [
 		dueDate: Change(Day.nullable()).optional(),
 		tags: z.object({ added: z.array(TagName), removed: z.array(TagName) }).optional(), // not both empty
 		repeatDays: Change(RepeatDays.nullable()).optional(), // null drops the dones too; their events stay
-		// The items as the write changed them, not all empty: removed, then renamed in place, then added at the end, then
-		// put in `order` when the write moved any. The renames apply at once, each to the text before the write, so two
-		// items may swap names.
+		// The items as the write changed them, not all empty: ticked and unticked, then removed, then renamed in place,
+		// then added at the end, then put in `order` when the write moved any. The ticks and the renames name each item
+		// by its text before the write, so two items may swap names and a renamed item keeps its tick.
 		checklist: z
 			.object({
 				added: z.array(ChecklistItemText),
 				edited: z.array(Change(ChecklistItemText)),
 				removed: z.array(ChecklistItemText),
 				order: z.array(ChecklistItemText).optional(), // every item's text after the write, in the new order
+				checked: z.array(ChecklistItemText).optional(), // absent when the write ticked none
+				unchecked: z.array(ChecklistItemText).optional(), // absent when the write unticked none
 			})
 			.optional(),
 		repeatDoneRecorded: z.literal(true).optional(), // the done is the event: its id, actor, and time
@@ -70,8 +72,6 @@ export const TaskChanges = z.discriminatedUnion("action", [
 	z.object({ action: z.literal("repeatDoneRemoved"), done: RepeatDone }),
 	// `Api.updateComment`: the comment's number within the task.
 	z.object({ action: z.literal("commentUpdated"), number: ItemNumber, body: Change(CommentBody) }),
-	// `Api.setChecklistItemChecked`: the item and its new state.
-	z.object({ action: z.literal("checklistItemToggled"), text: ChecklistItemText, checked: z.boolean() }),
 ]);
 export type TaskChanges = z.infer<typeof TaskChanges>;
 

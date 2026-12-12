@@ -19,6 +19,10 @@ function describe(changes: TaskChanges): string {
 			if (changes.closedAt !== undefined) return changes.closedAt.to === null ? "reopened the task" : "closed the task";
 			if (changes.repeatDoneRecorded === true) return "marked the task done";
 			if (changes.members !== undefined) return "shared the task";
+			if (changes.checklist?.checked !== undefined) {
+				const checked = changes.checklist.checked;
+				return checked.length === 1 ? `checked "${checked[0]}"` : `checked ${checked.length} items`;
+			}
 			return "updated the task";
 		default:
 			return "changed the task";

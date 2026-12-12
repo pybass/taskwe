@@ -3,7 +3,7 @@ import { notifications } from "@mantine/notifications";
 import { IconCircleCheck } from "@tabler/icons-react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound, rootRouteId, stripSearchParams, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 import { hasTaskRole } from "#shared/task.ts";
 import { ApiError, api } from "@/api/index.ts";
@@ -11,7 +11,7 @@ import { Markdown } from "@/components/Markdown.tsx";
 import { useActivityOrder } from "./-local/ActivityMenu.tsx";
 import { ComposerFold } from "./-local/ComposerFold.tsx";
 import { TaskActivity } from "./-local/TaskActivity.tsx";
-import { TaskChecklist } from "./-local/TaskChecklist.tsx";
+import { type ChecklistTicks, pendingTicks, TaskChecklist } from "./-local/TaskChecklist.tsx";
 import { TaskProperties } from "./-local/TaskProperties.tsx";
 import { TaskUpdateForm } from "./-local/TaskUpdateForm.tsx";
 import "./task-page.css";
@@ -52,6 +52,8 @@ function TaskPage() {
 	const events = useSuspenseQuery(api.queries.listTaskEvents(task.id)).data;
 	const removeDoneMutation = api.mutations.useRemoveRepeatDone(task);
 	const [order, setOrder] = useActivityOrder();
+	// The checklist's unsent ticks: the page shows them and the update form sends them.
+	const [ticks, setTicks] = useState<ChecklistTicks>({});
 	// Showing the events reads them: the user's notifications on the task go, up to the newest event shown. Keyed on
 	// that id, so an event arriving while the page is open is marked too.
 	const markReadMutation = api.mutations.useMarkTaskRead(task.id);
@@ -86,13 +88,15 @@ function TaskPage() {
 						{/* The description is the task's own text, not a message: no author, and nothing when empty. The title and
 						    the description are edited through the form's "Edit" menu; its versions open from the change line. */}
 						{task.body !== "" && <Markdown fz="sm">{task.body}</Markdown>}
-						<TaskChecklist task={task} edits={edits} />
+						<TaskChecklist task={task} ticks={ticks} onTicks={edits ? setTicks : undefined} />
 						<TaskActivity
 							task={task}
 							composer={
 								edits ? (
-									<ComposerFold>
-										{({ onTouched, onSent }) => <TaskUpdateForm task={task} onTouched={onTouched} onSent={onSent} />}
+									<ComposerFold open={pendingTicks(task, ticks).length > 0}>
+										{({ onTouched, onSent }) => (
+											<TaskUpdateForm task={task} ticks={ticks} onTicks={setTicks} onTouched={onTouched} onSent={onSent} />
+										)}
 									</ComposerFold>
 								) : undefined
 							}
