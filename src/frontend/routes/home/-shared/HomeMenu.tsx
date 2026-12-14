@@ -1,18 +1,19 @@
 import { Badge } from "@mantine/core";
-import { IconActivity, IconBell, IconHash, IconList } from "@tabler/icons-react";
+import { IconActivity, IconBell, IconList } from "@tabler/icons-react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useLocation, useSearch } from "@tanstack/react-router";
 import { api } from "@/api/index.ts";
 import { AppVersion } from "@/components/AppVersion.tsx";
+import { TagMark } from "@/components/TagMarks.tsx";
 import "./home-menu.css";
 
 /**
  * The menu of the home pages: Notifications, Tasks, and Activity, then the tags of the tag list in its order with the
- * open tasks the user reads that carry each, then the version at the bottom. Each tag has a # in the icon column, grey
- * or in the tag's color, and its rows are a step smaller than the items above, a list of filters under the pages. A tag shows while it has an open task or
- * is the current item. Notifications shows while something is unread or while it is the page open. On the task list
- * the item of the page's title is current: Tasks with no tag in the filter, else the first tag's, whatever the other
- * filters. Tasks and a tag keep the tab of the task list open, so a tag on My shows the user's tasks with it. On a
+ * open tasks the user reads that carry each, then the version at the bottom. Each tag is a `TagMark` from the start of
+ * the icon column, in rows denser than the items above, a list of filters under the pages. A tag shows while it has an
+ * open task or is the current item. Notifications shows while something is unread or while it is the page open. On the
+ * task list the item of the page's title is current: Tasks with no tag in the filter, else the first tag's, whatever
+ * the other filters. Tasks and a tag keep the tab of the task list open, so a tag on My shows the user's tasks with it. On a
  * task no item is current.
  *
  * `sheet` is the phone's sheet: Notifications is left to the header's bell there, and the rows are taller for the
@@ -77,10 +78,9 @@ export function HomeMenu({ sheet = false, onNavigate }: { sheet?: boolean; onNav
 					data-current={current(taskListTag === tag.name)}
 					onClick={onNavigate}
 				>
-					<span className="home-menu-hash" style={tag.color === null ? undefined : { color: tag.color }}>
-						<IconHash size={16} stroke={tag.color === null ? 1.75 : 2.5} />
+					<span className="home-menu-label">
+						<TagMark name={tag.name} />
 					</span>
-					<span className="home-menu-label">{tag.name}</span>
 					<span className="home-menu-count" data-dimmed="">
 						{tag.open}
 					</span>

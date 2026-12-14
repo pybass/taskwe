@@ -1,14 +1,15 @@
-/* A tag as in the menu: a # icon and the name, the # lighter than the name so the name leads. */
+/* A tag: a tag icon and the name, the icon lighter than the name so the name leads. The gap adds to the icon's own
+   side space, about 0.15em, so the two read as one mark, not two words. */
 .tag-mark {
 	display: inline-flex;
 	align-items: center;
-	gap: 0.15em;
-	color: var(--mantine-color-gray-7);
+	gap: 0.1em;
+	color: var(--mantine-color-gray-8);
 	white-space: nowrap;
 }
-.tag-mark-hash {
+.tag-mark-icon {
 	flex: none;
-	color: var(--mantine-color-gray-4);
+	color: var(--mantine-color-gray-5);
 }
 .tag-mark[data-colored] {
 	font-weight: 600;

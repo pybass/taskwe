@@ -1,10 +1,9 @@
-import { Checkbox, Group, ScrollArea, Stack, Text, TextInput } from "@mantine/core";
+import { Checkbox, ScrollArea, Stack, Text, TextInput } from "@mantine/core";
 import { useState } from "react";
-import { api } from "@/api/index.ts";
-import { TagDot } from "./TagDot.tsx";
+import { TagMark } from "./TagMarks.tsx";
 
 type Props = {
-	/** The names to offer, in the order shown. A name the tag list does not have shows without a dot. */
+	/** The names to offer, in the order shown, each as a `TagMark`. */
 	names: string[];
 	value: string[];
 	onChange: (names: string[]) => void;
@@ -16,7 +15,6 @@ type Props = {
  * the search, so a tag is picked by typing alone.
  */
 export function TagChecklist({ names, value, onChange }: Props) {
-	const tags = api.cache.useTags();
 	const [query, setQuery] = useState("");
 	const found = names.filter((name) => name.toLowerCase().includes(query.trim().toLowerCase()));
 	return (
@@ -41,16 +39,7 @@ export function TagChecklist({ names, value, onChange }: Props) {
 				<Checkbox.Group value={value} onChange={onChange}>
 					<Stack gap="xs" pb={2}>
 						{found.map((name) => (
-							<Checkbox
-								key={name}
-								value={name}
-								label={
-									<Group component="span" gap={6} wrap="nowrap">
-										<TagDot color={tags.find((tag) => tag.name === name)?.color ?? null} />
-										{name}
-									</Group>
-								}
-							/>
+							<Checkbox key={name} value={name} label={<TagMark name={name} />} />
 						))}
 						{found.length === 0 && (
 							<Text size="sm" c="dimmed">

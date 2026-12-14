@@ -1,4 +1,4 @@
-/* The title's parts, such as a tag's dot and its name, in a row. */
+/* The title's parts, such as a tag and the button that removes it, in a row. */
 .home-title {
 	display: flex;
 	align-items: center;

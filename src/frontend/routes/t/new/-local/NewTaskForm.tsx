@@ -12,7 +12,7 @@ import {
 	TextInput,
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
-import { IconCalendar, IconCheck, IconHash, IconListCheck, IconLock, IconRepeat, IconUser, IconUsers } from "@tabler/icons-react";
+import { IconCalendar, IconCheck, IconListCheck, IconLock, IconRepeat, IconTag, IconUser, IconUsers } from "@tabler/icons-react";
 import { type Ref, useState } from "react";
 import { canBeAssignee, NewTask, RepeatDays, type TaskMember } from "#shared/task.ts";
 import { api } from "@/api/index.ts";
@@ -246,7 +246,7 @@ export function NewTaskForm({ initialTags, pending, error, onSubmit }: Props) {
 				{tagList.length > 0 && (
 					<Popover position="bottom-start" width={260} shadow="md" trapFocus>
 						<Popover.Target>
-							<PropertyChip empty={tags.length === 0} leftSection={tags.length === 0 ? <IconHash size={16} /> : undefined}>
+							<PropertyChip empty={tags.length === 0} leftSection={tags.length === 0 ? <IconTag size={16} /> : undefined}>
 								{tags.length === 0 ? "Tags" : <TagMarks tags={tags} />}
 							</PropertyChip>
 						</Popover.Target>

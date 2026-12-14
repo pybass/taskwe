@@ -133,7 +133,7 @@ function membersChange(from: TaskMember[], to: TaskMember[]): Part[] {
 	return parts;
 }
 
-/** "#name", a tag as every page shows it, for a sentence. */
+/** A tag as every page shows it, for a sentence. */
 function tagMark(name: string): ReactNode {
 	return <TagMarks tags={[name]} />;
 }

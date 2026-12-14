@@ -4,7 +4,7 @@ import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
 import { z } from "zod";
 import { TASK_PAGE_SIZE, type Task, TaskListQuery } from "#shared/task.ts";
 import { api } from "@/api/index.ts";
-import { TagDot } from "@/components/TagDot.tsx";
+import { TagMark } from "@/components/TagMarks.tsx";
 import { TaskRow } from "@/components/TaskRow.tsx";
 import { addDays, today } from "@/utils/format.ts";
 import { HomeTitle } from "../-shared/HomeTitle.tsx";
@@ -89,7 +89,6 @@ function TasksPage() {
 	const taskPage = useSuspenseQuery(api.queries.listTasks(query)).data;
 	const day = today();
 	const mine = myTasks(useSuspenseQuery(api.queries.listMyTasks()).data, query, day);
-	const tags = api.cache.useTags();
 	const titleTag = search.tag[0];
 	const tasks = tab === "my" ? mine : taskPage.tasks;
 	const filtered = query.tag.length > 0 || query.author !== undefined || query.assignee !== undefined;
@@ -102,8 +101,7 @@ function TasksPage() {
 					) : (
 						<>
 							<HomeTitle>
-								<TagDot color={tags.find((tag) => tag.name === titleTag)?.color ?? null} size={12} />
-								{titleTag}
+								<TagMark name={titleTag} />
 							</HomeTitle>
 							<CloseButton size="md" c="dimmed" title="Remove this tag" onClick={() => setSearch({ tag: search.tag.slice(1) })} />
 						</>

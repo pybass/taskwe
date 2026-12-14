@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { defaultTaskOrder, type TaskListQuery, type TaskSort } from "#shared/task.ts";
 import { api } from "@/api/index.ts";
-import { TagDot } from "@/components/TagDot.tsx";
+import { TagMark } from "@/components/TagMarks.tsx";
 import "./task-filters.css";
 
 // The sort control's entries: a sort and an order as one choice, the default order of each sort first.
@@ -138,8 +138,7 @@ export function TaskFilterButton({
 								selected={selected}
 								onClick={() => onChange({ tag: selected ? query.tag.filter((tag) => tag !== name) : [...query.tag, name] })}
 							>
-								<TagDot color={tags.find((tag) => tag.name === name)?.color ?? null} />
-								{name}
+								<TagMark name={name} />
 							</FilterChip>
 						);
 					})}
