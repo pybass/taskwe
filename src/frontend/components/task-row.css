@@ -1,10 +1,10 @@
-/* A row of a task list, a link laid out as a grid of two lines: the title, the people, and the due day on the first,
+/* A row of a task list, a link laid out as a grid of two lines: the title, the assignee, and the due day on the first,
    the tags, the counts, and the number under them, and an added line under all. The side columns are as wide in every
-   row, so they line up down the list; in `em` of the row's text: a pair of usernames of about seven letters, and the
-   widest day, "12 days late". A hairline between rows; a late row of My tasks is a tinted block instead. */
+   row, so they line up down the list; in `em` of the row's text: the user icon and "Unassigned", and the widest day,
+   "12 days late". A hairline between rows; a late row of Mine is a tinted block instead. */
 .task-row {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 11.5em 7em;
+	grid-template-columns: minmax(0, 1fr) 7.5em 7em;
 	grid-template-areas:
 		"title people due"
 		"tags counts number"
@@ -75,14 +75,6 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-}
-.task-row-author {
-	color: var(--mantine-color-dimmed);
-}
-.task-row-arrow {
-	vertical-align: -0.1em;
-	margin: 0 0.3em;
-	color: var(--mantine-color-dimmed);
 }
 .task-row-due {
 	grid-area: due;

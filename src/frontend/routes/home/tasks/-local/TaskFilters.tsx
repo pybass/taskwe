@@ -30,18 +30,18 @@ function useUserLabel(): (username: string) => string {
 }
 
 /**
- * My, Open, and Closed with their counts as pills, the current one filled. `my` is null to leave My out,
- * while the user has no open task assigned. Each keeps the tags and the author; My drops the assignee and the sort,
- * which it fixes.
+ * Mine, Open, and Closed with their counts as pills, the current one filled. `mine` is null to leave Mine
+ * out, while the user has no open task assigned. Each keeps the tags and the author; Mine drops the assignee and the
+ * sort, which it fixes.
  */
 export function TaskTabs({
 	tab,
-	my,
+	mine,
 	open,
 	closed,
 }: {
-	tab: "my" | "open" | "closed";
-	my: number | null;
+	tab: "mine" | "open" | "closed";
+	mine: number | null;
 	open: number;
 	closed: number;
 }) {
@@ -49,7 +49,7 @@ export function TaskTabs({
 		{ value: "open", label: "Open", count: open },
 		{ value: "closed", label: "Closed", count: closed },
 	];
-	if (my !== null) tabs.unshift({ value: "my", label: "My", count: my });
+	if (mine !== null) tabs.unshift({ value: "mine", label: "Mine", count: mine });
 	return (
 		<span className="task-filters-status">
 			{tabs.map(({ value, label, count }) => (
@@ -57,7 +57,7 @@ export function TaskTabs({
 					key={value}
 					to="/"
 					search={(prev) =>
-						value === "my"
+						value === "mine"
 							? { ...prev, page: 1, tab: value, assignee: undefined, sort: "updated", order: undefined }
 							: { ...prev, page: 1, tab: value }
 					}
@@ -74,9 +74,9 @@ export function TaskTabs({
 
 /**
  * The button that opens every filter but the tab: the assignee, the author, the tags, and the sort, each a set of
- * chips or a list that writes the URL on click and stays open for the next choice. `mine`, on the My tab, leaves out
- * the assignee and the sort, which My fixes. A tag picked here joins the filter after the ones there, so the first
- * stays the page's title.
+ * chips or a list that writes the URL on click and stays open for the next choice. `mine`, on the Mine tab, leaves
+ * out the assignee and the sort, which Mine fixes. A tag picked here joins the filter after the ones there, so the
+ * first stays the page's title.
  */
 export function TaskFilterButton({
 	query,

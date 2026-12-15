@@ -1,4 +1,4 @@
-/* The tabs, My, Open, and Closed, as pills with a smaller count: the others plain text, the current one filled in the
+/* The tabs, Mine, Open, and Closed, as pills with a smaller count: the others plain text, the current one filled in the
    light primary, as the filter window's chips. */
 .task-filters-status {
 	display: inline-flex;

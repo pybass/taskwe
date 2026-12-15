@@ -64,7 +64,7 @@ function AuthLayout() {
 	// there the launcher counts the notifications in the tray instead.
 	const unread = useQuery({ ...api.queries.countUnreadTasks(), enabled: currentUser !== null }).data?.tasks;
 	// Observed on every page, so a task write refetches the counts at once: the task list decides on the cached copy
-	// whether to show My, and an inactive query would keep a stale zero that hides the user's tasks.
+	// whether to show Mine, and an inactive query would keep a stale zero that hides the user's tasks.
 	useQuery({ ...api.queries.getTaskCounts(), enabled: currentUser !== null });
 	useEffect(() => {
 		if (unread !== undefined) navigator.setAppBadge?.(unread);

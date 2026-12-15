@@ -1,5 +1,5 @@
 import { Text } from "@mantine/core";
-import { IconAlignLeft, IconArrowRight, IconListCheck, IconMessage, IconRepeat } from "@tabler/icons-react";
+import { IconAlignLeft, IconListCheck, IconMessage, IconRepeat } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { Task } from "#shared/task.ts";
@@ -13,15 +13,14 @@ import "./task-row.css";
 
 /**
  * One row of a task list, a link to the task, in three columns of two lines. The task: the title on one line, cut
- * short when long, with a mark when it has a description, and the tags under it as `TagMarks`. The people: the author, an arrow,
- * and the assignee, or the assignee alone when the author holds the task, "Unassigned" when nobody does, the user
- * named "me"; under them the checklist's progress, such as 2/3, and the comment count. The due day, after the repeat
- * icon for a repeating task, over the number. The due day of an open task is red when past and orange today, as
- * everywhere, in the text color within the week, and dimmed after; a closed task's is dimmed. `day` is today. On a
- * phone, two lines: the title, wrapped, and the due day; under them one grey line of the number, the tags, the people,
- * and the counts.
+ * short when long, with a mark when it has a description, and the tags under it as `TagMarks`. The assignee, not the
+ * author, so with the plain icon, "Unassigned" when nobody holds the task, the user named "me"; under it the checklist's progress, such as
+ * 2/3, and the comment count. The due day, after the repeat icon for a repeating task, over the number. The due day of
+ * an open task is red when past and orange today, as everywhere, in the text color within the week, and dimmed after;
+ * a closed task's is dimmed. `day` is today. On a phone, two lines: the title, wrapped, and the due day; under them one
+ * grey line of the number, the tags, the assignee, and the counts.
  *
- * `lateRow`, for My tasks, makes a late row a red block; a list of everyone's tasks keeps the red day alone, since it
+ * `lateRow`, for Mine, makes a late row a red block; a list of everyone's tasks keeps the red day alone, since it
  * would be patched with red blocks. `children` is a line under all that, such as a search snippet, and `hash` points
  * the link at a place on the task page.
  */
@@ -63,15 +62,7 @@ export function TaskRow({
 					<TagMarks tags={task.tags} />
 				</span>
 				<span className="task-row-people">
-					{task.author !== task.assignee && (
-						<>
-							<span className="task-row-author">
-								<Username username={shown(task.author)} />
-							</span>
-							<IconArrowRight size="0.85em" className="task-row-arrow" />
-						</>
-					)}
-					<Username username={task.assignee === null ? null : shown(task.assignee)} assignee />
+					<Username username={task.assignee === null ? null : shown(task.assignee)} />
 				</span>
 				<span className="task-row-counts">
 					{task.checklist.length > 0 && (
