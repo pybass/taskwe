@@ -1,5 +1,5 @@
 /* The head of the task list: the title, then the tabs and the filter button at the right end. Below Mantine's `sm`
-   the title and the filter button share the first row, and the tabs take the second across the page. */
+   the title and the filter button share the first row, and the tabs take the second, at its left. */
 .tasks-page-head {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) auto auto;

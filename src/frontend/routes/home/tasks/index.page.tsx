@@ -75,7 +75,7 @@ function myTasks(tasks: readonly Task[], query: TaskListQuery, day: string): Tas
 /**
  * The home page: the tasks the user reads, filtered by the URL. The title is the first tag of the filter, as the
  * menu's tag opens it, with a × that drops it; without one it is "Tasks". Beside it the tabs, My, Open, and Closed,
- * and the button of the other filters; below `sm` the tabs go under them, across the page. The filters set show as
+ * and the button of the other filters; below `sm` the tabs go under them. The filters set show as
  * plaques under it. My is not paged.
  */
 function TasksPage() {

@@ -32,7 +32,7 @@ export function TagMark({ name }: { name: string }) {
 	if (tag.color === null)
 		return (
 			<span className="tag-mark">
-				<IconTag size="1em" stroke={2} className="tag-mark-icon" />
+				<IconTag size="1em" stroke={1.5} className="tag-mark-icon" />
 				{name}
 			</span>
 		);
@@ -43,7 +43,7 @@ export function TagMark({ name }: { name: string }) {
 			// A light color, such as yellow, would not read as text: the name is then in the text color, the icon alone in the tag's.
 			style={{ color: isLightColor(tag.color, theme.luminanceThreshold) ? "var(--mantine-color-text)" : tag.color }}
 		>
-			<IconTag size="1em" stroke={2.5} className="tag-mark-icon" style={{ color: tag.color }} />
+			<IconTag size="1em" stroke={2} className="tag-mark-icon" style={{ color: tag.color }} />
 			{name}
 		</span>
 	);

@@ -30,7 +30,7 @@ function useUserLabel(): (username: string) => string {
 }
 
 /**
- * My, Open, and Closed with their counts as joined links; the current one is filled. `my` is null to leave My out,
+ * My, Open, and Closed with their counts as pills, the current one filled. `my` is null to leave My out,
  * while the user has no open task assigned. Each keeps the tags and the author; My drops the assignee and the sort,
  * which it fixes.
  */

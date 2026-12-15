@@ -34,7 +34,7 @@ function SearchPage() {
 	const search = Route.useSearch();
 	return (
 		<>
-			{/* Below `md` the header's box is an icon that leads here, so the page has its own, focused while empty. */}
+			{/* Below `md` the header's search is a link that leads here, so the page has its own box, focused while empty. */}
 			<SearchInput value={search.q} autoFocus={search.q === ""} hiddenFrom="md" mb="md" />
 			{search.q === "" ? (
 				<Text c="dimmed" py="md">

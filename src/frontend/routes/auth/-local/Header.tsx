@@ -1,7 +1,6 @@
-import { ActionIcon, Box, Group, Indicator, Menu, Text, UnstyledButton, useMatches } from "@mantine/core";
+import { ActionIcon, Box, Group, Indicator, Menu, useMatches } from "@mantine/core";
 import {
 	IconBell,
-	IconChevronDown,
 	IconDatabase,
 	IconHistory,
 	IconKey,
@@ -13,6 +12,7 @@ import {
 	IconUsers,
 } from "@tabler/icons-react";
 import { Link, useLocation, useSearch } from "@tanstack/react-router";
+import { useState } from "react";
 import type { User } from "#shared/user.ts";
 import { api } from "@/api/index.ts";
 import { CustomLink } from "@/components/CustomLink.tsx";
@@ -22,9 +22,30 @@ import { SearchInput } from "@/components/SearchInput.tsx";
 import { Username } from "@/components/Username.tsx";
 import "./header.css";
 
-/** The header's icon buttons are 34px below `sm` for the thumb, 28px from there. Read synchronously, so desktop never flashes the large size. */
+/**
+ * The header's icon buttons are 34px below `sm` for the thumb, and from there 36px, the height of New task beside them.
+ * Read synchronously, so a page never flashes the other size.
+ */
 function useHeaderIconSize() {
-	return useMatches({ base: "lg", sm: "md" }, { getInitialValueInEffect: false });
+	return useMatches({ base: "lg", sm: "input-sm" }, { getInitialValueInEffect: false });
+}
+
+/**
+ * The search from `md`: an icon that opens the search box in its place, focused. The box closes as `SearchInput` says,
+ * and on a move to another page, since the header keys it by the path. On the search page it is open with the text
+ * searched and has no ×. Below `md` the header has a link to the search page instead, which has its own box there.
+ */
+function HeaderSearch() {
+	const { q } = useSearch({ strict: false });
+	const [open, setOpen] = useState(false);
+	const iconSize = useHeaderIconSize();
+	if (q !== undefined) return <SearchInput value={q} visibleFrom="md" w="27.5rem" />;
+	if (open) return <SearchInput value="" autoFocus visibleFrom="md" w="27.5rem" onClose={() => setOpen(false)} />;
+	return (
+		<ActionIcon variant="subtle" color="gray" size={iconSize} visibleFrom="md" onClick={() => setOpen(true)}>
+			<IconSearch size={18} />
+		</ActionIcon>
+	);
 }
 
 /**
@@ -58,89 +79,70 @@ function NewTaskButton() {
 	);
 }
 
-/** The mark's check on its green tile; the wordmark's `currentColor` comes from the link. */
-function LogoMark() {
-	return (
-		<>
-			<rect width="32" height="32" rx="9" fill="var(--mantine-primary-color-filled)" />
-			<path
-				d="m8 16 5.5 5.5L24 11"
-				stroke="var(--mantine-color-white)"
-				strokeWidth="3"
-				strokeLinecap="round"
-				strokeLinejoin="round"
-			/>
-			<path d="M8 10h7" stroke="var(--mantine-color-white)" strokeOpacity="0.5" strokeWidth="3" strokeLinecap="round" />
-		</>
-	);
-}
-
-/** The only link home: the mark with the wordmark, on a phone too, where the header's icons leave room for it. */
+/**
+ * The only link home, on a phone too, where the header's icons leave room for it: the mark, a lowercase w drawn as two
+ * ticks on a green tile, as in `favicon.svg`, then the name in the app's font.
+ */
 function Logo() {
 	return (
-		<CustomLink to="/" display="flex" style={{ flexShrink: 0 }}>
-			<Box component="svg" width="144" height="32" viewBox="0 0 144 32" fill="none">
-				<LogoMark />
-				<g stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
-					<path d="M46 8v13q0 4 5 3M42 13h10" />
-					<path d="M68 13v11m0-5.5a5.5 5.5 0 1 0-11 0 5.5 5.5 0 1 0 11 0" />
-					<path d="M83 14q-2-2-5-1t-3 3q0 2 4 2.5t4 3q-1 4-9 1.5" />
-					<path d="M90 7v17m9-11-9 7m4-3 6 7" />
-					<path d="m105 13 3.5 11 4.5-9 4.5 9 3.5-11" />
-					<path d="M127 18h12q0-5-5.5-5t-6 5.5q0 5.5 6 5.5 3 0 5-2" />
-				</g>
+		<CustomLink
+			to="/"
+			display="flex"
+			fz={21}
+			fw={600}
+			lh={1}
+			style={{ flexShrink: 0, alignItems: "center", gap: 10, letterSpacing: "-0.02em" }}
+		>
+			<Box component="svg" width="28" height="28" viewBox="0 0 32 32">
+				<rect width="32" height="32" rx="9" fill="var(--mantine-primary-color-filled)" />
+				<path
+					d="M6.5 12.5l4.5 9 5-8 5 8 5-12"
+					fill="none"
+					stroke="var(--mantine-color-white)"
+					strokeWidth="3"
+					strokeLinecap="round"
+					strokeLinejoin="round"
+				/>
 			</Box>
+			taskwe
 		</CustomLink>
 	);
 }
 
 /**
- * The logo, the search box, then "New task" and the user menu at the right end, across the window. Below `md` the
- * search box is an icon beside New task that opens the search page, which has its own box there. Below `sm` New task
- * floats over the page, the user menu opens from a user icon, with the username as the menu's first label, and a
- * bell before the search icon opens Notifications, with `unread`, the count of tasks with unread notifications, on
- * it. The bell shows even at zero: the push switch is on that page.
+ * The logo at the left; at the right a row of quiet icon buttons, the same on every width, with "New task" the one
+ * filled control: the search, New task, and the user menu, which opens from a user icon with the username as its first
+ * label. The row ends where the home pages' content ends. Below `sm` New task floats over the page and a bell before
+ * the search icon opens Notifications, with `unread`, the count of tasks with unread notifications, on it. The bell
+ * shows even at zero: the push switch is on that page.
  */
 export function Header({ user, unread }: { user: User; unread: number }) {
 	const logoutMutation = api.mutations.useLogout();
-	// On the search page the box keeps the text searched.
-	const { q: searchText } = useSearch({ strict: false });
+	const pathname = useLocation({ select: (location) => location.pathname });
 	const iconSize = useHeaderIconSize();
 	return (
 		<header className="header">
-			<div className="header-brand">
-				<Logo />
-			</div>
-			<SearchInput value={searchText ?? ""} visibleFrom="md" flex="1 1 20rem" maw="35rem" />
-			<Group gap="sm" wrap="nowrap" ml="auto" style={{ flexShrink: 0 }}>
-				<NewTaskButton />
+			<Logo />
+			<Group gap="xs" wrap="nowrap" ml="auto" style={{ flexShrink: 0 }}>
 				<Indicator label={unread} size={18} offset={4} disabled={unread === 0} hiddenFrom="sm">
 					<LinkActionIcon to="/notifications" variant="subtle" color="gray" size={iconSize}>
 						<IconBell size={18} />
 					</LinkActionIcon>
 				</Indicator>
+				<HeaderSearch key={pathname} />
 				<LinkActionIcon to="/search" variant="subtle" color="gray" size={iconSize} hiddenFrom="md">
 					<IconSearch size={18} />
 				</LinkActionIcon>
-				<Menu>
+				<NewTaskButton />
+				<Menu position="bottom-end">
 					<Menu.Target>
-						<UnstyledButton style={{ flexShrink: 0 }}>
-							<Group gap="xs" wrap="nowrap" mih={34}>
-								<Text fw={500} visibleFrom="sm">
-									<Username username={user.username} />
-								</Text>
-								<Box visibleFrom="sm" display="flex">
-									<IconChevronDown size={16} />
-								</Box>
-								{/* A twin of the search icon beside it: the app has no avatars to show. */}
-								<ActionIcon component="span" variant="subtle" color="gray" size={iconSize} hiddenFrom="sm">
-									<IconUser size={18} />
-								</ActionIcon>
-							</Group>
-						</UnstyledButton>
+						{/* A twin of the search icon beside it: the app has no avatars to show. */}
+						<ActionIcon variant="subtle" color="gray" size={iconSize}>
+							<IconUser size={18} />
+						</ActionIcon>
 					</Menu.Target>
 					<Menu.Dropdown>
-						<Menu.Label hiddenFrom="sm">
+						<Menu.Label>
 							<Username username={user.username} />
 						</Menu.Label>
 						{user.isAdmin && (

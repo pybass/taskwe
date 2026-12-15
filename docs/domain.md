@@ -203,7 +203,8 @@ then the rest, which needs the comments. Within each, the open before the closed
 in the body shows an excerpt of it; one found in a comment shows the comment's excerpt with its author and links to
 the comment on the task page, `/t/42#c3`. The page has tabs for all, open, and closed, and a filter by tags.
 
-The header's search box is on every page, an icon below a tablet's width. A number alone, `42` or `#42`, opens that
+The header's search is an icon on every page. From a tablet's width it opens the search box in the header; on the
+search page the box is open with the text searched. Below that width it opens the search page, which has its own box. A number alone, `42` or `#42`, opens that
 task instead.
 
 ## Backups
@@ -238,7 +239,7 @@ Nothing runs on a schedule: the app makes a backup when asked, and at start befo
 
 ## Pages
 
-The header, on every page: the logo, the search box, New task, and the user menu. The home pages, `/`,
+The header, on every page: the logo, the search, New task, and the user menu. The home pages, `/`,
 `/notifications`, and `/activity`, have a left column: Notifications, hidden while empty, Tasks, Activity, then the
 tags, each with the count of its open tasks the user reads. A tag with none is hidden, unless it is the tag of the
 list shown; the filter button still reaches it. Tasks and a tag keep the tab of the task list open. A task,
