@@ -144,12 +144,12 @@ export class TaskService {
 		);
 	}
 
-	/** The open tasks `username` reads and how many are assigned to them, in all and per tag name; see `TaskCounts`. */
+	/** The open tasks `username` reads, in all and per tag name; see `TaskCounts`. */
 	countOpenTasks(username: string): TaskCounts {
-		const totals = z.object({ open: z.int(), mine: z.int() }).parse(
+		const totals = z.object({ open: z.int() }).parse(
 			this.core.db
 				.query(
-					`SELECT count(*) AS open, count(*) FILTER (WHERE assignee = $username) AS mine
+					`SELECT count(*) AS open
 					FROM tasks WHERE closed_at IS NULL AND tasks.id IN (${READABLE_TASKS})`,
 				)
 				.get({ username }),

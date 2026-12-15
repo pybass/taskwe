@@ -13,7 +13,7 @@ import "./home-menu.css";
  * the icon column, in rows denser than the items above, a list of filters under the pages. A tag shows while it has an
  * open task or is the current item. Notifications shows while something is unread or while it is the page open. On the
  * task list the item of the page's title is current: Tasks with no tag in the filter, else the first tag's, whatever
- * the other filters. Tasks and a tag keep the tab of the task list open, so a tag on Mine shows the user's tasks with it. On a
+ * the other filters. Tasks and a tag keep the tab of the task list open, so a tag on Mine shows the user's tasks with it, or Open when none of them carry it. On a
  * task no item is current.
  *
  * `sheet` is the phone's sheet: Notifications is left to the header's bell there, and the rows are taller for the

@@ -198,7 +198,7 @@ export class Api {
 		return this.core.services.task.listMyTasks(this.ensureAuthenticated(token).username);
 	}
 
-	/** The open tasks the user is a member of, in all and per tag, and how many are assigned to them, `TaskCounts`. Any user may call. */
+	/** The open tasks the user is a member of, in all and per tag, `TaskCounts`. Any user may call. */
 	countOpenTasks(token: string): TaskCounts {
 		return this.core.services.task.countOpenTasks(this.ensureAuthenticated(token).username);
 	}

@@ -27,16 +27,13 @@ export const Route = createFileRoute("/_auth/_home/")({
 	search: { middlewares: [stripSearchParams({ tab: "mine", page: 1, tag: [], sort: "updated" })] },
 	loaderDeps: ({ search }) => search,
 	loader: async ({ context, deps }) => {
-		const counts = await context.load(api.queries.getTaskCounts());
-		await Promise.all([
-			context.load(api.queries.listTasks(apiQuery(deps, shownTab(deps.tab, counts.mine)))),
-			context.load(api.queries.listMyTasks()),
-		]);
+		const mine = myTasks(await context.load(api.queries.listMyTasks()), deps, today());
+		await context.load(api.queries.listTasks(apiQuery(deps, shownTab(deps.tab, mine.length))));
 	},
 	component: TasksPage,
 });
 
-/** The tab the page shows: Mine only while the user has an open task assigned, as its tab is hidden otherwise; then Open. */
+/** The tab the page shows: Mine only while some of the user's open tasks match the filter, as its tab is hidden otherwise; then Open. */
 function shownTab(tab: TaskTab, mine: number): TaskTab {
 	return tab === "mine" && mine === 0 ? "open" : tab;
 }
@@ -58,7 +55,7 @@ function apiQuery({ tab: _, ...search }: TaskListSearch, tab: TaskTab): TaskList
  * due in months does not sit above the undated for good. The cut is on the browser's day, hence the sort is here and
  * not in the API, and the API's order, by due date, holds among the due soon.
  */
-function myTasks(tasks: readonly Task[], query: TaskListQuery, day: string): Task[] {
+function myTasks(tasks: readonly Task[], query: Pick<TaskListQuery, "tag" | "author">, day: string): Task[] {
 	const soonDay = addDays(day, 3);
 	const dueSoon = ({ dueDate }: Task) => dueDate !== null && dueDate <= soonDay;
 	return tasks
@@ -83,12 +80,11 @@ function TasksPage() {
 	// Typed from this route, so `prev` below is this page's search and not every page's.
 	const navigate = Route.useNavigate();
 	const setSearch = (patch: Partial<TaskListQuery>) => navigate({ to: "/", search: (prev) => ({ ...prev, page: 1, ...patch }) });
-	const counts = useSuspenseQuery(api.queries.getTaskCounts()).data;
-	const tab = shownTab(search.tab, counts.mine);
+	const day = today();
+	const mine = myTasks(useSuspenseQuery(api.queries.listMyTasks()).data, search, day);
+	const tab = shownTab(search.tab, mine.length);
 	const query = apiQuery(search, tab);
 	const taskPage = useSuspenseQuery(api.queries.listTasks(query)).data;
-	const day = today();
-	const mine = myTasks(useSuspenseQuery(api.queries.listMyTasks()).data, query, day);
 	const titleTag = search.tag[0];
 	const tasks = tab === "mine" ? mine : taskPage.tasks;
 	const filtered = query.tag.length > 0 || query.author !== undefined || query.assignee !== undefined;
@@ -108,7 +104,7 @@ function TasksPage() {
 					)}
 				</Group>
 				<div className="tasks-page-tabs">
-					<TaskTabs tab={tab} mine={counts.mine > 0 ? mine.length : null} open={taskPage.open} closed={taskPage.closed} />
+					<TaskTabs tab={tab} mine={mine.length} open={taskPage.open} closed={taskPage.closed} />
 				</div>
 				<div className="tasks-page-filter">
 					<TaskFilterButton query={query} mine={tab === "mine"} onChange={setSearch} />
@@ -117,13 +113,7 @@ function TasksPage() {
 			<TaskFilterPlaques query={query} onChange={setSearch} />
 			{tasks.length === 0 ? (
 				<Text c="dimmed" py="md">
-					{filtered
-						? "Nothing matches the filter."
-						: tab === "mine"
-							? "Nothing is assigned to you."
-							: tab === "open"
-								? "Nothing open."
-								: "Nothing closed yet."}
+					{filtered ? "Nothing matches the filter." : tab === "closed" ? "Nothing closed yet." : "Nothing open."}
 				</Text>
 			) : (
 				<div className="task-list">

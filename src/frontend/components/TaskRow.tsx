@@ -14,7 +14,7 @@ import "./task-row.css";
  * One row of a task list, a link to the task, in two lines. The number and the title on one line, the title cut short
  * when long, with a mark when it has a description, and the tags under them as `TagMarks`. Right of the title the
  * checklist's progress, such as 2/3, and the comment count. At the right edge the assignee, not the author, so with the
- * plain icon, "Unassigned" when nobody holds the task, the user too by name; under it the due day, after the repeat icon
+ * plain icon, nothing when nobody holds the task, the user too by name; under it the due day, after the repeat icon
  * for a repeating task. The due day of an open task is red when past and orange today, as everywhere, in the text color
  * within the week, and dimmed after; a closed task's is dimmed. `day` is today. On a phone the number and the title wrap
  * as one text over the whole width, and under them one grey line that never wraps: the assignee, the due day in its
@@ -55,9 +55,7 @@ export function TaskRow({
 				{task.body !== "" && <IconAlignLeft size="0.85em" className="task-row-body" />}
 			</span>
 			{/* The facts in the phone's order of importance; wider, each takes its place in the grid. */}
-			<span className="task-row-people">
-				<Username username={task.assignee} />
-			</span>
+			<span className="task-row-people">{task.assignee !== null && <Username username={task.assignee} />}</span>
 			<Text
 				span
 				inherit

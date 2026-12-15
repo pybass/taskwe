@@ -4,7 +4,3 @@
 	margin-right: 0.05em;
 	color: var(--mantine-color-dimmed);
 }
-/* The filled mark of the person who holds the task. */
-.username-icon[data-assignee] {
-	color: var(--mantine-primary-color-filled);
-}

@@ -293,12 +293,11 @@ export const TaskPage = z.object({ tasks: z.array(Task), open: z.int(), closed: 
 export type TaskPage = z.infer<typeof TaskPage>;
 
 /**
- * The open tasks the caller reads, in all and per tag name the tasks carry, sorted by name, and `mine`, how many of
- * them are assigned to the caller. A name no open task carries is left out.
+ * The open tasks the caller reads, in all and per tag name the tasks carry, sorted by name. A name no open task carries
+ * is left out.
  */
 export const TaskCounts = z.object({
 	open: z.int(),
-	mine: z.int(),
 	tags: z.array(z.object({ name: TagName, open: z.int() })),
 });
 export type TaskCounts = z.infer<typeof TaskCounts>;

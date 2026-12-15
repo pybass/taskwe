@@ -1,8 +1,8 @@
 /* A row of a task list, a link laid out as a grid of two lines: the number with the title, the counts, and the
    assignee on the first; the tags under the title, and the due day under the assignee; an added line under all. The
    counts keep their distance by a margin, the right column by its width. That column is as wide in every row, so the
-   counts end at one line down the list; in `em` of the row's text: the user icon and "Unassigned", wider than "12 days
-   late". A hairline between rows; a late row of Mine is a tinted block instead. */
+   counts end at one line down the list; in `em` of the row's text: the user icon and a name of about ten letters, wider
+   than "12 days late". A hairline between rows; a late row of Mine is a tinted block instead. */
 .task-row {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) auto calc(7.5em + var(--mantine-spacing-xl));
@@ -96,7 +96,7 @@
 }
 /* Below Mantine's `sm` columns would squeeze the title. The number and the title run as one text over the whole width,
    wrapped lines from the left edge; the rest is one line that never wraps, in the markup's order of importance:
-   the assignee, the day, the counts, the tags, which are cut at the edge. An empty day or counts takes no gap. */
+   the assignee, the day, the counts, the tags, which are cut at the edge. A missing assignee, day, or counts takes no gap. */
 @media (max-width: 47.99em) {
 	.task-row {
 		display: flex;
@@ -124,6 +124,7 @@
 		flex-wrap: nowrap;
 		margin-left: 0;
 	}
+	.task-row-people:empty,
 	.task-row-due:empty,
 	.task-row-counts:empty {
 		display: none;

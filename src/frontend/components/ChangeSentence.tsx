@@ -14,7 +14,7 @@ type Part = { key: string; node: ReactNode };
 function assigned(assignee: string): ReactNode {
 	return (
 		<>
-			assigned it to <Username username={assignee} assignee />
+			assigned it to <Username username={assignee} />
 		</>
 	);
 }
@@ -24,7 +24,7 @@ function assigneeChange({ from, to }: { from: string | null; to: string | null }
 	if (from === null) return assigned(to);
 	return (
 		<>
-			reassigned it from <Username username={from} /> to <Username username={to} assignee />
+			reassigned it from <Username username={from} /> to <Username username={to} />
 		</>
 	);
 }

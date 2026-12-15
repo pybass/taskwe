@@ -72,7 +72,7 @@ export function listTags() {
 	});
 }
 
-/** The open and assigned counts, in all and per tag, for the home pages' menu and the Mine tab; every task write invalidates it. */
+/** The open counts, in all and per tag, for the home pages' menu; every task write invalidates it. */
 export function getTaskCounts() {
 	return queryOptions({
 		queryKey: ["tasks", "counts"],

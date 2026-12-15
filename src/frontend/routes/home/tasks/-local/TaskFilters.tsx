@@ -30,9 +30,8 @@ function useUserLabel(): (username: string) => string {
 }
 
 /**
- * Mine, Open, and Closed with their counts as pills, the current one filled. `mine` is null to leave Mine
- * out, while the user has no open task assigned. Each keeps the tags and the author; Mine drops the assignee and the
- * sort, which it fixes.
+ * Mine, Open, and Closed with their counts as pills, the current one filled. Mine is left out while its count is 0.
+ * Each keeps the tags and the author; Mine drops the assignee and the sort, which it fixes.
  */
 export function TaskTabs({
 	tab,
@@ -41,7 +40,7 @@ export function TaskTabs({
 	closed,
 }: {
 	tab: "mine" | "open" | "closed";
-	mine: number | null;
+	mine: number;
 	open: number;
 	closed: number;
 }) {
@@ -49,7 +48,7 @@ export function TaskTabs({
 		{ value: "open", label: "Open", count: open },
 		{ value: "closed", label: "Closed", count: closed },
 	];
-	if (mine !== null) tabs.unshift({ value: "mine", label: "Mine", count: mine });
+	if (mine > 0) tabs.unshift({ value: "mine", label: "Mine", count: mine });
 	return (
 		<span className="task-filters-status">
 			{tabs.map(({ value, label, count }) => (

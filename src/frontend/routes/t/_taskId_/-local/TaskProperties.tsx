@@ -20,14 +20,14 @@ function Property({ label, children }: { label: string; children: ReactNode }) {
 
 /**
  * The sidebar of a task, read-only: every change goes through the update form. Wider than a phone it is a column of
- * labelled rows, the tags in one wrapping line, a member per line, and the author and the times in dimmed lines at the end. On a phone it
- * comes above the body, so it starts as one line of the values that matter to act, each telling what it is by its own
- * mark; a chevron swaps the line for the full rows, which also name what each mark is.
+ * labelled rows, the tags in one wrapping line, a member per line, and the author and the times as rows of their own at
+ * the end. On a phone it comes above the body, so it starts as one line of the values that matter to act, each telling
+ * what it is by its own mark; a chevron swaps the line for the full rows, which also name what each mark is.
  */
 export function TaskProperties({ task }: { task: Task }) {
 	const [expanded, setExpanded] = useState(false);
 	// "Unassigned" is a state worth a glance, so it stays on the short line like a name.
-	const assignee = <Username username={task.assignee} assignee />;
+	const assignee = <Username username={task.assignee} />;
 	const dueDate =
 		task.dueDate === null && task.repeatDays === null ? undefined : (
 			<>
@@ -79,14 +79,15 @@ export function TaskProperties({ task }: { task: Task }) {
 						))}
 				</Stack>
 			</Property>
-			{/* A line per time, in the order they happen; closing is an update, so Closed never comes after Updated. No
-			    status: the title shows it. */}
-			<Stack gap={0} fz="xs" c="dimmed">
-				<span>
-					Created by <Username username={task.author} />, {formatShortDate(task.createdAt)}
-				</span>
-				{task.closedAt !== null && <span>Closed {formatShortDate(task.closedAt)}</span>}
-				<span>Updated {formatShortDate(task.updatedAt)}</span>
+			{/* The author, then a row per time in the order they happen; closing is an update, so Closed never comes after
+			    Updated. No status: the title shows it. */}
+			<Stack gap="xs">
+				<Property label="Author">
+					<Username username={task.author} />
+				</Property>
+				<Property label="Created">{formatShortDate(task.createdAt)}</Property>
+				{task.closedAt !== null && <Property label="Closed">{formatShortDate(task.closedAt)}</Property>}
+				<Property label="Updated">{formatShortDate(task.updatedAt)}</Property>
 			</Stack>
 		</Stack>
 	);
