@@ -1,16 +1,16 @@
-/* A row of a task list, a link laid out as a grid of two lines: the title, the assignee, and the due day on the first,
-   the tags, the counts, and the number under them, and an added line under all. The side columns are as wide in every
-   row, so they line up down the list; in `em` of the row's text: the user icon and "Unassigned", and the widest day,
-   "12 days late". A hairline between rows; a late row of Mine is a tinted block instead. */
+/* A row of a task list, a link laid out as a grid of two lines: the number with the title, the counts, and the
+   assignee on the first; the tags under the title, and the due day under the assignee; an added line under all. The
+   counts keep their distance by a margin, the right column by its width. That column is as wide in every row, so the
+   counts end at one line down the list; in `em` of the row's text: the user icon and "Unassigned", wider than "12 days
+   late". A hairline between rows; a late row of Mine is a tinted block instead. */
 .task-row {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 7.5em 7em;
+	grid-template-columns: minmax(0, 1fr) auto calc(7.5em + var(--mantine-spacing-xl));
 	grid-template-areas:
-		"title people due"
-		"tags counts number"
+		"title counts people"
+		"tags . due"
 		"extra extra extra";
 	align-items: baseline;
-	column-gap: var(--mantine-spacing-xl);
 	row-gap: 0.15em;
 	padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
 	border-bottom: 1px solid var(--mantine-color-default-border);
@@ -35,6 +35,12 @@
 	min-width: 0;
 	font-size: var(--mantine-font-size-md);
 }
+.task-row-number {
+	flex: none;
+	font-size: var(--mantine-font-size-sm);
+	color: var(--mantine-color-dimmed);
+	font-variant-numeric: tabular-nums;
+}
 .task-row-title-text {
 	min-width: 0;
 	overflow: hidden;
@@ -45,10 +51,6 @@
 	flex: none;
 	align-self: center;
 	color: var(--mantine-color-dimmed);
-}
-/* No box of its own wider than a phone: its parts sit in the row's grid. */
-.task-row-facts {
-	display: contents;
 }
 .task-row-tags,
 .task-row-counts {
@@ -64,6 +66,7 @@
 }
 .task-row-counts {
 	grid-area: counts;
+	margin-left: var(--mantine-spacing-xl);
 }
 .task-row-icon {
 	vertical-align: -0.125em;
@@ -71,6 +74,8 @@
 }
 .task-row-people {
 	grid-area: people;
+	justify-self: end;
+	max-width: 100%;
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -86,40 +91,51 @@
 	margin-right: 0.35em;
 	color: var(--mantine-primary-color-filled);
 }
-.task-row-number {
-	grid-area: number;
-	justify-self: end;
-	font-size: var(--mantine-font-size-xs);
-	color: var(--mantine-color-dimmed);
-	font-variant-numeric: tabular-nums;
-}
 .task-row-extra {
 	grid-area: extra;
 }
-/* Below Mantine's `sm` the side columns would squeeze the title: two lines, the title, wrapped, and the day on the
-   first, and the facts in one grey line under them, the number first, that wraps by whole parts. */
+/* Below Mantine's `sm` columns would squeeze the title. The number and the title run as one text over the whole width,
+   wrapped lines from the left edge; the rest is one line that never wraps, in the markup's order of importance:
+   the assignee, the day, the counts, the tags, which are cut at the edge. An empty day or counts takes no gap. */
 @media (max-width: 47.99em) {
 	.task-row {
-		grid-template-columns: minmax(0, 1fr) auto;
-		grid-template-areas:
-			"title due"
-			"facts facts"
-			"extra extra";
+		display: flex;
+		flex-wrap: wrap;
+		column-gap: var(--mantine-spacing-md);
+	}
+	.task-row-title {
+		display: block;
+		flex-basis: 100%;
+	}
+	.task-row-number {
+		margin-right: 0.4em;
 	}
 	.task-row-title-text {
 		white-space: normal;
 	}
-	.task-row-facts {
-		grid-area: facts;
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.25em var(--mantine-spacing-sm);
-		font-size: var(--mantine-font-size-xs);
+	.task-row-body {
+		margin-left: 0.4em;
+		vertical-align: -0.1em;
+	}
+	.task-row-people {
 		color: var(--mantine-color-dimmed);
 	}
-	.task-row-tags,
 	.task-row-counts {
-		display: contents;
+		flex-wrap: nowrap;
+		margin-left: 0;
+	}
+	.task-row-due:empty,
+	.task-row-counts:empty {
+		display: none;
+	}
+	.task-row-tags {
+		flex: 1 1 0;
+		flex-wrap: nowrap;
+		min-width: 0;
+		overflow: hidden;
+		white-space: nowrap;
+	}
+	.task-row-extra {
+		flex-basis: 100%;
 	}
 }
