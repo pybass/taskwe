@@ -162,12 +162,41 @@ const v1: Migration = (db) => {
 	`);
 };
 
+// Schema v2: the chat with the AI agent and the drafts of new tasks; explained in schema.sql.
+const v2: Migration = (db) => {
+	db.run(`
+		CREATE TABLE chat_messages (
+			id          INTEGER PRIMARY KEY AUTOINCREMENT,
+			username    TEXT    NOT NULL REFERENCES users (username),
+			text        TEXT    NOT NULL,
+			created_at  TEXT    NOT NULL,
+			answer      TEXT,
+			error       TEXT,
+			answered_at TEXT,
+			CHECK (answer IS NULL OR error IS NULL),
+			CHECK ((answered_at IS NULL) = (answer IS NULL AND error IS NULL))
+		) STRICT;
+
+		CREATE INDEX chat_messages_username ON chat_messages (username, id);
+
+		CREATE TABLE drafts (
+			id         INTEGER PRIMARY KEY AUTOINCREMENT,
+			author     TEXT    NOT NULL REFERENCES users (username),
+			data       TEXT    NOT NULL CHECK (json_valid(data) AND json_type(data) = 'object'),
+			created_at TEXT    NOT NULL,
+			updated_at TEXT    NOT NULL
+		) STRICT;
+
+		CREATE INDEX drafts_author ON drafts (author, id);
+	`);
+};
+
 /**
  * Applied in order by db.ts to a database behind the latest version: `MIGRATIONS[i]` brings it to version `i + 1`,
  * and each one commits together with its version bump. A new database runs schema.sql instead and starts at
  * `SCHEMA_VERSION`. A schema change is a new migration appended here and the same change in schema.sql.
  */
-export const MIGRATIONS: readonly Migration[] = [v1];
+export const MIGRATIONS: readonly Migration[] = [v1, v2];
 
 /** The schema version this build makes and reads: the `PRAGMA user_version` of a current database. */
 export const SCHEMA_VERSION = MIGRATIONS.length;

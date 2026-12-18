@@ -14,9 +14,10 @@ import {
 import { useForm } from "@mantine/form";
 import { IconCalendar, IconCheck, IconListCheck, IconLock, IconRepeat, IconTag, IconUser, IconUsers } from "@tabler/icons-react";
 import { type Ref, useState } from "react";
+import type { DraftFields } from "#shared/draft.ts";
 import { canBeAssignee, NewTask, RepeatDays, type TaskMember } from "#shared/task.ts";
 import { api } from "@/api/index.ts";
-import { type ChecklistDraftItem, ChecklistEditor, checklistTexts } from "@/components/ChecklistEditor.tsx";
+import { type ChecklistDraftItem, ChecklistEditor, checklistDraft, checklistTexts } from "@/components/ChecklistEditor.tsx";
 import { DueDateFields, type DueDateValue } from "@/components/DueDateEditor.tsx";
 import { ErrorMessage } from "@/components/ErrorMessage.tsx";
 import { NotifyUsersPicker } from "@/components/NotifyUsersPicker.tsx";
@@ -29,8 +30,10 @@ import { formatDueDay, formatRepeat } from "@/utils/format.ts";
 import "./new-task-form.css";
 
 type Props = {
-	/** The tags the form starts with, names of the tag list. */
+	/** The tags the form starts with, names of the tag list; a draft's tags replace them. */
 	initialTags: string[];
+	/** A draft of the chat the form starts from: every field, its people ticked for a notification. */
+	draft?: DraftFields;
 	pending: boolean;
 	error: Error | null;
 	onSubmit: (input: NewTask) => void;
@@ -60,26 +63,41 @@ function dueLabel(day: string | null, repeatDays: number | null): string {
  * a viewer is promoted. People added get `editor` until picked otherwise, and a new assignee or a person added is
  * ticked for a notification. A change of the members that demotes or drops the assignee clears it. Cmd or Ctrl+Enter
  * sends the form from any field. The page owns the write: it gets the values and does the navigation and the toast.
+ * A draft fills every field once; its assignee and its people come ticked, as if picked here, and a tag the tag list
+ * no longer has is dropped.
  */
-export function NewTaskForm({ initialTags, pending, error, onSubmit }: Props) {
+export function NewTaskForm({ initialTags, draft, pending, error, onSubmit }: Props) {
 	const users = api.cache.useUsers();
 	const currentUser = api.cache.useCurrentUser();
 	const tagList = api.cache.useTags();
 	const form = useForm({
 		mode: "uncontrolled",
-		initialValues: { title: "", body: "" },
+		initialValues: { title: draft?.title ?? "", body: draft?.body ?? "" },
 		validate: zodResolver(NewTask.pick({ title: true, body: true })),
 	});
-	const [assignee, setAssignee] = useState<string | null>(currentUser.username);
-	const [tags, setTags] = useState(initialTags);
-	const [checklistShown, setChecklistShown] = useState(false);
-	const [checklist, setChecklist] = useState<ChecklistDraftItem[]>([]);
-	const [members, setMembers] = useState<TaskMember[]>([{ username: currentUser.username, role: "manager" }]);
-	const [dueDate, setDueDate] = useState<DueDateValue>({ dueDate: null, invalidDay: false, repeatDays: null });
+	const [assignee, setAssignee] = useState<string | null>(draft === undefined ? currentUser.username : draft.assignee);
+	const [tags, setTags] = useState(
+		draft === undefined ? initialTags : draft.tags.filter((name) => tagList.some((tag) => tag.name === name)),
+	);
+	const [checklistShown, setChecklistShown] = useState((draft?.checklist.length ?? 0) > 0);
+	const [checklist, setChecklist] = useState<ChecklistDraftItem[]>(() => checklistDraft(draft?.checklist ?? []));
+	const [members, setMembers] = useState<TaskMember[]>([
+		{ username: currentUser.username, role: "manager" },
+		...(draft?.members.filter((member) => member.username !== currentUser.username) ?? []),
+	]);
+	const [dueDate, setDueDate] = useState<DueDateValue>({
+		dueDate: draft?.dueDate ?? null,
+		invalidDay: false,
+		repeatDays: draft?.repeatDays ?? null,
+	});
 	const [dueOpened, setDueOpened] = useState(false);
 	const [dueDateError, setDueDateError] = useState<string | undefined>(undefined);
 	// Picking an assignee or adding a person ticks them; the user may untick. Never the user: the picker does not show them.
-	const [notify, setNotify] = useState<string[]>([]);
+	const [notify, setNotify] = useState<string[]>(() =>
+		[...new Set([draft?.assignee ?? null, ...(draft?.members.map((member) => member.username) ?? [])])].filter(
+			(username): username is string => username !== null && username !== currentUser.username,
+		),
+	);
 	const tick = (username: string) => {
 		if (username !== currentUser.username)
 			setNotify((usernames) => (usernames.includes(username) ? usernames : [...usernames, username]));

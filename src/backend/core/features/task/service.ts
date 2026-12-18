@@ -173,16 +173,25 @@ export class TaskService {
 		return TaskRow.parse(row);
 	}
 
-	/** Create a task; `author` is its author and a manager of it. The rules are on `Api.createTask`. */
-	createTask(author: string, input: NewTask): Task {
+	/**
+	 * The members of a new task by `author`, the author a manager among them, after the checks of `Api.createTask` that
+	 * do not involve `notify`; a draft is checked with it too.
+	 */
+	checkNewTask(author: string, input: Omit<NewTask, "notify" | "draftId">): TaskMember[] {
 		const members = normalizeMembers([
 			...input.members.filter((member) => member.username !== author),
 			{ username: author, role: "manager" },
 		]);
 		this.assertUsersExist(members);
 		assertAssignee(members, input.assignee);
-		assertNotifyUsers(members, author, input.notify);
 		this.assertTagsKnown(input.tags);
+		return members;
+	}
+
+	/** Create a task; `author` is its author and a manager of it. The rules are on `Api.createTask`. */
+	createTask(author: string, input: NewTask): Task {
+		const members = this.checkNewTask(author, input);
+		assertNotifyUsers(members, author, input.notify);
 		const tags = normalizeTags(input.tags);
 		const data: z.infer<typeof TaskCreatedData> = {
 			title: input.title,
@@ -217,6 +226,7 @@ export class TaskService {
 				taskId,
 				input.checklist.map((text) => ({ text, checked: false })),
 			);
+			if (input.draftId !== undefined) this.core.services.draft.removeDraft(author, input.draftId);
 			const event: NewTaskEvent = { kind: "task.created", taskId, actor: author, data, createdAt: now };
 			this.core.services.notification.recordNotifications(this.core.services.event.recordEvent(event), input.notify);
 			return event;

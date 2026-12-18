@@ -1,5 +1,5 @@
 import { Badge } from "@mantine/core";
-import { IconActivity, IconBell, IconList } from "@tabler/icons-react";
+import { IconActivity, IconBell, IconList, IconMessageCircle } from "@tabler/icons-react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useLocation, useSearch } from "@tanstack/react-router";
 import { api } from "@/api/index.ts";
@@ -8,7 +8,7 @@ import { TagMark } from "@/components/TagMarks.tsx";
 import "./home-menu.css";
 
 /**
- * The menu of the home pages: Notifications, Tasks, and Activity, then the tags of the tag list in its order with the
+ * The menu of the home pages: Notifications, Tasks, Activity, and Chat, then the tags of the tag list in its order with the
  * open tasks the user reads that carry each, then the version at the bottom. Each tag is a `TagMark` from the start of
  * the icon column, in rows denser than the items above, a list of filters under the pages. A tag shows while it has an
  * open task or is the current item. Notifications shows while something is unread or while it is the page open. On the
@@ -67,6 +67,10 @@ export function HomeMenu({ sheet = false, onNavigate }: { sheet?: boolean; onNav
 			<Link to="/activity" className="home-menu-item" data-current={current(pathname === "/activity")} onClick={onNavigate}>
 				<IconActivity size={18} />
 				<span className="home-menu-label">Activity</span>
+			</Link>
+			<Link to="/chat" className="home-menu-item" data-current={current(pathname === "/chat")} onClick={onNavigate}>
+				<IconMessageCircle size={18} />
+				<span className="home-menu-label">Chat</span>
 			</Link>
 			{menuTags.length > 0 && <div className="home-menu-heading">Tags</div>}
 			{menuTags.map((tag) => (

@@ -1,5 +1,6 @@
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Backup, type BackupRename, type BackupUpload } from "#shared/backup.ts";
+import { Chat, type NewChatMessage } from "#shared/chat.ts";
 import type { MarkTaskRead } from "#shared/notification.ts";
 import type { PushDevice } from "#shared/push.ts";
 import { type NewTag, Tag, type TagPatch } from "#shared/tag.ts";
@@ -112,11 +113,19 @@ export function useDeleteTag() {
 	});
 }
 
+/**
+ * A task made from a draft deletes the draft, so the chat goes stale too: only the chat itself, since the draft's own
+ * query is still observed by the form, and its refetch would fail.
+ */
 export function useCreateTask() {
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: async (input: NewTask): Promise<Task> => Task.parse(await httpClient.post("/api/tasks", input)),
-		onSuccess: () => invalidateTaskQueries(queryClient),
+		onSuccess: (_task, input) =>
+			Promise.all([
+				invalidateTaskQueries(queryClient),
+				input.draftId === undefined ? undefined : queryClient.invalidateQueries({ queryKey: ["chat"], exact: true }),
+			]),
 	});
 }
 
@@ -185,6 +194,33 @@ export function useSetPushEnabled(vapidPublicKey: string) {
 			if (result !== "granted") throw new Error("Notifications are blocked for this app in the browser's settings.");
 			await httpClient.put("/api/push/subscription", await subscribeToPush(vapidPublicKey));
 		},
+	});
+}
+
+/** Sends a message to the user's agent; the answer is the chat with the message in it, pending or failed at once. */
+export function useSendChatMessage() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (input: NewChatMessage): Promise<Chat> => Chat.parse(await httpClient.post("/api/chat/messages", input)),
+		onSuccess: (chat) => queryClient.setQueryData(["chat"], chat),
+	});
+}
+
+/** Stops the answer the user awaits; aiwe ends it as failed in seconds, which the polled chat shows. */
+export function useStopChatAnswer() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (): Promise<Chat> => Chat.parse(await httpClient.post("/api/chat/stop")),
+		onSuccess: (chat) => queryClient.setQueryData(["chat"], chat),
+	});
+}
+
+/** Deletes a draft of the user. Only the chat goes stale: the form that shows the draft leaves it. */
+export function useDeleteDraft() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (draftId: number) => httpClient.delete(`/api/drafts/${draftId}`),
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["chat"], exact: true }),
 	});
 }
 

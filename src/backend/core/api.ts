@@ -1,6 +1,8 @@
 // Reference file: the contract of every operation, for a web route, a CLI, or a script that acts for a user.
 
 import type { Backup, SchemaDifferences } from "#shared/backup.ts";
+import type { Chat, NewChatMessage } from "#shared/chat.ts";
+import type { Draft, DraftFields } from "#shared/draft.ts";
 import type { ActivityEntry, AdminEvent, TaskEvent } from "#shared/event.ts";
 import type { UnreadCount } from "#shared/notification.ts";
 import type { PushConfig, PushDevice } from "#shared/push.ts";
@@ -24,8 +26,8 @@ import { schemaDifferences } from "./db/structure.ts";
 import { ForbiddenError, InvalidOperationError, NotFoundError, UnauthorizedError } from "./errors.ts";
 
 /**
- * The checked door into Core. Every method but `login`, `logout`, `getSetupState`, and `setup` takes the session token
- * that `login` or `setup` returned, resolves the user behind it, checks who may act, and delegates to a service. Core trusts its caller; Api
+ * The checked door into Core. Every method but `login`, `logout`, `getSetupState`, `setup`, and those of the agent takes
+ * the session token that `login` or `setup` returned, resolves the user behind it, checks who may act, and delegates to a service. Core trusts its caller; Api
  * trusts nobody. The access rules are stated on each method and checked by the private methods at the end; they live
  * here and nowhere else.
  *
@@ -44,8 +46,10 @@ import { ForbiddenError, InvalidOperationError, NotFoundError, UnauthorizedError
  *   as actor, `Event` in event.ts, which says what each kind records and lists the writes that record none. A user
  *   changes a task only through `createTask` and `updateTask`: each moves the task's `updatedAt` to the write's time,
  *   and records an unread notification for each user the body's `notify` names, then sends each of them a push per
- *   subscribed device, push.ts, without waiting for it. No other write notifies anyone. Every method is synchronous
- *   and returns the record as it is after the write.
+ *   subscribed device, push.ts, without waiting for it. No other write notifies anyone. Every method returns the
+ *   record as it is after the write. Every method is synchronous but those of the chat that call aiwe.
+ * - The methods of the agent take the short token the chat gave the agent of a user with a message, not a session:
+ *   the agent acts as that user, and only on the drafts and the reads listed there.
  */
 export class Api {
 	constructor(private readonly core: Core) {}
@@ -226,6 +230,8 @@ export class Api {
 	 * defaults of `NewTask` (task.ts). InvalidOperationError for an unknown user, an assignee who is not an editor or a
 	 * manager of the new task, or a tag name the tag list does not have. `notify` names who gets an unread notification
 	 * of this write: members of the task, never the user, else InvalidOperationError; the server adds nobody.
+	 * `draftId` names the user's draft the task comes from, draft.ts: the write deletes it, and a draft that is gone, or
+	 * is another user's, changes nothing.
 	 */
 	createTask(token: string, input: NewTask): Task {
 		return this.core.services.task.createTask(this.ensureAuthenticated(token).username, input);
@@ -442,6 +448,103 @@ export class Api {
 	removePushSubscription(token: string): void {
 		this.ensureAuthenticated(token);
 		this.core.services.session.removePushSubscription(token);
+	}
+
+	// --- Chat ---
+	// Each user has one chat with their AI agent, which aiwe runs: only the user sees it. The agent makes drafts of new
+	// tasks; the user turns a draft into a task with `createTask`. The chat and the drafts write no events.
+
+	/**
+	 * The user's chat, `Chat` in chat.ts. Any user may call. When an answer is awaited, aiwe is asked for it first, and
+	 * an answer that has ended is recorded: done, or failed with the reason. aiwe unreachable fails the answer.
+	 */
+	async getChat(token: string): Promise<Chat> {
+		const user = this.ensureAuthenticated(token);
+		await this.core.services.chat.refreshAnswer(user.username);
+		return this.core.services.chat.getChat(user.username);
+	}
+
+	/**
+	 * Send a message to the user's agent, with the last messages and the drafts, and a token the agent calls the methods
+	 * of the agent with, which ends when the chat learns that the answer ended, and after 5 minutes at the latest. Any
+	 * user may call. The answer comes later, read with `getChat`. A message aiwe does not take, as when aiwe is down, not
+	 * set up, or has no agent for the user, is recorded at once as failed with the reason; nothing is sent again by
+	 * itself. One message at a time: a message while an answer is awaited is an InvalidOperationError. Only the newest 50
+	 * messages are kept.
+	 */
+	async sendChatMessage(token: string, input: NewChatMessage): Promise<Chat> {
+		const user = this.ensureAuthenticated(token);
+		await this.core.services.chat.sendMessage(user.username, input);
+		return this.core.services.chat.getChat(user.username);
+	}
+
+	/**
+	 * Stop the answer the user awaits, if any. Any user may call. The token of the agent ends at once; aiwe ends the
+	 * answer as failed in seconds, and `getChat` shows it then. Nothing is undone: a draft already made stays.
+	 */
+	async stopChatAnswer(token: string): Promise<Chat> {
+		const user = this.ensureAuthenticated(token);
+		await this.core.services.chat.stopAnswer(user.username);
+		return this.core.services.chat.getChat(user.username);
+	}
+
+	/** The user's draft `draftId`, for the new task form. Its author only: another's is a NotFoundError, as a missing one. */
+	getDraft(token: string, draftId: number): Draft {
+		return this.core.services.draft.getDraft(this.ensureAuthenticated(token).username, draftId);
+	}
+
+	/** Delete the user's draft `draftId`. Its author only: another's is a NotFoundError, as a missing one. */
+	deleteDraft(token: string, draftId: number): void {
+		this.core.services.draft.deleteDraft(this.ensureAuthenticated(token).username, draftId);
+	}
+
+	// --- The agent ---
+	// Called by the agent of a user over MCP, with the token `sendChatMessage` gave it: the agent acts as that user. A
+	// token that ended is an UnauthorizedError.
+
+	/** The user the agent acts for. */
+	getAgentUser(agentToken: string): User {
+		const username = this.core.services.chat.getAgentUsername(agentToken);
+		if (username === null) throw new UnauthorizedError("The token of the agent has ended");
+		return this.core.services.user.getUser(username);
+	}
+
+	/** Every username, sorted: the people a draft may name. */
+	agentListUsers(agentToken: string): string[] {
+		this.getAgentUser(agentToken);
+		return this.core.services.user.listUsers().map((user) => user.username);
+	}
+
+	/** Every tag name, in the order of the tag list: the only tags a draft may carry. */
+	agentListTags(agentToken: string): string[] {
+		this.getAgentUser(agentToken);
+		return this.core.services.tag.listTags().map((tag) => tag.name);
+	}
+
+	/** The user's drafts, newest first. */
+	agentListDrafts(agentToken: string): Draft[] {
+		return this.core.services.draft.listDrafts(this.getAgentUser(agentToken).username);
+	}
+
+	/**
+	 * A new draft of the user. InvalidOperationError as `createTask` for an unknown user, an assignee who is not an
+	 * editor or a manager, and a tag the tag list lacks.
+	 */
+	agentCreateDraft(agentToken: string, fields: DraftFields): Draft {
+		return this.core.services.draft.createDraft(this.getAgentUser(agentToken).username, fields);
+	}
+
+	/**
+	 * Replace every field of the user's draft `draftId`, checked as `agentCreateDraft`. Another's draft is a
+	 * NotFoundError, as a missing one.
+	 */
+	agentUpdateDraft(agentToken: string, draftId: number, fields: DraftFields): Draft {
+		return this.core.services.draft.updateDraft(this.getAgentUser(agentToken).username, draftId, fields);
+	}
+
+	/** Delete the user's draft `draftId`. Another's draft is a NotFoundError, as a missing one. */
+	agentDeleteDraft(agentToken: string, draftId: number): void {
+		this.core.services.draft.deleteDraft(this.getAgentUser(agentToken).username, draftId);
 	}
 
 	// --- Access rules ---

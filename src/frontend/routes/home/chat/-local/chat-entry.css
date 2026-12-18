@@ -1,0 +1,7 @@
+/* The user's own text: at the right, narrower than the answers, with its new lines kept. */
+.chat-entry-text {
+	align-self: flex-end;
+	max-width: 85%;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}

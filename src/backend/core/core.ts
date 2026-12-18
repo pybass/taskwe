@@ -6,7 +6,9 @@ import { migrate, openDatabase, readSchemaVersion } from "./db/db.ts";
 import { SCHEMA_VERSION } from "./db/migrations.ts";
 import { InvalidOperationError } from "./errors.ts";
 import { BackupService } from "./features/backup/service.ts";
+import { type AiweConfig, ChatService } from "./features/chat/service.ts";
 import { CommentService } from "./features/comment/service.ts";
+import { DraftService } from "./features/draft/service.ts";
 import { EventService } from "./features/event/service.ts";
 import { NotificationService } from "./features/notification/service.ts";
 import { PushService } from "./features/push/service.ts";
@@ -28,6 +30,8 @@ type Services = {
 	readonly notification: NotificationService;
 	readonly push: PushService;
 	readonly backup: BackupService;
+	readonly chat: ChatService;
+	readonly draft: DraftService;
 };
 
 /** A container, not a layer: it owns the storage and the feature services over it. Clients call `core.services.<feature>`. */
@@ -39,11 +43,14 @@ export class Core {
 	readonly dataPath: string | null;
 	/** Where the app is served, `https://tasks.example.com`: the contact a push service gets with every push. */
 	readonly siteUrl: string;
+	/** Where aiwe runs the agents of the chat; null when the admin has not connected it, and every message fails. */
+	readonly aiwe: AiweConfig | null;
 
 	/** `dataPath` is a folder, created when missing, or `:memory:` for a database that lives only in the process. */
-	constructor(dataPath: string, siteUrl = "https://localhost") {
+	constructor(dataPath: string, siteUrl = "https://localhost", aiwe: AiweConfig | null = null) {
 		this.dataPath = dataPath === ":memory:" ? null : dataPath;
 		this.siteUrl = siteUrl;
+		this.aiwe = aiwe;
 		this.db = openDatabase(this.dataPath === null ? ":memory:" : join(this.dataPath, "taskwe.db"));
 		// Services store core and use it lazily; none may touch the database or core.services in its constructor.
 		this.services = {
@@ -57,6 +64,8 @@ export class Core {
 			notification: new NotificationService(this),
 			push: new PushService(this),
 			backup: new BackupService(this),
+			chat: new ChatService(this),
+			draft: new DraftService(this),
 		};
 		this.migrateDatabase();
 		this.updateCaches();
@@ -84,7 +93,7 @@ export class Core {
 	 * Replace `taskwe.db` with a copy of the file at `source` and reopen it: the copy is made first, so a failed copy
 	 * leaves the connection and the file as they were; then the connection is closed, the copy is renamed over the live
 	 * file in one step, the migrations and the caches run as at start, and every session of the file is deleted, so
-	 * everyone logs in again. The id counters end at the higher of the two databases': an older backup would otherwise
+	 * everyone logs in again; every token of an agent of the chat ends too. The id counters end at the higher of the two databases': an older backup would otherwise
 	 * give new rows the ids of rows written since, and a task id lives on in links and mentions. `record` writes the
 	 * restore's event in the same transaction, after the counters, so its id repeats no id of the replaced file. The
 	 * caller checks the file first, see `BackupService.restoreBackup`. InvalidOperationError for `:memory:`.
@@ -97,6 +106,7 @@ export class Core {
 			.array(z.object({ name: z.string(), seq: z.int() }))
 			.parse(this.db.query("SELECT name, seq FROM sqlite_sequence").all());
 		this.db.close();
+		this.services.chat.revokeAllAgentTokens();
 		renameSync(`${dbPath}.new`, dbPath);
 		this.db = openDatabase(dbPath);
 		this.migrateDatabase();

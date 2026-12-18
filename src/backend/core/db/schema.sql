@@ -11,8 +11,8 @@
 -- Keys: a user is its username and a tag its name. `id` is unique over the whole table, `number` only within its
 -- parent: a comment is its task and its number. A column that points at a user is named by the role it holds,
 -- `author`, `assignee`, `actor`, else `username`. Every table that belongs to a task starts with `task_`.
--- A list that belongs to a row is a child table, never a JSON column: a read packs it with json_group_array. The one
--- JSON column is events.data, a document of varying shape that nothing filters on.
+-- A list that belongs to a row is a child table, never a JSON column: a read packs it with json_group_array. The JSON
+-- columns are events.data and drafts.data, documents that nothing filters on.
 -- AUTOINCREMENT on the ids of tasks and events: an id is never reused after a delete. A restore keeps the counters at
 -- the higher of the two databases' (Core.replaceDatabase), so a task id in a link never names a second task.
 
@@ -176,6 +176,37 @@ CREATE TABLE push_keys (
 	public_key  TEXT    NOT NULL,                   -- the uncompressed P-256 point, base64url
 	private_key TEXT    NOT NULL                    -- the private scalar, base64url; never leaves core
 ) STRICT;
+
+-- One message of a user to their AI agent and the answer to it; see chat.ts. Only the newest messages of a user are
+-- kept: the chat service deletes the older ones on each send. A message has no answer and no error while the agent
+-- writes; then exactly one of them is set, with the time. Writes no event.
+CREATE TABLE chat_messages (
+	id          INTEGER PRIMARY KEY AUTOINCREMENT,
+	username    TEXT    NOT NULL REFERENCES users (username),
+	text        TEXT    NOT NULL,
+	created_at  TEXT    NOT NULL,
+	answer      TEXT,                                      -- the answer of the agent, markdown
+	error       TEXT,                                      -- why the answer failed, in words for the user
+	answered_at TEXT,                                      -- when the answer or the error came
+	CHECK (answer IS NULL OR error IS NULL),
+	CHECK ((answered_at IS NULL) = (answer IS NULL AND error IS NULL))
+) STRICT;
+
+-- The chat of a user, newest first, and the one message whose answer is awaited.
+CREATE INDEX chat_messages_username ON chat_messages (username, id);
+
+-- A draft of a new task, written by the agent of the chat; see draft.ts. Deleted when it becomes a task or by its
+-- author or the agent. Writes no event.
+CREATE TABLE drafts (
+	id         INTEGER PRIMARY KEY AUTOINCREMENT,
+	author     TEXT    NOT NULL REFERENCES users (username),
+	data       TEXT    NOT NULL CHECK (json_valid(data) AND json_type(data) = 'object'), -- `DraftFields` in draft.ts
+	created_at TEXT    NOT NULL,
+	updated_at TEXT    NOT NULL
+) STRICT;
+
+-- The drafts of a user.
+CREATE INDEX drafts_author ON drafts (author, id);
 
 -- Full-text search over the current text of the tasks and their comments; see the search service. Two FTS5 indexes
 -- over the rows themselves (external content), so the text is not stored twice: `task_search` over the title and the

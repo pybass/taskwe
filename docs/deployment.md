@@ -10,6 +10,7 @@ home is closed to the host's other users. The files of the app:
 | `/home/taskwe/taskwe/`               | The data: `taskwe.db` and `backups/`.          |
 | `/etc/systemd/system/taskwe.service` | The service unit.                              |
 | `/etc/caddy/sites/taskwe.caddy`      | The vhost. Caddy cannot read the closed home.  |
+| `/home/taskwe/taskwe.env`            | The settings of the chat, written by hand.     |
 
 The host may serve other apps on the same Caddy, each with its own file in `/etc/caddy/sites/`.
 
@@ -92,6 +93,7 @@ User=taskwe
 Environment=DATA_PATH=/home/taskwe/taskwe
 Environment=PORT=3000
 Environment=SITE_URL=https://tasks.example.com
+EnvironmentFile=-/home/taskwe/taskwe.env
 ExecStart=/home/taskwe/.local/bin/taskwe
 Restart=on-failure
 
@@ -99,12 +101,27 @@ Restart=on-failure
 WantedBy=multi-user.target
 ```
 
-`DATA_PATH`, `HOST`, `PORT`, and `SITE_URL` are the only settings. `DATA_PATH` is the folder of the app's files, created
+`DATA_PATH`, `HOST`, `PORT`, and `SITE_URL` are set in the unit, which the deploy writes anew each time. `DATA_PATH` is the folder of the app's files, created
 when missing: `taskwe.db` and `backups/`. `HOST` is the address to listen on; the unit leaves it at its default,
 `127.0.0.1`, and a container sets `0.0.0.0`. `PORT` is the one given at the first deploy. `SITE_URL` is the site's address,
 which every push to a phone names as the sender's contact, as Web Push requires; when it starts with `https:`, the
 session cookie gets the `Secure` flag, since the app itself sees only Caddy's plain HTTP. The first start creates an
 empty database, with no user.
+
+The chat with the AI agent needs two more settings, `AIWE_URL` and `AIWE_TOKEN`; see the README. They go in
+`/home/taskwe/taskwe.env`, which the deploy never touches, and not in the unit: every user of the host can read a unit,
+and the token must stay secret. Without the file the app runs and every message of the chat fails.
+
+Make a token with `openssl rand -hex 32`, then write it with the address of aiwe:
+
+```sh
+ssh host 'printf "AIWE_URL=http://127.0.0.1:8000\nAIWE_TOKEN=<the token>\n" > /home/taskwe/taskwe.env && chmod 600 /home/taskwe/taskwe.env && systemctl restart taskwe'
+```
+
+Then write the same token in the `config.toml` of aiwe.
+
+Caddy passes every path to the app, so `/mcp`, where the agent of the chat calls taskwe, is reachable from outside
+too. Only the short token of an agent opens it.
 
 Version 0.4 starts on an empty data folder: its schema starts again at v1, and it neither migrates nor restores a
 database or a backup of 0.3 or older. The 0.2 files are v1 too: the page refuses to restore one, since its schema

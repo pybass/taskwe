@@ -113,6 +113,7 @@ User=${SERVICE_USER}
 Environment=DATA_PATH=${DATA_DIR}
 Environment=PORT=${port}
 Environment=SITE_URL=https://${domain}
+EnvironmentFile=-${HOME_DIR}/taskwe.env
 ExecStart=${BIN_DIR}/taskwe
 Restart=on-failure
 

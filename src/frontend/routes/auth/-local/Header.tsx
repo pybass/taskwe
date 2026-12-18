@@ -51,7 +51,8 @@ function HeaderSearch() {
 /**
  * The primary action of the app, on every page. On the task list the form presets the tags the list is filtered by.
  * From `sm` a filled button in the header. Below `sm` the header has no room for it, so it is a filled round button
- * floating in the bottom right corner, in reach of the thumb; the new task page itself has none there.
+ * floating in the bottom right corner, in reach of the thumb; the new task page itself has none there, nor the chat,
+ * whose Send it would cover.
  */
 function NewTaskButton() {
 	const pathname = useLocation({ select: (location) => location.pathname });
@@ -69,7 +70,7 @@ function NewTaskButton() {
 			>
 				New task
 			</LinkButton>
-			{pathname !== "/t/new" && (
+			{pathname !== "/t/new" && pathname !== "/chat" && (
 				// 56px: the size a phone's floating action button has everywhere else.
 				<LinkActionIcon to="/t/new" search={search} radius="xl" size={56} hiddenFrom="sm" className="header-fab">
 					<IconPlus size={26} stroke={2.5} />

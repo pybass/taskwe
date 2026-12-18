@@ -31,11 +31,13 @@ test("a new database gets the latest schema with foreign keys on", () => {
 	const tables = core.db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
 	// A search index is an FTS5 table with four shadow tables of its own.
 	expect(tables.values().flat()).toEqual([
+		"chat_messages",
 		"comment_search",
 		"comment_search_config",
 		"comment_search_data",
 		"comment_search_docsize",
 		"comment_search_idx",
+		"drafts",
 		"events",
 		"notifications",
 		"push_keys",

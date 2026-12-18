@@ -173,6 +173,8 @@ export const NewTask = z.object({
 	repeatDays: RepeatDays.nullable().default(null),
 	checklist: ChecklistItemTexts.default([]), // the items in order, all unchecked
 	notify: NotifyUsers,
+	// The caller's draft the task comes from, draft.ts: deleted in the same write. One that is gone changes nothing.
+	draftId: Id.optional(),
 });
 export type NewTask = z.infer<typeof NewTask>;
 

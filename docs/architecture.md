@@ -60,6 +60,11 @@ and never awaited. A failed push is logged, since the write is done and nobody w
 `SITE_URL` for it, the contact every push names; the web layer reads the same variable to decide whether the session
 cookie is `Secure`.
 
+**aiwe.** The chat service, `core/features/chat/service.ts`, is the one client of aiwe, which runs the AI agent of the
+chat: it sends a message, asks for the answer, and stops it, over the API of aiwe with `AIWE_URL` and `AIWE_TOKEN`, which
+`Core` takes. So the methods of the chat in `Api` are async. It gives the agent a short token per message, kept in
+memory: a restart ends them. Nothing polls in the background: the page asks for the chat, and the chat asks aiwe.
+
 **Api.** `core/api.ts` is the checked door into `Core`, for any client that acts for a user. Every method takes the
 session token, resolves the user through the `session` service, checks the role in the task or the admin flag, and
 then calls the services. Every access rule is stated and checked there, with one exception: the login lockout, 5
@@ -72,7 +77,10 @@ stderr is the journal, see [deployment.md](deployment.md).
 
 **Clients.** A client calls `Api` in-process and renders the result. `src/backend/web/` is the one client today: a
 `Bun.serve` server whose routes parse the params and the body with a shared schema, call one `Api` method, and
-return JSON. No other rule lives there. A CLI would be another client, at the cost of an adapter and nothing more.
+return JSON. No other rule lives there. A CLI would be another client, at the cost of an adapter and nothing more. The MCP server the agent of the chat calls,
+`/mcp` in `web/routes/mcp.ts`, is such a client: it takes the short token of the agent instead of a session, and each
+tool calls one method of the agent in `Api`. The tool names appear in the instructions the chat service writes for the
+agent.
 
 `main.ts` wires it: `new Api(new Core(DATA_PATH))`, then the server. `DATA_PATH` is the one folder of the app's files:
 `taskwe.db` and `backups/`. `Core` opens the database there, gives `dataPath` to the services that work on files, and
@@ -148,3 +156,5 @@ file is the source of truth.
 | `src/shared/notification.ts`     | The unread notifications of a user and the bodies that clear them.                               |
 | `src/shared/push.ts`             | Web Push on one device: the server's key, a device's push address, and what a push carries.      |
 | `src/shared/backup.ts`           | A backup file of the database, as the list of backups shows it.                                  |
+| `src/shared/chat.ts`             | The chat with the AI agent: a message, its answer and its state, and the send body.              |
+| `src/shared/draft.ts`            | A draft of a new task that the agent writes, and what it holds.                                  |

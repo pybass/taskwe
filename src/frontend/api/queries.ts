@@ -1,6 +1,8 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import { Backup, SchemaDifferences } from "#shared/backup.ts";
+import { Chat } from "#shared/chat.ts";
+import { Draft } from "#shared/draft.ts";
 import { ActivityEntry, AdminEvent, TaskEvent } from "#shared/event.ts";
 import { UnreadCount } from "#shared/notification.ts";
 import { PushConfig } from "#shared/push.ts";
@@ -164,6 +166,25 @@ export function getPushConfig() {
 		queryKey: ["push", "config"],
 		queryFn: async () => PushConfig.parse(await httpClient.get("/api/push/config")),
 		staleTime: Number.POSITIVE_INFINITY,
+	});
+}
+
+/**
+ * The user's chat and drafts. While an answer is awaited, each read has the server ask aiwe for it, so the chat page
+ * polls this query until the answer ends.
+ */
+export function getChat() {
+	return queryOptions({
+		queryKey: ["chat"],
+		queryFn: async () => Chat.parse(await httpClient.get("/api/chat")),
+	});
+}
+
+/** A draft of the user, for the new task form; under the chat key. */
+export function getDraft(draftId: number) {
+	return queryOptions({
+		queryKey: ["chat", "drafts", draftId],
+		queryFn: async () => Draft.parse(await httpClient.get(`/api/drafts/${draftId}`)),
 	});
 }
 

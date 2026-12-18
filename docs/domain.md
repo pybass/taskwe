@@ -130,8 +130,8 @@ a task names the task; any other names none. Events are written in the same tran
 updated. A write that changes nothing writes no event: a task write is rejected, a save of a tag or a user succeeds.
 
 Everything is recorded but a short list: the sessions, the passwords (a change is recorded as a fact), the unread
-notifications, the push subscriptions and the server's key pair, the backup files (a restore is recorded), and the
-search indexes. A new kind of data is recorded unless added to the list. So every other row can be rebuilt from the
+notifications, the push subscriptions and the server's key pair, the backup files (a restore is recorded), the
+search indexes, and the chat with its drafts. A new kind of data is recorded unless added to the list. So every other row can be rebuilt from the
 events alone, in id order, the users without their passwords, and with the usernames as they were before any rename
 by a script. The rows stay the truth for every read; nothing replays the events. `Event` in `src/shared/event.ts` holds the list and the rule in full.
 
@@ -190,6 +190,29 @@ never; the unread rows stay the truth, and the app sets the badge from them on e
 
 Not built: subscribing to every event of a task.
 
+## Chat
+
+Each user has a chat with an AI agent, which helps write new tasks: from what the user writes, the agent makes a draft
+of a task, and the user corrects it in the new task form and creates the task. aiwe runs the agent; a username names the
+same person in both apps, and aiwe decides who has an agent. taskwe gives the agent its tools and writes its
+instructions.
+
+- Only the user sees their chat and their drafts. The agent acts as the user, with a short token that ends when taskwe
+  learns that the answer ended, and after 5 minutes at the latest. It reads the usernames and the tag names and makes,
+  changes, and deletes the user's drafts; it cannot read or change a task.
+- One message at a time: the next one waits until the answer to the last one has ended. Each message goes with the last
+  6 messages and the drafts as they are now, and aiwe starts a new session for it: the agent remembers nothing else.
+  Only the newest 50 messages are kept.
+- An answer is written, done, or failed, and is never lost in silence: a message aiwe does not take, aiwe down, not set
+  up, or no agent for the user, fails at once with the reason, and so does an answer stopped by the user, one past 5
+  minutes, or one aiwe lost in a restart. Nothing is sent again by itself and nothing is undone: a draft already made
+  stays. The page asks for the state while an answer is written; nothing runs in the background.
+- A draft is checked at each write as a new task, so the agent corrects its own mistakes. Only the agent changes a
+  draft: what the user changes in the form goes into the task, not into the draft, and a change the agent makes
+  while the form is open is lost with Create. Creating the task deletes the
+  draft; the user may also delete it in the form.
+- The chat and the drafts write no events for now.
+
 ## Search
 
 One search over every task the user reads, of the current title, body, and comments of each task; the history in
@@ -240,7 +263,7 @@ Nothing runs on a schedule: the app makes a backup when asked, and at start befo
 ## Pages
 
 The header, on every page: the logo, the search, New task, and the user menu. The home pages, `/`,
-`/notifications`, and `/activity`, have a left column: Notifications, hidden while empty, Tasks, Activity, then the
+`/notifications`, `/activity`, and `/chat`, have a left column: Notifications, hidden while empty, Tasks, Activity, Chat, then the
 tags, each with the count of its open tasks the user reads. A tag with none is hidden, unless it is the tag of the
 list shown; the filter button still reaches it. Tasks and a tag keep the tab of the task list open. A task,
 `/t/{number}`, has the same column in a window from 1200px wide, with no item marked. Below a tablet's width there is
@@ -257,7 +280,8 @@ days ("Sat 12"), else a day and a month ("10 Mar"), with the year when more than
 | `/activity`      | What changed lately in the user's tasks.                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `/t/{number}`    | One task: its body, its members, its events with the comments, and the update form.                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `/search`        | The search results over the user's tasks, by status and tags, as a link.                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `/t/new`         | A new task: the author is its manager and its assignee, and adds members there. The header's "New task" leads here from every page; the task list presets its tags.                                                                                                                                                                                                                                                                                                                                             |
+| `/t/new`         | A new task: the author is its manager and its assignee, and adds members there. The header's "New task" leads here from every page; the task list presets its tags. With `?draft={id}` the form is filled from a draft of the chat, and has Delete draft.                                                                                                                                                                                                                                                       |
+| `/chat`          | The chat with the AI agent: the drafts it made, then the messages, oldest first, then the box for the next one. A draft opens in the new task form.                                                                                                                                                                                                                                                                                                                                                             |
 | `/password`      | Change your own password.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `/admin/tags`    | The tags, for an admin.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `/setup`         | The first admin of a database with no user; once a user exists, it leads to the login.                                                                                                                                                                                                                                                                                                                                                                                                                          |
