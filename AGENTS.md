@@ -11,6 +11,7 @@ and all other text for files or outside services.
 Keep this text in English when you show it in chat.
 
 Everything you write must be simple, short, and direct.
+
 - Simple: Use common words and short sentences. Keep exact technical terms.
 - Short: Write the shortest text that still gives the reader the facts and reasons they need.
 - Direct: In chat, give the answer first. Do not answer follow-up questions the user has not asked.
