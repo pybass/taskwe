@@ -177,7 +177,7 @@ export class TaskService {
 	 * The members of a new task by `author`, the author a manager among them, after the checks of `Api.createTask` that
 	 * do not involve `notify`; a draft is checked with it too.
 	 */
-	checkNewTask(author: string, input: Omit<NewTask, "notify" | "draftId">): TaskMember[] {
+	checkNewTask(author: string, input: Omit<NewTask, "notify" | "draftId" | "draftUpdatedAt">): TaskMember[] {
 		const members = normalizeMembers([
 			...input.members.filter((member) => member.username !== author),
 			{ username: author, role: "manager" },
@@ -192,6 +192,9 @@ export class TaskService {
 	createTask(author: string, input: NewTask): Task {
 		const members = this.checkNewTask(author, input);
 		assertNotifyUsers(members, author, input.notify);
+		if (input.draftId !== undefined && input.draftUpdatedAt !== undefined) {
+			this.core.services.draft.assertDraftUnchanged(author, input.draftId, input.draftUpdatedAt);
+		}
 		const tags = normalizeTags(input.tags);
 		const data: z.infer<typeof TaskCreatedData> = {
 			title: input.title,

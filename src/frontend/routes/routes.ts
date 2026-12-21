@@ -9,6 +9,7 @@ export const routes = rootRoute("root.layout.tsx", [
 		layout("home", "home/layout.tsx", [
 			index("home/tasks/index.page.tsx"),
 			route("/notifications", "home/notifications/index.page.tsx"),
+			route("/drafts", "home/drafts/index.page.tsx"),
 			route("/activity", "home/activity/index.page.tsx"),
 			route("/chat", "home/chat/index.page.tsx"),
 			route("/t/$taskId", "t/_taskId_/index.page.tsx"),

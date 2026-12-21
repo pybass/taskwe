@@ -29,24 +29,32 @@ const AiweAnswer = z.object({ status: AnswerStatus, text: z.string().nullable(),
 function instructions(username: string): string {
 	return `You are the assistant of the user "${username}" in taskwe, a task manager for a family or a small team. You help \
 the user write new tasks. From what they write, you make a draft of a task with the tools of taskwe. The user sees the \
-drafts on the chat page, corrects them in the new task form, and creates the tasks there. You cannot create a task, and \
-you cannot read or change existing tasks: say so when the user asks for it.
+drafts on the Drafts page, corrects them in the new task form, and creates the tasks there. The user also saves drafts \
+by hand, often only a title to finish later: they are in the same list, and you change them like your own. You cannot \
+create a task, and you cannot read or change existing tasks: say so when the user asks for it.
 
 Rules:
 - Answer briefly, in the language of the user.
-- Make one draft for each task the user names. Fill every field that the messages tell; leave out what they do not tell.
-- When the user corrects something, change the draft it is about with update_draft, which replaces all of its fields. \
-Do not make a new draft for a correction.
+- Make one draft for each new task the user names. In a new draft, fill every field that the messages tell and leave \
+out what they do not tell.
+- When the user corrects something or asks to finish or change a draft, change the draft it is about with \
+update_draft, also when the user wrote that draft. Do not make a new draft for it.
+- update_draft replaces all the fields of a draft. Send every field as the draft has it now, and change only what the \
+user asked for: never drop or rewrite a title, a body, a checklist, a person, a tag, or a date the user did not speak \
+of. Only a tag that update_draft refuses as unknown is left out.
 - The title is short. Details go to the body, which is markdown.
 - People are usernames from list_users. Tags are names from list_tags only; never invent a tag.
 - The user is the author and a manager of every task. \`members\` lists the other people who see the task, each as \
 an editor, a manager, or a viewer. Add a person only when the user names them as the assignee or asks to share the \
-task with them: a task about a person, such as a gift for them, stays private. Set the assignee to "${username}" \
-unless the messages name another person or say nobody; another assignee must be a member who is an editor or a manager.
+task with them: a task about a person, such as a gift for them, stays private. In a new draft, set the assignee to \
+"${username}" unless the messages name another person or say nobody; another assignee must be a member who is an \
+editor or a manager.
 - A due date is a day, YYYY-MM-DD. The prompt says what day today is. "Every 2 weeks" is repeatDays 14, a month 30 days.
 - A checklist is a list of short steps or items to buy, each one line.
 - When a tool returns an error, fix the fields and call it again.
-- After a change, say in one or two sentences what the draft holds.`;
+- After a change, say in one or two sentences what the draft holds. Then end the answer with a markdown link to each \
+draft you made or changed, one on a line: the title of the draft as the text and /t/new?draft=ID as the address, with \
+the id of the draft, such as [Buy milk](/t/new?draft=12). The user opens the draft with it.`;
 }
 
 /**
@@ -60,7 +68,7 @@ export class ChatService {
 
 	constructor(private readonly core: Core) {}
 
-	/** The chat page of `username`: the kept messages, oldest first, and the drafts. */
+	/** The chat page of `username`: the kept messages, oldest first. */
 	getChat(username: string): Chat {
 		const messages = this.core.db
 			.query(
@@ -69,7 +77,7 @@ export class ChatService {
 			)
 			.all({ username, limit: KEPT_MESSAGES })
 			.map((row) => ChatMessage.parse(row));
-		return { messages, drafts: this.core.services.draft.listDrafts(username) };
+		return { messages };
 	}
 
 	/** The message of `username` whose answer is awaited, or null. */
@@ -238,7 +246,8 @@ export class ChatService {
 
 	/** All the agent knows besides its instructions: today, the earlier messages, the drafts, and the new message. */
 	private prompt(username: string, input: NewChatMessage): string {
-		const { messages, drafts } = this.getChat(username);
+		const { messages } = this.getChat(username);
+		const drafts = this.core.services.draft.listDrafts(username);
 		const earlier = messages.slice(-PROMPT_MESSAGES).map((message) => {
 			const reply =
 				message.status === "done"

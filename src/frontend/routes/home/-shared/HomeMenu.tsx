@@ -1,5 +1,5 @@
 import { Badge } from "@mantine/core";
-import { IconActivity, IconBell, IconList, IconMessageCircle } from "@tabler/icons-react";
+import { IconActivity, IconBell, IconList, IconMessageCircle, IconNotes } from "@tabler/icons-react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useLocation, useSearch } from "@tanstack/react-router";
 import { api } from "@/api/index.ts";
@@ -8,10 +8,11 @@ import { TagMark } from "@/components/TagMarks.tsx";
 import "./home-menu.css";
 
 /**
- * The menu of the home pages: Notifications, Tasks, Activity, and Chat, then the tags of the tag list in its order with the
+ * The menu of the home pages: Notifications, Tasks, Drafts, Activity, and Chat, then the tags of the tag list in its order with the
  * open tasks the user reads that carry each, then the version at the bottom. Each tag is a `TagMark` from the start of
  * the icon column, in rows denser than the items above, a list of filters under the pages. A tag shows while it has an
- * open task or is the current item. Notifications shows while something is unread or while it is the page open. On the
+ * open task or is the current item. Notifications shows while something is unread or while it is the page open, and Drafts, with the number of the
+ * user's drafts, while there is a draft or while it is the page open. On the
  * task list the item of the page's title is current: Tasks with no tag in the filter, else the first tag's, whatever
  * the other filters. Tasks and a tag keep the tab of the task list open, so a tag on Mine shows the user's tasks with it, or Open when none of them carry it. On a
  * task no item is current.
@@ -22,6 +23,7 @@ import "./home-menu.css";
 export function HomeMenu({ sheet = false, onNavigate }: { sheet?: boolean; onNavigate?: () => void }) {
 	const counts = useSuspenseQuery(api.queries.getTaskCounts()).data;
 	const unread = useSuspenseQuery(api.queries.countUnreadTasks()).data.tasks;
+	const drafts = useSuspenseQuery(api.queries.listDrafts()).data.length;
 	const tags = api.cache.useTags();
 	const pathname = useLocation({ select: (location) => location.pathname });
 	// Undefined off the task list.
@@ -64,6 +66,17 @@ export function HomeMenu({ sheet = false, onNavigate }: { sheet?: boolean; onNav
 				<IconList size={18} />
 				<span className="home-menu-label">Tasks</span>
 			</Link>
+			{(drafts > 0 || pathname === "/drafts") && (
+				<Link to="/drafts" className="home-menu-item" data-current={current(pathname === "/drafts")} onClick={onNavigate}>
+					<IconNotes size={18} />
+					<span className="home-menu-label">Drafts</span>
+					{drafts > 0 && (
+						<span className="home-menu-count" data-dimmed="">
+							{drafts}
+						</span>
+					)}
+				</Link>
+			)}
 			<Link to="/activity" className="home-menu-item" data-current={current(pathname === "/activity")} onClick={onNavigate}>
 				<IconActivity size={18} />
 				<span className="home-menu-label">Activity</span>

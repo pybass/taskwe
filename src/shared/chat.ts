@@ -2,7 +2,6 @@
 
 import { z } from "zod";
 import { Day, Id, Timestamp } from "#shared/base.ts";
-import { Draft } from "#shared/draft.ts";
 
 /**
  * Where the answer to a message is. `writing`: the agent works on it, 5 minutes at most. `done`: `answer` holds it.
@@ -27,10 +26,10 @@ export const ChatMessage = z.object({
 export type ChatMessage = z.infer<typeof ChatMessage>;
 
 /**
- * The chat page of a user, the only one who sees it: the newest messages, oldest first, and the user's drafts, newest
- * first. The server keeps only the newest 50 messages of a user; older ones go without notice.
+ * The chat page of a user, the only one who sees it: the newest messages, oldest first. The server keeps only the
+ * newest 50 messages of a user; older ones go without notice. The drafts the agent writes are apart, draft.ts.
  */
-export const Chat = z.object({ messages: z.array(ChatMessage), drafts: z.array(Draft) });
+export const Chat = z.object({ messages: z.array(ChatMessage) });
 export type Chat = z.infer<typeof Chat>;
 
 /**

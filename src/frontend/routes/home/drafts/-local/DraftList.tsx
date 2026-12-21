@@ -6,21 +6,19 @@ import { Username } from "@/components/Username.tsx";
 import { formatDueDay, formatRepeat } from "@/utils/format.ts";
 
 /**
- * The user's drafts, newest first, each a link to the new task form filled from it: the title, then a line of the due
- * date with its repeat, the number of checklist items, the assignee, and the tags.
+ * The user's drafts in the order given, each a link to the new task form filled from it: the title, then a line of the
+ * due date with its repeat, the number of checklist items, the assignee, and the tags.
  */
 export function DraftList({ drafts }: { drafts: Draft[] }) {
 	return (
-		<Stack gap="xs" mb="lg">
-			<Text size="sm" fw={600} c="dimmed">
-				Drafts
-			</Text>
+		<Stack gap="xs" maw={760}>
 			{drafts.map((draft) => (
 				<Paper
 					key={draft.id}
 					withBorder
 					radius="md"
 					p="sm"
+					c="inherit"
 					renderRoot={(props) => <Link to="/t/new" search={{ draft: draft.id }} {...props} />}
 				>
 					<Text fw={500}>{draft.title}</Text>

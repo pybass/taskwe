@@ -71,7 +71,7 @@ function createTools(api: Api): Tool[] {
 			NoArguments,
 			(agentToken) => api.agentListTags(agentToken),
 		),
-		tool("list_drafts", "The drafts of the user, newest first, each with its id.", NoArguments, (agentToken) =>
+		tool("list_drafts", "The drafts of the user, last written first, each with its id.", NoArguments, (agentToken) =>
 			api.agentListDrafts(agentToken),
 		),
 		tool(

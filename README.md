@@ -11,6 +11,7 @@ same username in both.
   Push to phones.
 - Search over every task you can read. Installs as a web app and opens offline.
 - Backups and restore from the admin page.
+- Drafts of new tasks: save one word, and finish it later on any device.
 - A chat with an AI agent, run by aiwe, that writes drafts of new tasks.
 
 ## Requirements

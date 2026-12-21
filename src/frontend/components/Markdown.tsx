@@ -51,6 +51,15 @@ function parseTaskLink(href: string): { taskId: number; hash?: string } | null {
 	return { taskId: Number(match[1]), hash: url.hash === "" ? undefined : url.hash.slice(1) };
 }
 
+/** The draft id in a link to the new task form filled from a draft, /t/new?draft={id} on this site, or null for any other link. */
+function parseDraftLink(href: string): number | null {
+	if (!URL.canParse(href, window.location.origin)) return null;
+	const url = new URL(href, window.location.origin);
+	if (url.origin !== window.location.origin || url.pathname !== "/t/new") return null;
+	const draftId = Number(url.searchParams.get("draft"));
+	return Number.isInteger(draftId) && draftId > 0 ? draftId : null;
+}
+
 /**
  * A link to a task, in the router. With `children`, the author's own words for it, they are the link. Without, the
  * mention stands alone and shows the number with the task's title; a task the reader may not read, a number no task
@@ -86,7 +95,8 @@ function TaskMentionLink({ taskId, hash, children }: { taskId: number; hash?: st
  * A task body or a comment, rendered as GitHub-flavored markdown in Mantine's typography. One new line is a line
  * break, as in a GitHub comment. Raw HTML in the text is shown as text, and a task-list checkbox is read-only: the
  * source is the only way to edit. A link to a task on this site, `#42`, `/t/42`, or its full URL pasted, opens the
- * task in the app and, when it is the whole text of the link, shows the task's title; any other link opens in a new
+ * task in the app and, when it is the whole text of the link, shows the task's title. A link to a draft on this site,
+ * `/t/new?draft=5`, as the agent of the chat writes it, opens the draft in the app. Any other link opens in a new
  * tab. `compact` tightens the paragraphs and lists, for an excerpt quoted in a feed.
  */
 export function Markdown({
@@ -100,6 +110,13 @@ export function Markdown({
 				remarkPlugins={[remarkGfm, remarkBreaks, remarkTaskMentions]}
 				components={{
 					a: ({ node: _node, href, children, ...anchor }) => {
+						const draft = href === undefined ? null : parseDraftLink(href);
+						if (draft !== null)
+							return (
+								<Link to="/t/new" search={{ draft }}>
+									{children}
+								</Link>
+							);
 						const task = href === undefined ? null : parseTaskLink(href);
 						if (task === null)
 							return (

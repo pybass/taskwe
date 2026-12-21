@@ -17,6 +17,7 @@ import { Route as searchIndexDotpageRouteImport } from "./routes/search/index.pa
 import { Route as homeTasksIndexDotpageRouteImport } from "./routes/home/tasks/index.page.tsx";
 import { Route as homeActivityIndexDotpageRouteImport } from "./routes/home/activity/index.page.tsx";
 import { Route as homeChatIndexDotpageRouteImport } from "./routes/home/chat/index.page.tsx";
+import { Route as homeDraftsIndexDotpageRouteImport } from "./routes/home/drafts/index.page.tsx";
 import { Route as homeNotificationsIndexDotpageRouteImport } from "./routes/home/notifications/index.page.tsx";
 import { Route as tNewIndexDotpageRouteImport } from "./routes/t/new/index.page.tsx";
 import { Route as adminBackupsIndexDotpageRouteImport } from "./routes/admin/backups/index.page.tsx";
@@ -73,6 +74,11 @@ const homeChatIndexDotpageRoute = homeChatIndexDotpageRouteImport.update({
   path: "/chat",
   getParentRoute: () => homeLayoutRoute,
 } as any);
+const homeDraftsIndexDotpageRoute = homeDraftsIndexDotpageRouteImport.update({
+  id: "/drafts",
+  path: "/drafts",
+  getParentRoute: () => homeLayoutRoute,
+} as any);
 const homeNotificationsIndexDotpageRoute =
   homeNotificationsIndexDotpageRouteImport.update({
     id: "/notifications",
@@ -119,6 +125,7 @@ export interface FileRoutesByFullPath {
   "/search": typeof searchIndexDotpageRoute;
   "/activity": typeof homeActivityIndexDotpageRoute;
   "/chat": typeof homeChatIndexDotpageRoute;
+  "/drafts": typeof homeDraftsIndexDotpageRoute;
   "/notifications": typeof homeNotificationsIndexDotpageRoute;
   "/t/new": typeof tNewIndexDotpageRoute;
   "/admin/backups": typeof adminBackupsIndexDotpageRoute;
@@ -135,6 +142,7 @@ export interface FileRoutesByTo {
   "/search": typeof searchIndexDotpageRoute;
   "/activity": typeof homeActivityIndexDotpageRoute;
   "/chat": typeof homeChatIndexDotpageRoute;
+  "/drafts": typeof homeDraftsIndexDotpageRoute;
   "/notifications": typeof homeNotificationsIndexDotpageRoute;
   "/t/new": typeof tNewIndexDotpageRoute;
   "/admin/backups": typeof adminBackupsIndexDotpageRoute;
@@ -155,6 +163,7 @@ export interface FileRoutesById {
   "/_auth/_home/": typeof homeTasksIndexDotpageRoute;
   "/_auth/_home/activity": typeof homeActivityIndexDotpageRoute;
   "/_auth/_home/chat": typeof homeChatIndexDotpageRoute;
+  "/_auth/_home/drafts": typeof homeDraftsIndexDotpageRoute;
   "/_auth/_home/notifications": typeof homeNotificationsIndexDotpageRoute;
   "/_auth/t/new": typeof tNewIndexDotpageRoute;
   "/_auth/_admin/admin/backups": typeof adminBackupsIndexDotpageRoute;
@@ -173,6 +182,7 @@ export interface FileRouteTypes {
     | "/search"
     | "/activity"
     | "/chat"
+    | "/drafts"
     | "/notifications"
     | "/t/new"
     | "/admin/backups"
@@ -189,6 +199,7 @@ export interface FileRouteTypes {
     | "/search"
     | "/activity"
     | "/chat"
+    | "/drafts"
     | "/notifications"
     | "/t/new"
     | "/admin/backups"
@@ -208,6 +219,7 @@ export interface FileRouteTypes {
     | "/_auth/_home/"
     | "/_auth/_home/activity"
     | "/_auth/_home/chat"
+    | "/_auth/_home/drafts"
     | "/_auth/_home/notifications"
     | "/_auth/t/new"
     | "/_auth/_admin/admin/backups"
@@ -295,6 +307,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof homeChatIndexDotpageRouteImport;
       parentRoute: typeof homeLayoutRoute;
     };
+    "/_auth/_home/drafts": {
+      id: "/_auth/_home/drafts";
+      path: "/drafts";
+      fullPath: "/drafts";
+      preLoaderRoute: typeof homeDraftsIndexDotpageRouteImport;
+      parentRoute: typeof homeLayoutRoute;
+    };
     "/_auth/_home/notifications": {
       id: "/_auth/_home/notifications";
       path: "/notifications";
@@ -369,6 +388,7 @@ interface homeLayoutRouteChildren {
   homeTasksIndexDotpageRoute: typeof homeTasksIndexDotpageRoute;
   homeActivityIndexDotpageRoute: typeof homeActivityIndexDotpageRoute;
   homeChatIndexDotpageRoute: typeof homeChatIndexDotpageRoute;
+  homeDraftsIndexDotpageRoute: typeof homeDraftsIndexDotpageRoute;
   homeNotificationsIndexDotpageRoute: typeof homeNotificationsIndexDotpageRoute;
   tTaskIdIndexDotpageRoute: typeof tTaskIdIndexDotpageRoute;
 }
@@ -377,6 +397,7 @@ const homeLayoutRouteChildren: homeLayoutRouteChildren = {
   homeTasksIndexDotpageRoute: homeTasksIndexDotpageRoute,
   homeActivityIndexDotpageRoute: homeActivityIndexDotpageRoute,
   homeChatIndexDotpageRoute: homeChatIndexDotpageRoute,
+  homeDraftsIndexDotpageRoute: homeDraftsIndexDotpageRoute,
   homeNotificationsIndexDotpageRoute: homeNotificationsIndexDotpageRoute,
   tTaskIdIndexDotpageRoute: tTaskIdIndexDotpageRoute,
 };

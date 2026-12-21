@@ -1,6 +1,6 @@
 import { NewChatMessage } from "#shared/chat.ts";
 import type { Api } from "../../core/api.ts";
-import { parseId, readJson, routes, withToken } from "../http.ts";
+import { readJson, routes, withToken } from "../http.ts";
 
 export function createChatRoutes(api: Api) {
 	return routes({
@@ -12,13 +12,6 @@ export function createChatRoutes(api: Api) {
 		},
 		"/api/chat/stop": {
 			POST: withToken(async (token) => Response.json(await api.stopChatAnswer(token))),
-		},
-		"/api/drafts/:draftId": {
-			GET: withToken((token, req) => Response.json(api.getDraft(token, parseId(req.params.draftId, "draft id")))),
-			DELETE: withToken((token, req) => {
-				api.deleteDraft(token, parseId(req.params.draftId, "draft id"));
-				return new Response(null, { status: 204 });
-			}),
 		},
 	});
 }

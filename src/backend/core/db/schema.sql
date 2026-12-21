@@ -195,8 +195,8 @@ CREATE TABLE chat_messages (
 -- The chat of a user, newest first, and the one message whose answer is awaited.
 CREATE INDEX chat_messages_username ON chat_messages (username, id);
 
--- A draft of a new task, written by the agent of the chat; see draft.ts. Deleted when it becomes a task or by its
--- author or the agent. Writes no event.
+-- A draft of a new task, written by its author or by the agent of the chat; see draft.ts. Deleted when it becomes a
+-- task or by its author or the agent. Writes no event.
 CREATE TABLE drafts (
 	id         INTEGER PRIMARY KEY AUTOINCREMENT,
 	author     TEXT    NOT NULL REFERENCES users (username),

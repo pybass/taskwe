@@ -170,8 +170,8 @@ export function getPushConfig() {
 }
 
 /**
- * The user's chat and drafts. While an answer is awaited, each read has the server ask aiwe for it, so the chat page
- * polls this query until the answer ends.
+ * The user's chat. While an answer is awaited, each read has the server ask aiwe for it, so the chat page polls this
+ * query until the answer ends.
  */
 export function getChat() {
 	return queryOptions({
@@ -180,10 +180,21 @@ export function getChat() {
 	});
 }
 
-/** A draft of the user, for the new task form; under the chat key. */
+/**
+ * The user's drafts of new tasks, last written first, for the Drafts page and the number on its menu entry. The agent
+ * writes drafts too, behind the browser's back: the chat page marks this stale when an answer ends.
+ */
+export function listDrafts() {
+	return queryOptions({
+		queryKey: ["drafts"],
+		queryFn: async () => z.array(Draft).parse(await httpClient.get("/api/drafts")),
+	});
+}
+
+/** A draft of the user, for the new task form; under the drafts key. */
 export function getDraft(draftId: number) {
 	return queryOptions({
-		queryKey: ["chat", "drafts", draftId],
+		queryKey: ["drafts", draftId],
 		queryFn: async () => Draft.parse(await httpClient.get(`/api/drafts/${draftId}`)),
 	});
 }

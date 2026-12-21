@@ -2,7 +2,7 @@
 
 import type { Backup, SchemaDifferences } from "#shared/backup.ts";
 import type { Chat, NewChatMessage } from "#shared/chat.ts";
-import type { Draft, DraftFields } from "#shared/draft.ts";
+import type { Draft, DraftFields, DraftUpdate } from "#shared/draft.ts";
 import type { ActivityEntry, AdminEvent, TaskEvent } from "#shared/event.ts";
 import type { UnreadCount } from "#shared/notification.ts";
 import type { PushConfig, PushDevice } from "#shared/push.ts";
@@ -231,7 +231,9 @@ export class Api {
 	 * manager of the new task, or a tag name the tag list does not have. `notify` names who gets an unread notification
 	 * of this write: members of the task, never the user, else InvalidOperationError; the server adds nobody.
 	 * `draftId` names the user's draft the task comes from, draft.ts: the write deletes it, and a draft that is gone, or
-	 * is another user's, changes nothing.
+	 * is another user's, changes nothing. `draftUpdatedAt` is that draft's `updatedAt` as the form read it: a draft
+	 * written since, by the agent or from another device, is an InvalidOperationError, and no task is created. Without
+	 * it nothing is compared.
 	 */
 	createTask(token: string, input: NewTask): Task {
 		return this.core.services.task.createTask(this.ensureAuthenticated(token).username, input);
@@ -451,8 +453,8 @@ export class Api {
 	}
 
 	// --- Chat ---
-	// Each user has one chat with their AI agent, which aiwe runs: only the user sees it. The agent makes drafts of new
-	// tasks; the user turns a draft into a task with `createTask`. The chat and the drafts write no events.
+	// Each user has one chat with their AI agent, which aiwe runs: only the user sees it. The agent makes and changes
+	// the user's drafts of new tasks, see Drafts below. The chat writes no events.
 
 	/**
 	 * The user's chat, `Chat` in chat.ts. Any user may call. When an answer is awaited, aiwe is asked for it first, and
@@ -488,9 +490,37 @@ export class Api {
 		return this.core.services.chat.getChat(user.username);
 	}
 
+	// --- Drafts ---
+	// A draft of a new task, `Draft` in draft.ts: its author saves it from the new task form, and the agent of the chat
+	// writes it for them. Only the author sees it; `createTask` turns it into a task. The drafts write no events.
+
+	/** The user's drafts, last written first. Any user may call. */
+	listDrafts(token: string): Draft[] {
+		return this.core.services.draft.listDrafts(this.ensureAuthenticated(token).username);
+	}
+
 	/** The user's draft `draftId`, for the new task form. Its author only: another's is a NotFoundError, as a missing one. */
 	getDraft(token: string, draftId: number): Draft {
 		return this.core.services.draft.getDraft(this.ensureAuthenticated(token).username, draftId);
+	}
+
+	/**
+	 * Save a new draft of the user. Any user may call. The fields left out take the defaults of `DraftFields`, so a
+	 * title alone is enough. InvalidOperationError as `createTask` for an unknown user, an assignee who is not an editor
+	 * or a manager, and a tag the tag list lacks.
+	 */
+	createDraft(token: string, fields: DraftFields): Draft {
+		return this.core.services.draft.createDraft(this.ensureAuthenticated(token).username, fields);
+	}
+
+	/**
+	 * Replace every field of the user's draft `draftId`, checked as `createDraft`. Its author only: another's is a
+	 * NotFoundError, as a missing one. `input.updatedAt` is the draft's `updatedAt` as the form read it: a draft written
+	 * since, by the agent or from another device, is an InvalidOperationError, and the draft stays as it is.
+	 */
+	updateDraft(token: string, draftId: number, input: DraftUpdate): Draft {
+		const { updatedAt, ...fields } = input;
+		return this.core.services.draft.updateDraft(this.ensureAuthenticated(token).username, draftId, fields, updatedAt);
 	}
 
 	/** Delete the user's draft `draftId`. Its author only: another's is a NotFoundError, as a missing one. */
@@ -521,7 +551,7 @@ export class Api {
 		return this.core.services.tag.listTags().map((tag) => tag.name);
 	}
 
-	/** The user's drafts, newest first. */
+	/** The user's drafts, last written first: those the user saved by hand too. */
 	agentListDrafts(agentToken: string): Draft[] {
 		return this.core.services.draft.listDrafts(this.getAgentUser(agentToken).username);
 	}
@@ -536,7 +566,7 @@ export class Api {
 
 	/**
 	 * Replace every field of the user's draft `draftId`, checked as `agentCreateDraft`. Another's draft is a
-	 * NotFoundError, as a missing one.
+	 * NotFoundError, as a missing one. No version is compared: the last write wins.
 	 */
 	agentUpdateDraft(agentToken: string, draftId: number, fields: DraftFields): Draft {
 		return this.core.services.draft.updateDraft(this.getAgentUser(agentToken).username, draftId, fields);

@@ -1,5 +1,5 @@
 import { Button, Group, Stack, Text, Textarea } from "@mantine/core";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/api/index.ts";
@@ -7,7 +7,6 @@ import { ErrorMessage } from "@/components/ErrorMessage.tsx";
 import { today } from "@/utils/format.ts";
 import { HomeTitle } from "../-shared/HomeTitle.tsx";
 import { ChatEntry } from "./-local/ChatEntry.tsx";
-import { DraftList } from "./-local/DraftList.tsx";
 
 export const Route = createFileRoute("/_auth/_home/chat")({
 	loader: ({ context }) => context.load(api.queries.getChat()),
@@ -15,7 +14,8 @@ export const Route = createFileRoute("/_auth/_home/chat")({
 });
 
 /**
- * The chat with the AI agent: the drafts it made, then the messages, oldest first, then the box for the next one.
+ * The chat with the AI agent: the messages, oldest first, then the box for the next one. The drafts the agent makes
+ * are on the Drafts page.
  * Enter sends, Shift+Enter starts a new line; a text over the limit is refused by the server, with its reason. One message at a time: Send waits until the answer to the last one has
  * ended, and the page asks for it every 1.5 s meanwhile.
  */
@@ -30,6 +30,12 @@ function ChatPage() {
 	const writing = chat.messages.some((message) => message.status === "writing");
 	const last = chat.messages.at(-1);
 	const endRef = useRef<HTMLDivElement>(null);
+	const queryClient = useQueryClient();
+	// The agent writes drafts while it answers, and only this page learns that an answer has ended: the Drafts page and
+	// the number on its menu entry follow the agent from here.
+	useEffect(() => {
+		if (last?.status !== "writing") queryClient.invalidateQueries({ queryKey: api.queries.listDrafts().queryKey, exact: true });
+	}, [last?.status, queryClient]);
 	// A new message and the end of its answer bring the bottom of the page into view.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the effect reads neither; they are when it must run
 	useEffect(() => {
@@ -47,10 +53,11 @@ function ChatPage() {
 	return (
 		<Stack maw={760} gap={0}>
 			<HomeTitle mb="md">Chat</HomeTitle>
-			{chat.drafts.length > 0 && <DraftList drafts={chat.drafts} />}
 			<Stack gap="lg">
 				{chat.messages.length === 0 && (
-					<Text c="dimmed">Write what needs doing, and the agent makes a draft of the task. You create the task from it.</Text>
+					<Text c="dimmed">
+						Write what needs doing, and the agent makes a draft of the task on the Drafts page. You create the task from it.
+					</Text>
 				)}
 				{chat.messages.map((message) => (
 					<ChatEntry key={message.id} message={message} stopping={stopMutation.isPending} onStop={() => stopMutation.mutate()} />

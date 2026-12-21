@@ -1,6 +1,7 @@
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Backup, type BackupRename, type BackupUpload } from "#shared/backup.ts";
 import { Chat, type NewChatMessage } from "#shared/chat.ts";
+import { Draft, type DraftFields } from "#shared/draft.ts";
 import type { MarkTaskRead } from "#shared/notification.ts";
 import type { PushDevice } from "#shared/push.ts";
 import { type NewTag, Tag, type TagPatch } from "#shared/tag.ts";
@@ -114,8 +115,8 @@ export function useDeleteTag() {
 }
 
 /**
- * A task made from a draft deletes the draft, so the chat goes stale too: only the chat itself, since the draft's own
- * query is still observed by the form, and its refetch would fail.
+ * A task made from a draft deletes the draft, so the list of drafts goes stale too: only the list itself, since the
+ * draft's own query is still observed by the form, and its refetch would fail.
  */
 export function useCreateTask() {
 	const queryClient = useQueryClient();
@@ -124,7 +125,7 @@ export function useCreateTask() {
 		onSuccess: (_task, input) =>
 			Promise.all([
 				invalidateTaskQueries(queryClient),
-				input.draftId === undefined ? undefined : queryClient.invalidateQueries({ queryKey: ["chat"], exact: true }),
+				input.draftId === undefined ? undefined : queryClient.invalidateQueries({ queryKey: ["drafts"], exact: true }),
 			]),
 	});
 }
@@ -215,12 +216,29 @@ export function useStopChatAnswer() {
 	});
 }
 
-/** Deletes a draft of the user. Only the chat goes stale: the form that shows the draft leaves it. */
+/**
+ * Saves the new task form as a draft: a new one, or over `opened`, the draft as the form read it, which the server
+ * refuses when the draft was written since. Only the list of drafts goes stale: the form leaves the draft it shows.
+ */
+export function useSaveDraft() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async ({ fields, opened }: { fields: DraftFields; opened?: Draft }): Promise<Draft> =>
+			Draft.parse(
+				opened === undefined
+					? await httpClient.post("/api/drafts", fields)
+					: await httpClient.put(`/api/drafts/${opened.id}`, { ...fields, updatedAt: opened.updatedAt }),
+			),
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["drafts"], exact: true }),
+	});
+}
+
+/** Deletes a draft of the user. Only the list of drafts goes stale: the form that shows the draft leaves it. */
 export function useDeleteDraft() {
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: (draftId: number) => httpClient.delete(`/api/drafts/${draftId}`),
-		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["chat"], exact: true }),
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["drafts"], exact: true }),
 	});
 }
 

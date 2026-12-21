@@ -32,11 +32,16 @@ import "./new-task-form.css";
 type Props = {
 	/** The tags the form starts with, names of the tag list; a draft's tags replace them. */
 	initialTags: string[];
-	/** A draft of the chat the form starts from: every field, its people ticked for a notification. */
+	/** A draft the form starts from: every field, its people ticked for a notification. */
 	draft?: DraftFields;
+	/** Create is on its way. */
 	pending: boolean;
+	/** Save draft is on its way. */
+	savingDraft: boolean;
 	error: Error | null;
 	onSubmit: (input: NewTask) => void;
+	/** Save draft: the form's fields without the notify list, which a draft does not keep. */
+	onSaveDraft: (fields: DraftFields) => void;
 };
 
 type ChipProps = ButtonProps & ElementProps<"button", keyof ButtonProps> & { empty: boolean; ref?: Ref<HTMLButtonElement> };
@@ -62,11 +67,12 @@ function dueLabel(day: string | null, repeatDays: number | null): string {
  * manager, and as the assignee. Picking an assignee who may not hold the task makes them an editor: a non-member joins,
  * a viewer is promoted. People added get `editor` until picked otherwise, and a new assignee or a person added is
  * ticked for a notification. A change of the members that demotes or drops the assignee clears it. Cmd or Ctrl+Enter
- * sends the form from any field. The page owns the write: it gets the values and does the navigation and the toast.
+ * sends the form from any field. Save draft beside Create gives the same fields to keep as a draft; a title is enough
+ * for either. The page owns the writes: it gets the values and does the navigation and the toast.
  * A draft fills every field once; its assignee and its people come ticked, as if picked here, and a tag the tag list
  * no longer has is dropped.
  */
-export function NewTaskForm({ initialTags, draft, pending, error, onSubmit }: Props) {
+export function NewTaskForm({ initialTags, draft, pending, savingDraft, error, onSubmit, onSaveDraft }: Props) {
 	const users = api.cache.useUsers();
 	const currentUser = api.cache.useCurrentUser();
 	const tagList = api.cache.useTags();
@@ -140,6 +146,27 @@ export function NewTaskForm({ initialTags, draft, pending, error, onSubmit }: Pr
 	};
 	const repeatDays = dueDate.repeatDays === null ? null : RepeatDays.safeParse(dueDate.repeatDays);
 	const others = members.filter((member) => member.username !== currentUser.username);
+	// The fields for Create and Save draft alike, or null with the error shown while the due date row does not hold.
+	const collect = (values: { title: string; body: string }): DraftFields | null => {
+		if (dueDate.invalidDay) {
+			setDueDateError("Use dd.mm.yyyy for the due date");
+			return null;
+		}
+		if (repeatDays !== null && !repeatDays.success) {
+			setDueDateError("Repeat every a whole number of days, 1 or more");
+			return null;
+		}
+		return {
+			...values,
+			assignee,
+			tags,
+			dueDate: dueDate.dueDate,
+			// The server makes the author a manager whatever the list says, so the list carries the others.
+			members: others,
+			repeatDays: repeatDays === null ? null : repeatDays.data,
+			checklist: checklistShown ? checklistTexts(checklist) : [],
+		};
+	};
 	const outsiders = users.some((user) => !canBeAssignee(members, user.username));
 	return (
 		<Box
@@ -151,25 +178,11 @@ export function NewTaskForm({ initialTags, draft, pending, error, onSubmit }: Pr
 				event.currentTarget.requestSubmit();
 			}}
 			onSubmit={form.onSubmit((values) => {
-				if (dueDate.invalidDay) {
-					setDueDateError("Use dd.mm.yyyy for the due date");
-					return;
-				}
-				if (repeatDays !== null && !repeatDays.success) {
-					setDueDateError("Repeat every a whole number of days, 1 or more");
-					return;
-				}
-				onSubmit({
-					...values,
-					assignee,
-					tags,
-					dueDate: dueDate.dueDate,
-					// The server makes the author a manager whatever the list says, so the list carries the others.
-					members: others,
-					repeatDays: repeatDays === null ? null : repeatDays.data,
-					checklist: checklistShown ? checklistTexts(checklist) : [],
-					notify: notify.filter((username) => members.some((member) => member.username === username)),
-				});
+				// Enter and the shortcut submit the form past a disabled button.
+				if (pending || savingDraft) return;
+				const fields = collect(values);
+				if (fields === null) return;
+				onSubmit({ ...fields, notify: notify.filter((username) => members.some((member) => member.username === username)) });
 			})}
 		>
 			<Paper withBorder radius="md" p="md">
@@ -305,10 +318,23 @@ export function NewTaskForm({ initialTags, draft, pending, error, onSubmit }: Pr
 			<Group gap="xs" wrap="nowrap" mt="lg">
 				<NotifyUsersPicker members={members} value={notify} onChange={setNotify} />
 				<Group gap="sm" wrap="nowrap" ml="auto" style={{ flexShrink: 0 }}>
+					<Button
+						variant="default"
+						loading={savingDraft}
+						disabled={pending}
+						onClick={() =>
+							form.onSubmit((values) => {
+								const fields = collect(values);
+								if (fields !== null) onSaveDraft(fields);
+							})()
+						}
+					>
+						Save draft
+					</Button>
 					<Text size="xs" c="dimmed" visibleFrom="sm">
 						{/Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘ Enter" : "Ctrl Enter"}
 					</Text>
-					<Button type="submit" loading={pending}>
+					<Button type="submit" loading={pending} disabled={savingDraft}>
 						Create task
 					</Button>
 				</Group>
