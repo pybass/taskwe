@@ -8,6 +8,7 @@ import { errorResponse } from "./http.ts";
 import { createAuthRoutes } from "./routes/auth.ts";
 import { createBackupRoutes } from "./routes/backup.ts";
 import { createChatRoutes } from "./routes/chat.ts";
+import { createDictationRoutes } from "./routes/dictation.ts";
 import { createDraftRoutes } from "./routes/draft.ts";
 import { createEventRoutes } from "./routes/event.ts";
 import { createMcpRoutes } from "./routes/mcp.ts";
@@ -41,6 +42,7 @@ export function createServer(api: Api, hostname: string, secureCookie: boolean):
 			...createPushRoutes(api),
 			...createBackupRoutes(api),
 			...createChatRoutes(api),
+			...createDictationRoutes(api),
 			...createDraftRoutes(api),
 			...createMcpRoutes(api),
 			// Keeps an unknown API path from falling through to the SPA with a 200.

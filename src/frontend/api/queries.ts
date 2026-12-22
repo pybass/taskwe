@@ -180,6 +180,14 @@ export function getChat() {
 	});
 }
 
+/** The speech models a dictation in the chat can use now; empty while the server has no dictation. */
+export function listSpeechModels() {
+	return queryOptions({
+		queryKey: ["dictations", "models"],
+		queryFn: async () => z.array(z.string()).parse(await httpClient.get("/api/dictations/models")),
+	});
+}
+
 /**
  * The user's drafts of new tasks, last written first, for the Drafts page and the number on its menu entry. The agent
  * writes drafts too, behind the browser's back: the chat page marks this stale when an answer ends.

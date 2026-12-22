@@ -120,6 +120,8 @@ ssh host 'printf "AIWE_URL=http://127.0.0.1:8000\nAIWE_TOKEN=<the token>\n" > /h
 
 Then write the same token in the `config.toml` of aiwe.
 
+Dictation in the chat needs two more lines in the same file, `VOXO_URL` and `VOXO_TOKEN`; see the README.
+
 Caddy passes every path to the app, so `/mcp`, where the agent of the chat calls taskwe, is reachable from outside
 too. Only the short token of an agent opens it.
 

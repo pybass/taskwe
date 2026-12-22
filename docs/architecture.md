@@ -65,6 +65,10 @@ chat: it sends a message, asks for the answer, and stops it, over the API of aiw
 `Core` takes. So the methods of the chat in `Api` are async. It gives the agent a short token per message, kept in
 memory: a restart ends them. Nothing polls in the background: the page asks for the chat, and the chat asks aiwe.
 
+**voxo.** The dictation service, `core/features/dictation/service.ts`, is the one client of voxo, which turns speech into
+text, with `VOXO_URL` and `VOXO_TOKEN`, which `Core` takes. The browser runs voxo's own page script and sends the sound to
+taskwe, which passes it on: the token of voxo never reaches a browser.
+
 **Api.** `core/api.ts` is the checked door into `Core`, for any client that acts for a user. A method takes the session
 token, resolves the user through the `session` service, checks the role in the task or the admin flag, and then calls
 the services. The methods of the agent of the chat take its short token instead. Every access rule is stated and checked there, with one exception: the login lockout, 5

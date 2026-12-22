@@ -47,7 +47,8 @@ import { ForbiddenError, InvalidOperationError, NotFoundError, UnauthorizedError
  *   changes a task only through `createTask` and `updateTask`: each moves the task's `updatedAt` to the write's time,
  *   and records an unread notification for each user the body's `notify` names, then sends each of them a push per
  *   subscribed device, push.ts, without waiting for it. No other write notifies anyone. Every method returns the
- *   record as it is after the write. Every method is synchronous but those of the chat that call aiwe.
+ *   record as it is after the write. Every method is synchronous but those of the chat that
+ *   call aiwe and those of the dictation, which call voxo.
  * - The methods of the agent take the short token the chat gave the agent of a user with a message, not a session:
  *   the agent acts as that user, and only on the drafts and the reads listed there.
  */
@@ -487,6 +488,40 @@ export class Api {
 		const user = this.ensureAuthenticated(token);
 		await this.core.services.chat.stopAnswer(user.username);
 		return this.core.services.chat.getChat(user.username);
+	}
+
+	// --- Dictation ---
+	// A user says a message of the chat in place of typing it: voxo turns the sound into text, which the page puts in the
+	// message box. Nothing of a dictation is stored, and it writes no events.
+
+	/**
+	 * The names of the speech models a dictation can use now, in the order of voxo. Any user may call. Empty when the
+	 * admin has not connected voxo, and when voxo is down or has no model: the page then offers no dictation.
+	 */
+	async listSpeechModels(token: string): Promise<string[]> {
+		this.ensureAuthenticated(token);
+		return this.core.services.dictation.listSpeechModels();
+	}
+
+	/**
+	 * The page script of voxo, a JavaScript module that takes the sound of the microphone and sends it in pieces. Any
+	 * user may call. InvalidOperationError as `dictate`.
+	 */
+	async getDictationScript(token: string): Promise<string> {
+		this.ensureAuthenticated(token);
+		return this.core.services.dictation.getScript();
+	}
+
+	/**
+	 * Turn a piece of the sound of a dictation into text. Any user may call. `query` is the query string the page script
+	 * made, which names the dictation, the piece, and the model, and `sound` is the piece; both go to voxo as they are,
+	 * and the answer is voxo's JSON for that script. InvalidOperationError, in words for the user, when voxo is not
+	 * connected, is not reached, or refuses the piece, as for an unknown model. Takes up to a minute while voxo loads a
+	 * model.
+	 */
+	async dictate(token: string, query: string, sound: ArrayBuffer): Promise<string> {
+		this.ensureAuthenticated(token);
+		return this.core.services.dictation.dictate(query, sound);
 	}
 
 	// --- Drafts ---

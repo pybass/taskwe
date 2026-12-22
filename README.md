@@ -12,7 +12,7 @@ same username in both.
 - Search over every task you can read. Installs as a web app and opens offline.
 - Backups and restore from the admin page.
 - Drafts of new tasks: save one word, and finish it later on any device.
-- A chat with an AI agent, run by aiwe, that writes drafts of new tasks.
+- A chat with an AI agent, run by aiwe, that writes drafts of new tasks. A message may be dictated, with voxo.
 
 ## Requirements
 
@@ -32,6 +32,8 @@ variables:
 | `SITE_URL`   | `https://localhost` | The public address: `https:` makes the session cookie `Secure`, and every push names it. |
 | `AIWE_URL`   | unset               | The address of aiwe, which runs the agents of the chat, such as `http://127.0.0.1:8000`. |
 | `AIWE_TOKEN` | unset               | The token taskwe and aiwe share. Set both or neither; without them every message fails.  |
+| `VOXO_URL`   | unset               | The address of voxo, which turns speech into text, such as `http://127.0.0.1:7711`.      |
+| `VOXO_TOKEN` | unset               | What `voxo token` prints. Set both or neither; without them the chat has no microphone.  |
 
 The first start creates an empty database. Until it has a user, the site opens `/setup`, which creates the first
 admin: open it right after the start, since whoever opens it first becomes the admin.
@@ -40,6 +42,9 @@ admin: open it right after the start, since whoever opens it first becomes the a
 The chat needs aiwe on the same server: give taskwe its address and a long token made up for the two apps, and write
 the address of taskwe and the same token in the `[taskwe]` section of the `config.toml` of aiwe. Then set the agent of
 each user in aiwe; a user without one gets an error in the chat.
+
+The chat has a microphone when taskwe is given a [voxo](https://github.com/pybass/voxo) that runs with a speech model.
+A browser gives the microphone only over HTTPS or on `localhost`.
 
 ## Development
 

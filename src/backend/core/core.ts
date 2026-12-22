@@ -8,6 +8,7 @@ import { InvalidOperationError } from "./errors.ts";
 import { BackupService } from "./features/backup/service.ts";
 import { type AiweConfig, ChatService } from "./features/chat/service.ts";
 import { CommentService } from "./features/comment/service.ts";
+import { DictationService, type VoxoConfig } from "./features/dictation/service.ts";
 import { DraftService } from "./features/draft/service.ts";
 import { EventService } from "./features/event/service.ts";
 import { NotificationService } from "./features/notification/service.ts";
@@ -32,6 +33,7 @@ type Services = {
 	readonly backup: BackupService;
 	readonly chat: ChatService;
 	readonly draft: DraftService;
+	readonly dictation: DictationService;
 };
 
 /** A container, not a layer: it owns the storage and the feature services over it. Clients call `core.services.<feature>`. */
@@ -45,12 +47,15 @@ export class Core {
 	readonly siteUrl: string;
 	/** Where aiwe runs the agents of the chat; null when the admin has not connected it, and every message fails. */
 	readonly aiwe: AiweConfig | null;
+	/** Where voxo turns speech into text; null when the admin has not connected it, and the chat has no microphone. */
+	readonly voxo: VoxoConfig | null;
 
 	/** `dataPath` is a folder, created when missing, or `:memory:` for a database that lives only in the process. */
-	constructor(dataPath: string, siteUrl = "https://localhost", aiwe: AiweConfig | null = null) {
+	constructor(dataPath: string, siteUrl = "https://localhost", aiwe: AiweConfig | null = null, voxo: VoxoConfig | null = null) {
 		this.dataPath = dataPath === ":memory:" ? null : dataPath;
 		this.siteUrl = siteUrl;
 		this.aiwe = aiwe;
+		this.voxo = voxo;
 		this.db = openDatabase(this.dataPath === null ? ":memory:" : join(this.dataPath, "taskwe.db"));
 		// Services store core and use it lazily; none may touch the database or core.services in its constructor.
 		this.services = {
@@ -66,6 +71,7 @@ export class Core {
 			backup: new BackupService(this),
 			chat: new ChatService(this),
 			draft: new DraftService(this),
+			dictation: new DictationService(this),
 		};
 		this.migrateDatabase();
 		this.updateCaches();

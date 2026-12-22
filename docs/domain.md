@@ -224,6 +224,11 @@ instructions.
   minutes, or one aiwe lost in a restart. Nothing is sent again by itself and nothing is undone: a draft already made
   stays. The page asks for the state while an answer is written; nothing runs in the background.
 - An answer ends with a link to each draft it made or changed, which opens the draft in the form.
+- A user may dictate a message: voxo, a speech-to-text service, turns the sound into text, which shows in the box while
+  the user speaks and is sent like a typed one. Until the dictation ends the box takes no typing. The microphone ends it,
+  and so does Send, which then sends the message. Nothing of the sound is stored.
+- The user picks the speech model, and the browser keeps the pick; none is the default. The chat has no microphone while
+  voxo is not set up, is down, or has no model.
 
 ## Search
 
