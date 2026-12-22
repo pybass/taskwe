@@ -110,7 +110,8 @@ function ChatPage() {
 				/>
 				<Textarea
 					ref={boxRef}
-					placeholder={dictation.state === "off" ? "Write a message" : "Listening…"}
+					// Empty while the microphone starts: "Listening…" tells the user to speak, and words said earlier are lost.
+					placeholder={{ off: "Write a message", starting: "", listening: "Listening…", ending: "" }[dictation.state]}
 					readOnly={dictation.state !== "off"}
 					autosize
 					minRows={2}
