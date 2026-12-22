@@ -17,7 +17,7 @@ same username in both.
 ## Requirements
 
 - Server: a Linux host, x64 or arm64. The binary bundles the runtime and the web app, so nothing else.
-- Development: [Bun](https://bun.sh) 1.4, [just](https://just.systems), and [uv](https://docs.astral.sh/uv/) for the git hooks.
+- Development: [Bun](https://bun.sh) 1.5, [just](https://just.systems), and [uv](https://docs.astral.sh/uv/) for the git hooks.
 
 ## Run
 

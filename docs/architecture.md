@@ -2,7 +2,7 @@
 
 ## Stack
 
-- Bun 1.4: runtime, package manager, bundler, test runner
+- Bun 1.5: runtime, package manager, bundler, test runner
 - Backend: `Bun.serve`, no web framework
 - Frontend: React, [TanStack Router](https://tanstack.com/router) and [Query](https://tanstack.com/query), [Mantine](https://mantine.dev/)
 - Schemas: [zod](https://zod.dev/), shared by both sides
