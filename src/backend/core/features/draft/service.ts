@@ -4,85 +4,138 @@ import type { Core } from "../../core.ts";
 import { jsonText } from "../../db/json.ts";
 import { InvalidOperationError, NotFoundError } from "../../errors.ts";
 
-const DRAFT_COLUMNS = "id, author, data, created_at AS createdAt, updated_at AS updatedAt";
+const DRAFT_COLUMNS = "number, author, data, created_at AS createdAt, updated_at AS updatedAt";
 
 /** A row of `DRAFT_COLUMNS`: the fields are JSON text in `data`. */
 const DraftRow = z
-	.object({ id: z.int(), author: z.string(), data: jsonText.pipe(DraftFields), createdAt: z.string(), updatedAt: z.string() })
+	.object({ number: z.int(), author: z.string(), data: jsonText.pipe(DraftFields), createdAt: z.string(), updatedAt: z.string() })
 	.transform(({ data, ...row }) => Draft.parse({ ...data, ...row }));
 
-/** An InvalidOperationError when `draft` was written after a form read it, at `readAt`. */
-function assertUnchanged(draft: Draft, readAt: string): void {
-	if (draft.updatedAt !== readAt) {
+/** The times of a draft as a form read them: `createdAt` says which draft it opened, `updatedAt` which version of it. */
+type OpenedDraft = Pick<Draft, "createdAt" | "updatedAt">;
+
+/** A NotFoundError when `draft` is not the one a form opened, created at `createdAt`, but a later one with its number. */
+function assertSameDraft(draft: Draft, createdAt: string): void {
+	if (draft.createdAt !== createdAt) {
+		throw new NotFoundError(`The draft you opened is gone. Draft ${draft.number} is another draft now.`);
+	}
+}
+
+/** An InvalidOperationError when `draft` was written after a form read it, at `updatedAt`. */
+function assertUnchanged(draft: Draft, updatedAt: string): void {
+	if (draft.updatedAt !== updatedAt) {
 		throw new InvalidOperationError("The draft has changed since you opened it. Open it again to see it as it is now.");
 	}
 }
 
-/** Owner of the `drafts` table: the drafts of new tasks, by their author or the agent of the chat. Writes no event. */
+/**
+ * Owner of the `drafts` table: the drafts of new tasks, by their author or the agent of the chat, and of
+ * `users.draft_cycle_position`, which numbers them. Writes no event.
+ */
 export class DraftService {
 	constructor(private readonly core: Core) {}
 
 	/** The drafts of `author`, last written first. */
 	listDrafts(author: string): Draft[] {
 		return this.core.db
-			.query(`SELECT ${DRAFT_COLUMNS} FROM drafts WHERE author = $author ORDER BY updated_at DESC, id DESC`)
+			.query(`SELECT ${DRAFT_COLUMNS} FROM drafts WHERE author = $author ORDER BY updated_at DESC, number DESC`)
 			.all({ author })
 			.map((row) => DraftRow.parse(row));
 	}
 
-	/** The draft `draftId` of `author`, or null when it is missing or another user's. */
-	private findDraft(author: string, draftId: number): Draft | null {
+	/** The draft `draftNumber` of `author`, or null when there is none. */
+	private findDraft(author: string, draftNumber: number): Draft | null {
 		const row = this.core.db
-			.query(`SELECT ${DRAFT_COLUMNS} FROM drafts WHERE id = $draftId AND author = $author`)
-			.get({ draftId, author });
+			.query(`SELECT ${DRAFT_COLUMNS} FROM drafts WHERE author = $author AND number = $draftNumber`)
+			.get({ author, draftNumber });
 		return row === null ? null : DraftRow.parse(row);
 	}
 
-	/** The draft `draftId` of `author`; another user's draft is a NotFoundError too, so an id tells nothing. */
-	getDraft(author: string, draftId: number): Draft {
-		const draft = this.findDraft(author, draftId);
-		if (draft === null) throw new NotFoundError(`No draft ${draftId}`);
+	/** The draft `draftNumber` of `author`; a missing one is a NotFoundError. */
+	getDraft(author: string, draftNumber: number): Draft {
+		const draft = this.findDraft(author, draftNumber);
+		if (draft === null) throw new NotFoundError(`No draft ${draftNumber}`);
 		return draft;
 	}
 
-	/** A new draft of `author`, checked as a new task, `TaskService.checkNewTask`. */
+	/** A new draft of `author` under the next number, checked as a new task, `TaskService.checkNewTask`. */
 	createDraft(author: string, fields: DraftFields): Draft {
 		this.core.services.task.checkNewTask(author, fields);
-		const now = new Date().toISOString();
-		const { lastInsertRowid } = this.core.db
-			.query("INSERT INTO drafts (author, data, created_at, updated_at) VALUES ($author, $data, $now, $now)")
-			.run({ author, data: JSON.stringify(fields), now });
-		return this.getDraft(author, Number(lastInsertRowid));
+		return this.core.db.transaction(() => {
+			const draftNumber = this.takeNumber(author);
+			this.core.db
+				.query(
+					"INSERT INTO drafts (author, number, data, created_at, updated_at) VALUES ($author, $draftNumber, $data, $now, $now)",
+				)
+				.run({ author, draftNumber, data: JSON.stringify(fields), now: new Date().toISOString() });
+			return this.getDraft(author, draftNumber);
+		})();
 	}
 
 	/**
-	 * Replace every field of the draft `draftId` of `author`, checked as a new task; another's is a NotFoundError. With
-	 * `readAt`, the `updatedAt` a form read, a draft written since is refused.
+	 * The number of the next draft of `author`, as `DraftNumber` says, in the transaction of its insert. Moves the
+	 * author's place in the circle, unless the number is from 100 up.
 	 */
-	updateDraft(author: string, draftId: number, fields: DraftFields, readAt?: string): Draft {
-		const draft = this.getDraft(author, draftId);
-		if (readAt !== undefined) assertUnchanged(draft, readAt);
+	private takeNumber(author: string): number {
+		const { position } = z
+			.object({ position: z.int() })
+			.parse(this.core.db.query("SELECT draft_cycle_position AS position FROM users WHERE username = $author").get({ author }));
+		const used = new Set(
+			z
+				.array(z.object({ number: z.int() }))
+				.parse(this.core.db.query("SELECT number FROM drafts WHERE author = $author").all({ author }))
+				.map((row) => row.number),
+		);
+		for (let step = 0; step < 99; step++) {
+			const draftNumber = ((position + step) % 99) + 1;
+			if (used.has(draftNumber)) continue;
+			this.core.db
+				.query("UPDATE users SET draft_cycle_position = $draftNumber WHERE username = $author")
+				.run({ draftNumber, author });
+			return draftNumber;
+		}
+		let draftNumber = 100;
+		while (used.has(draftNumber)) draftNumber++;
+		return draftNumber;
+	}
+
+	/**
+	 * Replace every field of the draft `draftNumber` of `author`, checked as a new task; a missing one is a
+	 * NotFoundError. With `opened`, the draft as a form read it, a draft written since is refused, and another draft
+	 * under the number is a NotFoundError.
+	 */
+	updateDraft(author: string, draftNumber: number, fields: DraftFields, opened?: OpenedDraft): Draft {
+		const draft = this.getDraft(author, draftNumber);
+		if (opened !== undefined) {
+			assertSameDraft(draft, opened.createdAt);
+			assertUnchanged(draft, opened.updatedAt);
+		}
 		this.core.services.task.checkNewTask(author, fields);
 		this.core.db
-			.query("UPDATE drafts SET data = $data, updated_at = $now WHERE id = $draftId")
-			.run({ data: JSON.stringify(fields), now: new Date().toISOString(), draftId });
-		return this.getDraft(author, draftId);
-	}
-
-	/** Delete the draft `draftId` of `author`; another's or a missing one is a NotFoundError. */
-	deleteDraft(author: string, draftId: number): void {
-		this.getDraft(author, draftId);
-		this.core.db.query("DELETE FROM drafts WHERE id = $draftId").run({ draftId });
+			.query("UPDATE drafts SET data = $data, updated_at = $now WHERE author = $author AND number = $draftNumber")
+			.run({ data: JSON.stringify(fields), now: new Date().toISOString(), author, draftNumber });
+		return this.getDraft(author, draftNumber);
 	}
 
 	/**
-	 * Delete the draft `draftId` of `author` for the task made from it, in the transaction of that write: a draft
-	 * written after `readAt`, the `updatedAt` the form read, is refused, which undoes the task. One that is gone passes.
+	 * Delete the draft `draftNumber` of `author`; a missing one is a NotFoundError. With `createdAt`, that of the draft a
+	 * form opened, so is another draft under the number.
 	 */
-	consumeDraft(author: string, draftId: number, readAt: string): void {
-		const draft = this.findDraft(author, draftId);
-		if (draft === null) return;
-		assertUnchanged(draft, readAt);
-		this.deleteDraft(author, draftId);
+	deleteDraft(author: string, draftNumber: number, createdAt?: string): void {
+		const draft = this.getDraft(author, draftNumber);
+		if (createdAt !== undefined) assertSameDraft(draft, createdAt);
+		this.core.db.query("DELETE FROM drafts WHERE author = $author AND number = $draftNumber").run({ author, draftNumber });
+	}
+
+	/**
+	 * Delete the draft `draftNumber` of `author` for the task made from it, in the transaction of that write: a draft
+	 * written after the form read it, as `opened`, is refused, which undoes the task. One that is gone passes, and another
+	 * draft under its number stays.
+	 */
+	consumeDraft(author: string, draftNumber: number, opened: OpenedDraft): void {
+		const draft = this.findDraft(author, draftNumber);
+		if (draft === null || draft.createdAt !== opened.createdAt) return;
+		assertUnchanged(draft, opened.updatedAt);
+		this.deleteDraft(author, draftNumber);
 	}
 }

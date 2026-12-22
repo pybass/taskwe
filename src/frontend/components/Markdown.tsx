@@ -51,13 +51,13 @@ function parseTaskLink(href: string): { taskId: number; hash?: string } | null {
 	return { taskId: Number(match[1]), hash: url.hash === "" ? undefined : url.hash.slice(1) };
 }
 
-/** The draft id in a link to a draft in the new task form, /t/new?draft={id} on this site, or null for any other link. */
+/** The draft number in a link to a draft in the new task form, `/t/new?draft=5` on this site; null for any other link. */
 function parseDraftLink(href: string): number | null {
 	if (!URL.canParse(href, window.location.origin)) return null;
 	const url = new URL(href, window.location.origin);
 	if (url.origin !== window.location.origin || url.pathname !== "/t/new") return null;
-	const draftId = Number(url.searchParams.get("draft"));
-	return Number.isInteger(draftId) && draftId > 0 ? draftId : null;
+	const draftNumber = Number(url.searchParams.get("draft"));
+	return Number.isInteger(draftNumber) && draftNumber > 0 ? draftNumber : null;
 }
 
 /**

@@ -3,7 +3,7 @@
 // needs: initialize, ping, tools/list, and tools/call; any other is "method not found", which a client skips.
 
 import { z } from "zod";
-import { Id } from "#shared/base.ts";
+import { DraftNumber } from "#shared/base.ts";
 import { AgentDraftPatch, AgentNewDraft } from "#shared/draft.ts";
 import pkg from "../../../../package.json";
 import type { Api } from "../../core/api.ts";
@@ -54,7 +54,7 @@ function tool<T>(name: string, description: string, input: z.ZodType<T>, call: (
 }
 
 const NoArguments = z.object({});
-const DraftKey = z.object({ draftId: Id });
+const DraftKey = z.object({ draftNumber: DraftNumber });
 
 /** Every tool of the agent: each one Api method of the agent, which checks the token. */
 function createTools(api: Api): Tool[] {
@@ -71,12 +71,12 @@ function createTools(api: Api): Tool[] {
 			NoArguments,
 			(agentToken) => api.agentListTags(agentToken),
 		),
-		tool("list_drafts", "The drafts of the user, last written first, each with its id.", NoArguments, (agentToken) =>
+		tool("list_drafts", "The drafts of the user, last written first, each with its number.", NoArguments, (agentToken) =>
 			api.agentListDrafts(agentToken),
 		),
 		tool(
 			"create_draft",
-			"Make a new draft of a task for the user and return it with its id. Without assignee the user is the assignee; null is " +
+			"Make a new draft of a task for the user and return it with its number. Without assignee the user is the assignee; null is " +
 				"nobody. An unknown user, an assignee who is not the user or a member with the role editor or manager, or a tag not " +
 				"in list_tags is an error.",
 			AgentNewDraft,
@@ -84,15 +84,20 @@ function createTools(api: Api): Tool[] {
 		),
 		tool(
 			"update_draft",
-			"Change the given fields of the draft draftId and return it whole. A field left out stays as it is; null, or an empty " +
+			"Change the given fields of the draft draftNumber and return it whole. A field left out stays as it is; null, or an empty " +
 				"text or list, clears it. A list replaces the whole list. Checked as create_draft.",
 			AgentDraftPatch.extend(DraftKey.shape),
-			(agentToken, { draftId, ...patch }) => api.agentUpdateDraft(agentToken, draftId, patch),
+			(agentToken, { draftNumber, ...patch }) => api.agentUpdateDraft(agentToken, draftNumber, patch),
 		),
-		tool("delete_draft", "Delete the draft draftId, when the user no longer wants it.", DraftKey, (agentToken, { draftId }) => {
-			api.agentDeleteDraft(agentToken, draftId);
-			return "Deleted.";
-		}),
+		tool(
+			"delete_draft",
+			"Delete the draft draftNumber, when the user no longer wants it.",
+			DraftKey,
+			(agentToken, { draftNumber }) => {
+				api.agentDeleteDraft(agentToken, draftNumber);
+				return "Deleted.";
+			},
+		),
 	];
 }
 

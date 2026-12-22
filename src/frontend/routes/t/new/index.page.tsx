@@ -13,7 +13,7 @@ import { NewTaskForm } from "./-local/NewTaskForm.tsx";
 
 export const Route = createFileRoute("/_auth/t/new")({
 	// `tag` presets the form's tags, as the task list's URL carries them; its "New task" sends them. A name the tag
-	// list lacks is dropped by the page. `draft` fills the form from a draft of the user instead.
+	// list lacks is dropped by the page. `draft`, a draft number, fills the form from a draft of the user instead.
 	validateSearch: z.object({
 		tag: TaskListQuery.shape.tag.catch([]),
 		draft: z.coerce.number().int().positive().optional().catch(undefined),
@@ -36,7 +36,7 @@ export const Route = createFileRoute("/_auth/t/new")({
 function NewTaskPage() {
 	const { tag, draft } = Route.useSearch();
 	const tagNames = api.cache.useTags().map((known) => known.name);
-	if (draft !== undefined) return <DraftTask key={draft} draftId={draft} />;
+	if (draft !== undefined) return <DraftTask key={draft} draftNumber={draft} />;
 	return (
 		<>
 			<PageHeader title="New task" />
@@ -46,27 +46,27 @@ function NewTaskPage() {
 }
 
 /**
- * A new task filled from the user's draft `draftId`: Save draft keeps the form's changes in it, Create makes the task
+ * A new task filled from the user's draft `draftNumber`: Save draft keeps the form's changes in it, Create makes the task
  * and deletes the draft, and Delete draft deletes it.
  */
-function DraftTask({ draftId }: { draftId: number }) {
-	const fetched = useSuspenseQuery(api.queries.getDraft(draftId)).data;
-	// The draft as the form took it. A refetch must not move `updatedAt` on under a form that still shows the old
-	// fields: the server compares it to refuse a write over a draft written since.
+function DraftTask({ draftNumber }: { draftNumber: number }) {
+	const fetched = useSuspenseQuery(api.queries.getDraft(draftNumber)).data;
+	// The draft as the form took it. A refetch must not move its times on under a form that still shows the old fields:
+	// the server compares them to refuse a write over a draft written since, or over another one that got the number.
 	const [draft] = useState(fetched);
 	const navigate = useNavigate();
 	const deleteMutation = api.mutations.useDeleteDraft();
 	return (
 		<>
 			<PageHeader
-				title="New task from a draft"
+				title={`Draft ${draft.number}`}
 				bottomActions={
 					<DeleteButton
 						title="Delete draft"
-						message="Delete this draft? It does not come back."
+						message={`Delete Draft ${draft.number}? It does not come back.`}
 						label="Delete draft"
 						size="xs"
-						onConfirm={() => deleteMutation.mutate(draftId, { onSuccess: () => navigate({ to: "/drafts" }) })}
+						onConfirm={() => deleteMutation.mutate(draft, { onSuccess: () => navigate({ to: "/drafts" }) })}
 					/>
 				}
 			/>
@@ -78,8 +78,8 @@ function DraftTask({ draftId }: { draftId: number }) {
 
 /**
  * The form and its two writes. Create: a toast and the new task's page after it. Save draft: a toast and the Drafts
- * page, so the form never holds a draft it has not read. `draft` is the opened draft, which both writes name with the
- * `updatedAt` the form read.
+ * page, so the form never holds a draft it has not read. `draft` is the opened draft, which both writes name with its
+ * times as the form read them.
  */
 function CreateTaskForm({ initialTags = [], draft }: { initialTags?: string[]; draft?: Draft }) {
 	const navigate = useNavigate();
@@ -96,7 +96,7 @@ function CreateTaskForm({ initialTags = [], draft }: { initialTags?: string[]; d
 				// One error under the form: that of the last write.
 				saveMutation.reset();
 				createMutation.mutate(
-					{ ...input, draft: draft && { id: draft.id, updatedAt: draft.updatedAt } },
+					{ ...input, draft: draft && { number: draft.number, createdAt: draft.createdAt, updatedAt: draft.updatedAt } },
 					{
 						onSuccess: (task) => {
 							notifications.show({ message: `Task #${task.id} created`, color: "green" });
@@ -110,8 +110,8 @@ function CreateTaskForm({ initialTags = [], draft }: { initialTags?: string[]; d
 				saveMutation.mutate(
 					{ fields, opened: draft },
 					{
-						onSuccess: () => {
-							notifications.show({ message: "Draft saved", color: "green" });
+						onSuccess: (saved) => {
+							notifications.show({ message: `Draft ${saved.number} saved`, color: "green" });
 							navigate({ to: "/drafts" });
 						},
 					},

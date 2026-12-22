@@ -17,8 +17,8 @@ function draftDetails(draft: Draft): string {
 }
 
 /**
- * The user's drafts in the order given, each a link to the new task form filled from it: the title, then a line of the
- * due date with its repeat, the number of checklist items, the assignee, and the tags.
+ * The user's drafts in the order given, each a link to the new task form filled from it: its number in grey and the
+ * title, then a line of the due date with its repeat, the number of checklist items, the assignee, and the tags.
  */
 export function DraftList({ drafts }: { drafts: Draft[] }) {
 	return (
@@ -27,14 +27,19 @@ export function DraftList({ drafts }: { drafts: Draft[] }) {
 				const details = draftDetails(draft);
 				return (
 					<Paper
-						key={draft.id}
+						key={draft.number}
 						withBorder
 						radius="md"
 						p="sm"
 						c="inherit"
-						renderRoot={(props) => <Link to="/t/new" search={{ draft: draft.id }} {...props} />}
+						renderRoot={(props) => <Link to="/t/new" search={{ draft: draft.number }} {...props} />}
 					>
-						<Text fw={500}>{draft.title}</Text>
+						<Text fw={500}>
+							<Text span size="sm" fw={400} c="dimmed" mr={6}>
+								{draft.number}
+							</Text>
+							{draft.title}
+						</Text>
 						<Group gap="xs" mt={2}>
 							{details !== "" && (
 								<Text size="sm" c="dimmed">

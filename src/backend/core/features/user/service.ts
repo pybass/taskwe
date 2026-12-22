@@ -5,8 +5,9 @@ import { InvalidOperationError, NotFoundError } from "../../errors.ts";
 import { UserRow } from "./models.ts";
 
 /**
- * Owner of the `users` table. Every write records its event, by the actor given. Reads come from `users` and
- * `hashes`, a copy of the table; see `updateUsersCache`.
+ * Owner of the `users` table, except `draft_cycle_position`, which only the draft service reads and writes. Every write
+ * here records its event, by the actor given. Reads come from `users` and `hashes`, a copy of the table; see
+ * `updateUsersCache`.
  */
 export class UserService {
 	/** Keyed by username. */

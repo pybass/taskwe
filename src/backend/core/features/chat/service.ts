@@ -39,6 +39,8 @@ Rules:
 out what they do not tell.
 - When the user corrects something or asks to finish or change a draft, change the draft it is about with \
 update_draft, also when the user wrote that draft. Do not make a new draft for it.
+- Each draft has a number, which the user sees: "finish draft 27" is about the draft with the number 27. Write it as \
+"Draft 27", never as #27, which means task 27.
 - update_draft changes only the fields you send. Send only what the user asked to change; null, or an empty text or \
 list, clears a field. A list you send replaces the whole list, so keep in it the items, people, or tags the user did \
 not speak of. When update_draft refuses a tag of the draft as unknown, send the tags without it.
@@ -53,8 +55,8 @@ member who is an editor or a manager.
 - A checklist is a list of short steps or items to buy, each one line.
 - When a tool returns an error, fix the fields and call it again.
 - After a change, say in one or two sentences what the draft holds. Then end the answer with a markdown link to each \
-draft you made or changed, one on a line: the title of the draft as the text and /t/new?draft=ID as the address, with \
-the id of the draft, such as [Buy milk](/t/new?draft=12). The user opens the draft with it.`;
+draft you made or changed, one on a line: the number and the title of the draft as the text and /t/new?draft=NUMBER as \
+the address, such as [Draft 12: Buy milk](/t/new?draft=12). The user opens the draft with it.`;
 }
 
 /**

@@ -2,7 +2,7 @@
 // queries of the task routes.
 
 import { z } from "zod";
-import { Day, Id, Timestamp, Username } from "#shared/base.ts";
+import { Day, DraftNumber, Id, Timestamp, Username } from "#shared/base.ts";
 import { CommentBody, CommentNumber } from "#shared/comment.ts";
 import { TagName } from "#shared/tag.ts";
 import type { User } from "#shared/user.ts";
@@ -173,9 +173,10 @@ export const NewTask = z.object({
 	repeatDays: RepeatDays.nullable().default(null),
 	checklist: ChecklistItemTexts.default([]), // the items in order, all unchecked
 	notify: NotifyUsers,
-	// The caller's draft the task comes from, draft.ts, with its `updatedAt` as the form read it: deleted in the same
-	// write. A draft written since is kept, and the task is refused; one that is gone changes nothing.
-	draft: z.object({ id: Id, updatedAt: Timestamp }).optional(),
+	// The caller's draft the task comes from, draft.ts, with its times as the form read them: deleted in the same write.
+	// A draft written since is kept, and the task is refused; one that is gone, its number maybe given to another draft,
+	// changes nothing.
+	draft: z.object({ number: DraftNumber, createdAt: Timestamp, updatedAt: Timestamp }).optional(),
 });
 export type NewTask = z.infer<typeof NewTask>;
 

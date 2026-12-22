@@ -227,7 +227,7 @@ export class TaskService {
 				taskId,
 				input.checklist.map((text) => ({ text, checked: false })),
 			);
-			if (input.draft !== undefined) this.core.services.draft.consumeDraft(author, input.draft.id, input.draft.updatedAt);
+			if (input.draft !== undefined) this.core.services.draft.consumeDraft(author, input.draft.number, input.draft);
 			const event: NewTaskEvent = { kind: "task.created", taskId, actor: author, data, createdAt: now };
 			this.core.services.notification.recordNotifications(this.core.services.event.recordEvent(event), input.notify);
 			return event;

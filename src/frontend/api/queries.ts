@@ -200,10 +200,10 @@ export function listDrafts() {
 }
 
 /** A draft of the user, for the new task form; under the drafts key. */
-export function getDraft(draftId: number) {
+export function getDraft(draftNumber: number) {
 	return queryOptions({
-		queryKey: ["drafts", draftId],
-		queryFn: async () => Draft.parse(await httpClient.get(`/api/drafts/${draftId}`)),
+		queryKey: ["drafts", draftNumber],
+		queryFn: async () => Draft.parse(await httpClient.get(`/api/drafts/${draftNumber}`)),
 	});
 }
 

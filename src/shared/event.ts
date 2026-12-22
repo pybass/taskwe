@@ -136,10 +136,10 @@ export type AdminEvent = z.infer<typeof AdminEvent>;
  *   session, the sessions a password change ends); the passwords, of which an event records only the fact of a
  *   change; the unread notifications and their clearing; Web Push, the devices' subscriptions and the server's key
  *   pair; the backup files, made, uploaded, renamed, deleted, or downloaded, a restore apart; the search indexes,
- *   which the database derives from the rows; and the chat messages and the drafts, chat.ts and draft.ts. A new kind
- *   of data is in the events unless added to this list.
+ *   which the database derives from the rows; and the chat messages and the drafts, chat.ts and draft.ts, with the last
+ *   draft number given to a user. A new kind of data is in the events unless added to this list.
  * - So every other row can be rebuilt from the events alone: start from an empty database and apply each event in id
- *   order as its kind's shape says, the users without their passwords. A username rename, which only a script does,
+ *   order as its kind's shape says, the users without their passwords and their last draft number. A username rename, which only a script does,
  *   rewrites the rows and not the events, so a rebuild gives the usernames as they were before it. The author and the creation time of a task, a
  *   comment, a tag, or a user are the actor and the time of the event that made it; a tag rename renames the name on
  *   the tasks too. The rows stay the truth for every read; nothing replays the events.

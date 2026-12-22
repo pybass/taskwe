@@ -9,11 +9,11 @@
 -- what is declared below. Every table is STRICT, so a column holds only its declared type. A cascade relies on
 -- `PRAGMA foreign_keys = ON`, which db.ts sets on every connection since SQLite does not store it.
 -- Keys: a user is its username and a tag its name. `id` is unique over the whole table, `number` only within its
--- parent: a comment is its task and its number. A column that points at a user is named by the role it holds,
+-- parent: a comment is its task and its number, a draft its author and its number. A column that points at a user is named by the role it holds,
 -- `author`, `assignee`, `actor`, else `username`. Every table that belongs to a task starts with `task_`.
 -- A list that belongs to a row is a child table, never a JSON column: a read packs it with json_group_array. The JSON
 -- columns are events.data and drafts.data, documents that nothing filters on.
--- AUTOINCREMENT on the ids of tasks, events, chat messages, and drafts: an id is never reused after a delete. A
+-- AUTOINCREMENT on the ids of tasks, events, and chat messages: an id is never reused after a delete. A
 -- restore keeps the counters at the higher of the two databases' (Core.replaceDatabase), so a task id in a link never
 -- names a second task.
 
@@ -25,7 +25,11 @@ CREATE TABLE users (
 	username      TEXT    NOT NULL PRIMARY KEY,
 	password_hash TEXT    NOT NULL,        -- argon2id from Bun.password; never leaves core
 	is_admin      INTEGER NOT NULL DEFAULT 0 CHECK (is_admin IN (0, 1)), -- a boolean in the API
-	created_at    TEXT    NOT NULL
+	created_at    TEXT    NOT NULL,
+	-- The last draft number given from 1 to 99, 0 before the first: the next draft takes the next free one. Stored, since
+	-- the drafts left do not tell it. Written by the draft service, with no event; never leaves core. A restore sets it
+	-- back, unlike the id counters.
+	draft_cycle_position INTEGER NOT NULL DEFAULT 0 CHECK (draft_cycle_position BETWEEN 0 AND 99)
 ) STRICT, WITHOUT ROWID;
 
 -- A login session, never exposed by the API. Created at login and deleted at logout; the expired ones of every user
@@ -197,17 +201,16 @@ CREATE TABLE chat_messages (
 CREATE INDEX chat_messages_username ON chat_messages (username, id);
 
 -- A draft of a new task, written by its author or by the agent of the chat; see draft.ts. Deleted when it becomes a
--- task or by its author or the agent. Writes no event.
+-- task or by its author or the agent. Writes no event. The key also finds the drafts of a user, too few to need an
+-- index for their order.
 CREATE TABLE drafts (
-	id         INTEGER PRIMARY KEY AUTOINCREMENT,
 	author     TEXT    NOT NULL REFERENCES users (username),
+	number     INTEGER NOT NULL CHECK (number >= 1), -- `DraftNumber` in base.ts; given again once the draft is gone
 	data       TEXT    NOT NULL CHECK (json_valid(data) AND json_type(data) = 'object'), -- `DraftFields` in draft.ts
 	created_at TEXT    NOT NULL,
-	updated_at TEXT    NOT NULL
-) STRICT;
-
--- The drafts of a user.
-CREATE INDEX drafts_author ON drafts (author, id);
+	updated_at TEXT    NOT NULL,
+	PRIMARY KEY (author, number)
+) STRICT, WITHOUT ROWID;
 
 -- Full-text search over the current text of the tasks and their comments; see the search service. Two FTS5 indexes
 -- over the rows themselves (external content), so the text is not stored twice: `task_search` over the title and the

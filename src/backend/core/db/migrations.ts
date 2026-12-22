@@ -191,12 +191,42 @@ const v2: Migration = (db) => {
 	`);
 };
 
+// Schema v3: a draft is numbered per author; explained in schema.sql. A draft keeps its id as its number, so the links in
+// the chat keep working, and every user's circle goes on after the last id given, so a number from an old link does not
+// come back at once. From id 99 on it starts at 1, so the oldest numbers come back first. That id is read before the old
+// table goes: a drop removes its row from sqlite_sequence.
+const v3: Migration = (db) => {
+	db.run(`
+		ALTER TABLE users ADD COLUMN draft_cycle_position INTEGER NOT NULL DEFAULT 0
+			CHECK (draft_cycle_position BETWEEN 0 AND 99);
+
+		UPDATE users SET draft_cycle_position =
+			COALESCE((SELECT MIN(seq, 99) FROM sqlite_sequence WHERE name = 'drafts'), 0);
+
+		ALTER TABLE drafts RENAME TO drafts_old;
+
+		CREATE TABLE drafts (
+			author     TEXT    NOT NULL REFERENCES users (username),
+			number     INTEGER NOT NULL CHECK (number >= 1),
+			data       TEXT    NOT NULL CHECK (json_valid(data) AND json_type(data) = 'object'),
+			created_at TEXT    NOT NULL,
+			updated_at TEXT    NOT NULL,
+			PRIMARY KEY (author, number)
+		) STRICT, WITHOUT ROWID;
+
+		INSERT INTO drafts (author, number, data, created_at, updated_at)
+			SELECT author, id, data, created_at, updated_at FROM drafts_old;
+
+		DROP TABLE drafts_old;
+	`);
+};
+
 /**
  * Applied in order by db.ts to a database behind the latest version: `MIGRATIONS[i]` brings it to version `i + 1`,
  * and each one commits together with its version bump. A new database runs schema.sql instead and starts at
  * `SCHEMA_VERSION`. A schema change is a new migration appended here and the same change in schema.sql.
  */
-export const MIGRATIONS: readonly Migration[] = [v1, v2];
+export const MIGRATIONS: readonly Migration[] = [v1, v2, v3];
 
 /** The schema version this build makes and reads: the `PRAGMA user_version` of a current database. */
 export const SCHEMA_VERSION = MIGRATIONS.length;

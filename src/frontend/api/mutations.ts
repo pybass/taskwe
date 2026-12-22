@@ -218,7 +218,8 @@ export function useStopChatAnswer() {
 
 /**
  * Saves the new task form as a draft: a new one, or over `opened`, the draft as the form read it, which the server
- * refuses when the draft was written since. Only the list of drafts goes stale: the form leaves the draft it shows.
+ * refuses when the draft was written since or its number is another draft's now. Only the list of drafts goes stale: the
+ * form leaves the draft it shows.
  */
 export function useSaveDraft() {
 	const queryClient = useQueryClient();
@@ -227,17 +228,25 @@ export function useSaveDraft() {
 			Draft.parse(
 				opened === undefined
 					? await httpClient.post("/api/drafts", fields)
-					: await httpClient.put(`/api/drafts/${opened.id}`, { ...fields, updatedAt: opened.updatedAt }),
+					: await httpClient.put(`/api/drafts/${opened.number}`, {
+							...fields,
+							createdAt: opened.createdAt,
+							updatedAt: opened.updatedAt,
+						}),
 			),
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["drafts"], exact: true }),
 	});
 }
 
-/** Deletes a draft of the user. Only the list of drafts goes stale: the form that shows the draft leaves it. */
+/**
+ * Deletes a draft of the user, as the form opened it: the server keeps another draft that got its number. Only the list
+ * of drafts goes stale: the form that shows the draft leaves it.
+ */
 export function useDeleteDraft() {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: (draftId: number) => httpClient.delete(`/api/drafts/${draftId}`),
+		mutationFn: (opened: Draft) =>
+			httpClient.delete(`/api/drafts/${opened.number}?createdAt=${encodeURIComponent(opened.createdAt)}`),
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["drafts"], exact: true }),
 	});
 }

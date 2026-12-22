@@ -131,9 +131,10 @@ updated. A write that changes nothing writes no event: a task write is rejected,
 
 Everything is recorded but a short list: the sessions, the passwords (a change is recorded as a fact), the unread
 notifications, the push subscriptions and the server's key pair, the backup files (a restore is recorded), the
-search indexes, the chat, and the drafts. A new kind of data is recorded unless added to the list. So every other row
-can be rebuilt from the events alone, in id order, the users without their passwords, and with the usernames as they
-were before any rename by a script. The rows stay the truth for every read; nothing replays the events. `Event` in `src/shared/event.ts` holds the list and the rule in full.
+search indexes, the chat, and the drafts with the last draft number of each user. A new kind of data is recorded unless
+added to the list. So every other row can be rebuilt from the events alone, in id order, the users without their
+passwords and last draft numbers, and with the usernames as they were before any rename by a script. The rows stay the
+truth for every read; nothing replays the events. `Event` in `src/shared/event.ts` holds the list and the rule in full.
 
 A user changes a task only through two forms, each one write with one event and one notify list: the new task form,
 `task.created`, and the update form, `task.updated`. A tick, a removed done, and a comment edit are parts of the
@@ -194,8 +195,12 @@ Not built: subscribing to every event of a task.
 
 A draft is a new task not made yet: the fields of the new task form, kept on the server, so a draft saved on a phone is
 finished on a computer. It keeps unfinished thoughts out of the tasks: a title alone is a draft. Unlike a task, a draft
-has no number, writes no event, stands in no task list, and can be deleted.
+writes no event, stands in no task list, and can be deleted.
 
+- A draft has a number among the drafts of its author, short enough to say to the agent: "finish draft 27". The numbers
+  go in a circle from 1 to 99: a new draft takes the next free one after the last one given. Only while all of these
+  are in use, it takes the smallest free number from 100. So a number comes back once its draft is gone, and an old
+  link in the chat may open another draft. It is written "Draft 27", never "#27", which is task 27.
 - Only its author sees a draft. The author saves it from the new task form, with Save draft, and the agent of the chat
   writes it for them: one kind of draft, and each changes or deletes a draft the other made.
 - A draft opens in the new task form. Save draft keeps the changes, Create makes the task and deletes the draft, and
@@ -205,6 +210,8 @@ has no number, writes no event, stands in no task list, and can be deleted.
 - A changed draft is not overwritten: Save draft and Create are refused when the draft was written after the form
   opened it, by the agent or from another device, and the form keeps its text. A write of the agent compares nothing:
   the last one wins.
+- A form left open never touches another draft that got its number meanwhile: Save draft and Delete draft are refused,
+  and Create makes the task and leaves the other draft.
 
 ## Chat
 
@@ -275,7 +282,7 @@ database, is damaged, or has a schema version or a schema other than the running
 nothing changes and no backup is made. Every session ends, the admin's and those saved in the file included, and everyone logs in again with the
 passwords of that time. The number counters do not go back: a task written after the backup is lost, but its
 number is not given to a new task, so a link or a `#42` in a chat never names a second task. Only a restore by hand
-onto a lost database can reuse numbers.
+onto a lost database can reuse numbers. The draft numbers do go back.
 
 Nothing runs on a schedule: the app makes a backup when asked, and at start before a migration, named
 `taskwe-2026-09-12T10-30-00Z-before-v3.db`. When the app cannot start, a restore is by hand on the host, see
@@ -300,11 +307,11 @@ days ("Sat 12"), else a day and a month ("10 Mar"), with the year when more than
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/`              | The task list, filtered by the URL, `?tag=family&tag=car`, so a view is a link. Three tabs: Mine, the open tasks assigned to the user, the due within 3 days first, not paged; Open and Closed, every task the user reads, sorted by the URL. `/` is Mine; Mine is hidden, and the page shows Open, while none of the user's open tasks match the filter. A row shows the assignee alone; the author is on the task page. A menu tag filters it and becomes its title. The other filters sit behind one button. |
 | `/notifications` | The user's unread notifications, and the push switch of the device.                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `/drafts`        | The user's drafts of new tasks, last written first. A draft opens in the new task form.                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `/drafts`        | The user's drafts of new tasks, last written first, each with its number. A draft opens in the new task form.                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `/activity`      | What changed lately in the user's tasks.                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `/t/{number}`    | One task: its body, its members, its events with the comments, and the update form.                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `/search`        | The search results over the user's tasks, by status and tags, as a link.                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `/t/new`         | A new task: the author is its manager and its assignee, and adds members there. The header's "New task" leads here from every page; the task list presets its tags. The form has Save draft beside Create; with `?draft={id}` it is filled from a draft, and has Delete draft.                                                                                                                                                                                                                                  |
+| `/t/new`         | A new task: the author is its manager and its assignee, and adds members there. The header's "New task" leads here from every page; the task list presets its tags. The form has Save draft beside Create; with `?draft={number}` it is filled from a draft, and has Delete draft.                                                                                                                                                                                                                              |
 | `/chat`          | The chat with the AI agent: the messages, oldest first, then the box for the next one.                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `/password`      | Change your own password.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `/admin/tags`    | The tags, for an admin.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |

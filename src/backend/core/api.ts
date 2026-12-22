@@ -2,7 +2,14 @@
 
 import type { Backup, SchemaDifferences } from "#shared/backup.ts";
 import type { Chat, NewChatMessage } from "#shared/chat.ts";
-import { type AgentDraftPatch, type AgentNewDraft, type Draft, DraftFields, type DraftUpdate } from "#shared/draft.ts";
+import {
+	type AgentDraftPatch,
+	type AgentNewDraft,
+	type Draft,
+	type DraftDelete,
+	DraftFields,
+	type DraftUpdate,
+} from "#shared/draft.ts";
 import type { ActivityEntry, AdminEvent, TaskEvent } from "#shared/event.ts";
 import type { UnreadCount } from "#shared/notification.ts";
 import type { PushConfig, PushDevice } from "#shared/push.ts";
@@ -231,9 +238,10 @@ export class Api {
 	 * defaults of `NewTask` (task.ts). InvalidOperationError for an unknown user, an assignee who is not an editor or a
 	 * manager of the new task, or a tag name the tag list does not have. `notify` names who gets an unread notification
 	 * of this write: members of the task, never the user, else InvalidOperationError; the server adds nobody.
-	 * `draft` names the user's draft the task comes from, draft.ts, with its `updatedAt` as the form read it: the write
-	 * deletes it. A draft written since, by the agent or from another device, is an InvalidOperationError, and no task
-	 * is created. A draft that is gone, or is another user's, changes nothing.
+	 * `draft` names the user's draft the task comes from, draft.ts, with its `createdAt` and `updatedAt` as the form read
+	 * them: the write deletes it. A draft written since, by the agent or from another device, is an
+	 * InvalidOperationError, and no task is created. A draft that is gone changes nothing, and another draft that got its
+	 * number stays.
 	 */
 	createTask(token: string, input: NewTask): Task {
 		return this.core.services.task.createTask(this.ensureAuthenticated(token).username, input);
@@ -526,20 +534,21 @@ export class Api {
 
 	// --- Drafts ---
 	// A draft of a new task, `Draft` in draft.ts: its author saves it from the new task form, and the agent of the chat
-	// writes it for them. Only the author sees it; `createTask` turns it into a task. The drafts write no events.
+	// writes it for them. Only the author sees it; `createTask` turns it into a task. A draft is named by its number,
+	// `DraftNumber` in base.ts, among the caller's own drafts, so nobody reaches another user's. The drafts write no events.
 
 	/** The user's drafts, last written first. Any user may call. */
 	listDrafts(token: string): Draft[] {
 		return this.core.services.draft.listDrafts(this.ensureAuthenticated(token).username);
 	}
 
-	/** The user's draft `draftId`, for the new task form. Its author only: another's is a NotFoundError, as a missing one. */
-	getDraft(token: string, draftId: number): Draft {
-		return this.core.services.draft.getDraft(this.ensureAuthenticated(token).username, draftId);
+	/** The user's draft `draftNumber`, for the new task form. Any user may call. A missing one is a NotFoundError. */
+	getDraft(token: string, draftNumber: number): Draft {
+		return this.core.services.draft.getDraft(this.ensureAuthenticated(token).username, draftNumber);
 	}
 
 	/**
-	 * Save a new draft of the user. Any user may call. The fields left out take the defaults of `DraftFields`, so a
+	 * Save a new draft of the user under the user's next draft number. Any user may call. The fields left out take the defaults of `DraftFields`, so a
 	 * title alone is enough. InvalidOperationError as `createTask` for an unknown user, an assignee who is not an editor
 	 * or a manager, and a tag the tag list lacks.
 	 */
@@ -548,18 +557,25 @@ export class Api {
 	}
 
 	/**
-	 * Replace every field of the user's draft `draftId`, checked as `createDraft`. Its author only: another's is a
-	 * NotFoundError, as a missing one. `input.updatedAt` is the draft's `updatedAt` as the form read it: a draft written
-	 * since, by the agent or from another device, is an InvalidOperationError, and the draft stays as it is.
+	 * Replace every field of the user's draft `draftNumber`, checked as `createDraft`. Any user may call. A missing one is
+	 * a NotFoundError. `input.createdAt` and `input.updatedAt` are the draft's times as the form read them: a draft written
+	 * since, by the agent or from another device, is an InvalidOperationError, and another draft that got the number of
+	 * the opened one is a NotFoundError; the draft stays as it is.
 	 */
-	updateDraft(token: string, draftId: number, input: DraftUpdate): Draft {
-		const { updatedAt, ...fields } = input;
-		return this.core.services.draft.updateDraft(this.ensureAuthenticated(token).username, draftId, fields, updatedAt);
+	updateDraft(token: string, draftNumber: number, input: DraftUpdate): Draft {
+		const { createdAt, updatedAt, ...fields } = input;
+		return this.core.services.draft.updateDraft(this.ensureAuthenticated(token).username, draftNumber, fields, {
+			createdAt,
+			updatedAt,
+		});
 	}
 
-	/** Delete the user's draft `draftId`. Its author only: another's is a NotFoundError, as a missing one. */
-	deleteDraft(token: string, draftId: number): void {
-		this.core.services.draft.deleteDraft(this.ensureAuthenticated(token).username, draftId);
+	/**
+	 * Delete the user's draft `draftNumber`, also when it was written since the form read it. Any user may call. A missing
+	 * one is a NotFoundError, and so is another draft that got the number: `input.createdAt` is that of the opened draft.
+	 */
+	deleteDraft(token: string, draftNumber: number, input: DraftDelete): void {
+		this.core.services.draft.deleteDraft(this.ensureAuthenticated(token).username, draftNumber, input.createdAt);
 	}
 
 	// --- The agent ---
@@ -601,20 +617,20 @@ export class Api {
 	}
 
 	/**
-	 * Change the given fields of the user's draft `draftId`; the others stay as they are. The whole draft is then checked
-	 * as `createDraft`, so a tag deleted since is refused until `patch` drops it. Another's draft is a NotFoundError, as
-	 * a missing one. No version is compared: the last write wins.
+	 * Change the given fields of the user's draft `draftNumber`; the others stay as they are. The whole draft is then
+	 * checked as `createDraft`, so a tag deleted since is refused until `patch` drops it. A missing draft is a
+	 * NotFoundError. No version is compared: the last write wins.
 	 */
-	agentUpdateDraft(agentToken: string, draftId: number, patch: AgentDraftPatch): Draft {
+	agentUpdateDraft(agentToken: string, draftNumber: number, patch: AgentDraftPatch): Draft {
 		const { username } = this.getAgentUser(agentToken);
-		// The parse leaves only the fields: a draft has its id, author, and times too.
-		const fields = DraftFields.parse({ ...this.core.services.draft.getDraft(username, draftId), ...patch });
-		return this.core.services.draft.updateDraft(username, draftId, fields);
+		// The parse leaves only the fields: a draft has its number, author, and times too.
+		const fields = DraftFields.parse({ ...this.core.services.draft.getDraft(username, draftNumber), ...patch });
+		return this.core.services.draft.updateDraft(username, draftNumber, fields);
 	}
 
-	/** Delete the user's draft `draftId`. Another's draft is a NotFoundError, as a missing one. */
-	agentDeleteDraft(agentToken: string, draftId: number): void {
-		this.core.services.draft.deleteDraft(this.getAgentUser(agentToken).username, draftId);
+	/** Delete the user's draft `draftNumber`. A missing one is a NotFoundError. */
+	agentDeleteDraft(agentToken: string, draftNumber: number): void {
+		this.core.services.draft.deleteDraft(this.getAgentUser(agentToken).username, draftNumber);
 	}
 
 	// --- Access rules ---

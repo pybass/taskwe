@@ -1,7 +1,7 @@
 // Reference file: a draft of a new task, which its author or the agent of the chat writes and the author turns into a task.
 
 import { z } from "zod";
-import { Id, Timestamp, Username } from "#shared/base.ts";
+import { DraftNumber, Timestamp, Username } from "#shared/base.ts";
 import { NewTask } from "#shared/task.ts";
 
 /**
@@ -44,16 +44,24 @@ export type AgentDraftPatch = z.infer<typeof AgentDraftPatch>;
  * Kept apart from the chat messages, so a draft stays when old messages go. Writes no event.
  */
 export const Draft = DraftFields.extend({
-	id: Id,
+	number: DraftNumber,
 	author: Username,
-	createdAt: Timestamp,
+	createdAt: Timestamp, // never changes; a form sends it back to say which draft it opened, since a number comes back
 	updatedAt: Timestamp, // the last write; a form sends it back to say which version it read
 });
 export type Draft = z.infer<typeof Draft>;
 
 /**
- * The body of Save draft on an opened draft: every field, and `updatedAt` as the form read it. A draft written since,
- * by the agent or from another device, is not overwritten: `Api.updateDraft` refuses the write.
+ * The body of Save draft on an opened draft: every field, and `createdAt` and `updatedAt` as the form read them. A
+ * draft written since, by the agent or from another device, or another draft that got the number, is not overwritten:
+ * `Api.updateDraft` refuses the write.
  */
-export const DraftUpdate = DraftFields.extend({ updatedAt: Timestamp });
+export const DraftUpdate = DraftFields.extend({ createdAt: Timestamp, updatedAt: Timestamp });
 export type DraftUpdate = z.infer<typeof DraftUpdate>;
+
+/**
+ * The query of Delete draft: `createdAt` as the form read it, so another draft that got the number is not deleted. A
+ * change of the draft since does not matter.
+ */
+export const DraftDelete = z.object({ createdAt: Timestamp });
+export type DraftDelete = z.infer<typeof DraftDelete>;
