@@ -51,7 +51,7 @@ function parseTaskLink(href: string): { taskId: number; hash?: string } | null {
 	return { taskId: Number(match[1]), hash: url.hash === "" ? undefined : url.hash.slice(1) };
 }
 
-/** The draft id in a link to the new task form filled from a draft, /t/new?draft={id} on this site, or null for any other link. */
+/** The draft id in a link to a draft in the new task form, /t/new?draft={id} on this site, or null for any other link. */
 function parseDraftLink(href: string): number | null {
 	if (!URL.canParse(href, window.location.origin)) return null;
 	const url = new URL(href, window.location.origin);

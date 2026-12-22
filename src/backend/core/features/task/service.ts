@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { DraftFields } from "#shared/draft.ts";
 import type { TaskCreatedData, TaskUpdatedData } from "#shared/event.ts";
 import {
 	type ChecklistItem,
@@ -177,7 +178,7 @@ export class TaskService {
 	 * The members of a new task by `author`, the author a manager among them, after the checks of `Api.createTask` that
 	 * do not involve `notify`; a draft is checked with it too.
 	 */
-	checkNewTask(author: string, input: Omit<NewTask, "notify" | "draftId" | "draftUpdatedAt">): TaskMember[] {
+	checkNewTask(author: string, input: DraftFields): TaskMember[] {
 		const members = normalizeMembers([
 			...input.members.filter((member) => member.username !== author),
 			{ username: author, role: "manager" },
@@ -192,9 +193,6 @@ export class TaskService {
 	createTask(author: string, input: NewTask): Task {
 		const members = this.checkNewTask(author, input);
 		assertNotifyUsers(members, author, input.notify);
-		if (input.draftId !== undefined && input.draftUpdatedAt !== undefined) {
-			this.core.services.draft.assertDraftUnchanged(author, input.draftId, input.draftUpdatedAt);
-		}
 		const tags = normalizeTags(input.tags);
 		const data: z.infer<typeof TaskCreatedData> = {
 			title: input.title,
@@ -229,7 +227,7 @@ export class TaskService {
 				taskId,
 				input.checklist.map((text) => ({ text, checked: false })),
 			);
-			if (input.draftId !== undefined) this.core.services.draft.removeDraft(author, input.draftId);
+			if (input.draft !== undefined) this.core.services.draft.consumeDraft(author, input.draft.id, input.draft.updatedAt);
 			const event: NewTaskEvent = { kind: "task.created", taskId, actor: author, data, createdAt: now };
 			this.core.services.notification.recordNotifications(this.core.services.event.recordEvent(event), input.notify);
 			return event;

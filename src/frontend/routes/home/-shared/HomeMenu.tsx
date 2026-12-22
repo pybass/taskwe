@@ -8,14 +8,14 @@ import { TagMark } from "@/components/TagMarks.tsx";
 import "./home-menu.css";
 
 /**
- * The menu of the home pages: Notifications, Tasks, Drafts, Activity, and Chat, then the tags of the tag list in its order with the
- * open tasks the user reads that carry each, then the version at the bottom. Each tag is a `TagMark` from the start of
- * the icon column, in rows denser than the items above, a list of filters under the pages. A tag shows while it has an
- * open task or is the current item. Notifications shows while something is unread or while it is the page open, and Drafts, with the number of the
- * user's drafts, while there is a draft or while it is the page open. On the
- * task list the item of the page's title is current: Tasks with no tag in the filter, else the first tag's, whatever
- * the other filters. Tasks and a tag keep the tab of the task list open, so a tag on Mine shows the user's tasks with it, or Open when none of them carry it. On a
- * task no item is current.
+ * The menu of the home pages: Notifications, Tasks, Drafts, Activity, and Chat, then the tags of the tag list in its
+ * order with the open tasks the user reads that carry each, then the version at the bottom. Each tag is a `TagMark`
+ * from the start of the icon column, in rows denser than the items above, a list of filters under the pages. A tag
+ * shows while it has an open task or is the current item. Notifications shows while something is unread or while it is
+ * the page open, and Drafts, with the number of the user's drafts, while there is a draft or while it is the page open.
+ * On the task list the item of the page's title is current: Tasks with no tag in the filter, else the first tag's,
+ * whatever the other filters. Tasks and a tag keep the tab of the task list open, so a tag on Mine shows the user's
+ * tasks with it, or Open when none of them carry it. On a task no item is current.
  *
  * `sheet` is the phone's sheet: Notifications is left to the header's bell there, and the rows are taller for the
  * thumb. `onNavigate` runs on the click of any item, so the sheet closes.

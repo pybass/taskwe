@@ -38,12 +38,12 @@ admin: open it right after the start, since whoever opens it first becomes the a
 [Deployment](docs/deployment.md) puts the binary on a host behind Caddy with one command.
 
 The chat needs aiwe on the same server: give taskwe its address and a long token made up for the two apps, and write
-the address of taskwe and the same token in the `[taskwe]` section of the `config.toml` of aiwe. aiwe then sets the
-agent of each user; a user without one gets an error in the chat.
+the address of taskwe and the same token in the `[taskwe]` section of the `config.toml` of aiwe. Then set the agent of
+each user in aiwe; a user without one gets an error in the chat.
 
 ## Development
 
-`just` lists the recipes. `just sync` installs; `just dev` runs the server on port 3200 against `data/taskwe.db`,
+`just` lists the recipes. `just sync` installs; `just dev` runs the server on port 3000 against `data/taskwe.db`,
 `just dev 3001` on another port; `just seed` fills the database with demo data; `just check` runs the lint, the type
 checks, and the tests. A release is a tag: bump `version` in `package.json`, commit, push, then `just release` checks
 and tags `v<version>`.

@@ -15,9 +15,9 @@ export const Route = createFileRoute("/_auth/_home/chat")({
 
 /**
  * The chat with the AI agent: the messages, oldest first, then the box for the next one. The drafts the agent makes
- * are on the Drafts page.
- * Enter sends, Shift+Enter starts a new line; a text over the limit is refused by the server, with its reason. One message at a time: Send waits until the answer to the last one has
- * ended, and the page asks for it every 1.5 s meanwhile.
+ * are on the Drafts page. Enter sends, Shift+Enter starts a new line; a text over the limit is refused by the server,
+ * with its reason. One message at a time: Send waits until the answer to the last one has ended, and the page asks for
+ * it every 1.5 s meanwhile.
  */
 function ChatPage() {
 	const chat = useSuspenseQuery({

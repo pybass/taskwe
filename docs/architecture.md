@@ -65,9 +65,9 @@ chat: it sends a message, asks for the answer, and stops it, over the API of aiw
 `Core` takes. So the methods of the chat in `Api` are async. It gives the agent a short token per message, kept in
 memory: a restart ends them. Nothing polls in the background: the page asks for the chat, and the chat asks aiwe.
 
-**Api.** `core/api.ts` is the checked door into `Core`, for any client that acts for a user. Every method takes the
-session token, resolves the user through the `session` service, checks the role in the task or the admin flag, and
-then calls the services. Every access rule is stated and checked there, with one exception: the login lockout, 5
+**Api.** `core/api.ts` is the checked door into `Core`, for any client that acts for a user. A method takes the session
+token, resolves the user through the `session` service, checks the role in the task or the admin flag, and then calls
+the services. The methods of the agent of the chat take its short token instead. Every access rule is stated and checked there, with one exception: the login lockout, 5
 wrong passwords in 15 minutes, lives in the web layer, since it counts requests, which core never sees.
 
 **Errors.** Core throws four errors (`core/errors.ts`): unauthorized, forbidden, not found, and invalid operation.
@@ -77,10 +77,9 @@ stderr is the journal, see [deployment.md](deployment.md).
 
 **Clients.** A client calls `Api` in-process and renders the result. `src/backend/web/` is the one client today: a
 `Bun.serve` server whose routes parse the params and the body with a shared schema, call one `Api` method, and
-return JSON. No other rule lives there. A CLI would be another client, at the cost of an adapter and nothing more. The MCP server the agent of the chat calls,
-`/mcp` in `web/routes/mcp.ts`, is such a client: it takes the short token of the agent instead of a session, and each
-tool calls one method of the agent in `Api`. The tool names appear in the instructions the chat service writes for the
-agent.
+return JSON. No other rule lives there. One of its routes, `/mcp` in `web/routes/mcp.ts`, is the MCP server the agent of
+the chat calls: each tool calls one method of the agent in `Api`. The tool names appear in the instructions the chat
+service writes for the agent. A CLI would be another client, at the cost of an adapter and nothing more.
 
 `main.ts` wires it: `new Api(new Core(DATA_PATH))`, then the server. `DATA_PATH` is the one folder of the app's files:
 `taskwe.db` and `backups/`. `Core` opens the database there, gives `dataPath` to the services that work on files, and

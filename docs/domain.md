@@ -131,9 +131,9 @@ updated. A write that changes nothing writes no event: a task write is rejected,
 
 Everything is recorded but a short list: the sessions, the passwords (a change is recorded as a fact), the unread
 notifications, the push subscriptions and the server's key pair, the backup files (a restore is recorded), the
-search indexes, the chat, and the drafts. A new kind of data is recorded unless added to the list. So every other row can be rebuilt from the
-events alone, in id order, the users without their passwords, and with the usernames as they were before any rename
-by a script. The rows stay the truth for every read; nothing replays the events. `Event` in `src/shared/event.ts` holds the list and the rule in full.
+search indexes, the chat, and the drafts. A new kind of data is recorded unless added to the list. So every other row
+can be rebuilt from the events alone, in id order, the users without their passwords, and with the usernames as they
+were before any rename by a script. The rows stay the truth for every read; nothing replays the events. `Event` in `src/shared/event.ts` holds the list and the rule in full.
 
 A user changes a task only through two forms, each one write with one event and one notify list: the new task form,
 `task.created`, and the update form, `task.updated`. A tick, a removed done, and a comment edit are parts of the
@@ -205,7 +205,6 @@ has no number, writes no event, stands in no task list, and can be deleted.
 - A changed draft is not overwritten: Save draft and Create are refused when the draft was written after the form
   opened it, by the agent or from another device, and the form keeps its text. A write of the agent compares nothing:
   the last one wins.
-- The Drafts page lists the drafts, last written first.
 
 ## Chat
 
@@ -224,9 +223,7 @@ instructions.
   up, or no agent for the user, fails at once with the reason, and so does an answer stopped by the user, one past 5
   minutes, or one aiwe lost in a restart. Nothing is sent again by itself and nothing is undone: a draft already made
   stays. The page asks for the state while an answer is written; nothing runs in the background.
-- A draft is checked at each write as a new task, so the agent corrects its own mistakes. The rules of a draft are in
-  Drafts above. An answer ends with a link to each draft it made or changed, which opens the draft in the form.
-- The chat and the drafts write no events for now.
+- An answer ends with a link to each draft it made or changed, which opens the draft in the form.
 
 ## Search
 

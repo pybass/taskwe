@@ -125,7 +125,7 @@ export function useCreateTask() {
 		onSuccess: (_task, input) =>
 			Promise.all([
 				invalidateTaskQueries(queryClient),
-				input.draftId === undefined ? undefined : queryClient.invalidateQueries({ queryKey: ["drafts"], exact: true }),
+				input.draft === undefined ? undefined : queryClient.invalidateQueries({ queryKey: ["drafts"], exact: true }),
 			]),
 	});
 }

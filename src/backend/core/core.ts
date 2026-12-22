@@ -93,10 +93,10 @@ export class Core {
 	 * Replace `taskwe.db` with a copy of the file at `source` and reopen it: the copy is made first, so a failed copy
 	 * leaves the connection and the file as they were; then the connection is closed, the copy is renamed over the live
 	 * file in one step, the migrations and the caches run as at start, and every session of the file is deleted, so
-	 * everyone logs in again; every token of an agent of the chat ends too. The id counters end at the higher of the two databases': an older backup would otherwise
-	 * give new rows the ids of rows written since, and a task id lives on in links and mentions. `record` writes the
-	 * restore's event in the same transaction, after the counters, so its id repeats no id of the replaced file. The
-	 * caller checks the file first, see `BackupService.restoreBackup`. InvalidOperationError for `:memory:`.
+	 * everyone logs in again; every token of an agent of the chat ends too. The id counters end at the higher of the two
+	 * databases': an older backup would otherwise give new rows the ids of rows written since, and a task id lives on in
+	 * links and mentions. `record` writes the restore's event in the same transaction, after the counters, so its id
+	 * repeats no id of the replaced file. The caller checks the file first, see `BackupService.restoreBackup`. InvalidOperationError for `:memory:`.
 	 */
 	replaceDatabase(source: string, record: () => void): void {
 		if (this.dataPath === null) throw new InvalidOperationError("An in-memory database cannot be replaced");

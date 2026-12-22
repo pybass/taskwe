@@ -101,8 +101,8 @@ Restart=on-failure
 WantedBy=multi-user.target
 ```
 
-`DATA_PATH`, `HOST`, `PORT`, and `SITE_URL` are set in the unit, which the deploy writes anew each time. `DATA_PATH` is the folder of the app's files, created
-when missing: `taskwe.db` and `backups/`. `HOST` is the address to listen on; the unit leaves it at its default,
+`DATA_PATH`, `PORT`, and `SITE_URL` are set in the unit, which the deploy writes anew each time. `DATA_PATH` is the
+folder of the app's files, created when missing: `taskwe.db` and `backups/`. `HOST` is the address to listen on; the unit leaves it at its default,
 `127.0.0.1`, and a container sets `0.0.0.0`. `PORT` is the one given at the first deploy. `SITE_URL` is the site's address,
 which every push to a phone names as the sender's contact, as Web Push requires; when it starts with `https:`, the
 session cookie gets the `Secure` flag, since the app itself sees only Caddy's plain HTTP. The first start creates an
@@ -123,10 +123,10 @@ Then write the same token in the `config.toml` of aiwe.
 Caddy passes every path to the app, so `/mcp`, where the agent of the chat calls taskwe, is reachable from outside
 too. Only the short token of an agent opens it.
 
-Version 0.4 starts on an empty data folder: its schema starts again at v1, and it neither migrates nor restores a
-database or a backup of 0.3 or older. The 0.2 files are v1 too: the page refuses to restore one, since its schema
-differs, but the app would open one found as `taskwe.db` and then break. Before the first start of 0.4, move
-`taskwe.db` and `backups/` out of the data folder.
+Version 0.4 or later starts on an empty data folder: the schema started again at v1 in 0.4, and it neither migrates nor
+restores a database or a backup of 0.3 or older. The 0.2 files are v1 too: the page refuses to restore one, since its
+schema differs, but the app would open one found as `taskwe.db` and then break. Before the first start of 0.4 or later
+on a host that ran 0.3 or older, move `taskwe.db` and `backups/` out of the data folder.
 
 ```sh
 journalctl -u taskwe -f    # expect "Listening on http://127.0.0.1:<port>"

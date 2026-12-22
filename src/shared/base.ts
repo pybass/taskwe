@@ -7,13 +7,13 @@ import { z } from "zod";
 //   SQLite is parsed with the same schemas, so a value that leaves core has passed them.
 // - A limit counts characters of the trimmed text where a field says it is trimmed.
 
-// Keys: a task and an event are an id; a user is its username, a tag its name, and a comment its task and its
-// `number`. Guessable keys are fine: access is decided by membership, never by secrecy.
+// Keys: a task, an event, a draft, and a chat message are an id; a user is its username, a tag its name, and a comment
+// its task and its `number`. Guessable keys are fine: access is decided by membership, never by secrecy.
 
 /**
- * An id: the INTEGER PRIMARY KEY of a task or an event, unique over the whole table and never reused after a delete.
- * The field `id` exists only on an object that is a row of its table, in full or picked: `Task`, `TaskEvent`. Every
- * other field, parameter, or variable holding an id is named after its entity: `taskId`, `eventId`, never a bare
+ * An id: the INTEGER PRIMARY KEY of a task, an event, a draft, or a chat message, unique over the whole table and never
+ * reused after a delete. The field `id` exists only on an object that is a row of its table, in full or picked: `Task`,
+ * `TaskEvent`, `Draft`, `ChatMessage`. Every other field, parameter, or variable holding an id is named after its entity: `taskId`, `eventId`, never a bare
  * `id`. So an object that is not a row, such as a change in an event, says which table its id names.
  */
 export const Id = z.int();

@@ -96,7 +96,7 @@ function CreateTaskForm({ initialTags = [], draft }: { initialTags?: string[]; d
 				// One error under the form: that of the last write.
 				saveMutation.reset();
 				createMutation.mutate(
-					{ ...input, draftId: draft?.id, draftUpdatedAt: draft?.updatedAt },
+					{ ...input, draft: draft && { id: draft.id, updatedAt: draft.updatedAt } },
 					{
 						onSuccess: (task) => {
 							notifications.show({ message: `Task #${task.id} created`, color: "green" });

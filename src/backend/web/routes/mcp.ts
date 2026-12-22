@@ -4,10 +4,10 @@
 
 import { z } from "zod";
 import { Id } from "#shared/base.ts";
-import { DraftFields } from "#shared/draft.ts";
+import { AgentDraftPatch, AgentNewDraft } from "#shared/draft.ts";
 import pkg from "../../../../package.json";
 import type { Api } from "../../core/api.ts";
-import { ForbiddenError, InvalidOperationError, NotFoundError } from "../../core/errors.ts";
+import { InvalidOperationError, NotFoundError } from "../../core/errors.ts";
 import { handle, routes } from "../http.ts";
 
 /**
@@ -76,17 +76,18 @@ function createTools(api: Api): Tool[] {
 		),
 		tool(
 			"create_draft",
-			"Make a new draft of a task for the user and return it with its id. An unknown user, an assignee who is not the user " +
-				"or a member with the role editor or manager, or a tag not in list_tags is an error.",
-			DraftFields,
+			"Make a new draft of a task for the user and return it with its id. Without assignee the user is the assignee; null is " +
+				"nobody. An unknown user, an assignee who is not the user or a member with the role editor or manager, or a tag not " +
+				"in list_tags is an error.",
+			AgentNewDraft,
 			(agentToken, fields) => api.agentCreateDraft(agentToken, fields),
 		),
 		tool(
 			"update_draft",
-			"Replace every field of the draft draftId and return it. A field left out takes its default, so send the whole draft. " +
-				"Checked as create_draft.",
-			DraftFields.extend(DraftKey.shape),
-			(agentToken, { draftId, ...fields }) => api.agentUpdateDraft(agentToken, draftId, fields),
+			"Change the given fields of the draft draftId and return it whole. A field left out stays as it is; null, or an empty " +
+				"text or list, clears it. A list replaces the whole list. Checked as create_draft.",
+			AgentDraftPatch.extend(DraftKey.shape),
+			(agentToken, { draftId, ...patch }) => api.agentUpdateDraft(agentToken, draftId, patch),
 		),
 		tool("delete_draft", "Delete the draft draftId, when the user no longer wants it.", DraftKey, (agentToken, { draftId }) => {
 			api.agentDeleteDraft(agentToken, draftId);
@@ -144,12 +145,7 @@ export function createMcpRoutes(api: Api) {
 							});
 						} catch (e) {
 							// The errors of the rules go to the agent, which corrects its call; anything else is a bug.
-							if (
-								e instanceof ToolInputError ||
-								e instanceof InvalidOperationError ||
-								e instanceof NotFoundError ||
-								e instanceof ForbiddenError
-							) {
+							if (e instanceof ToolInputError || e instanceof InvalidOperationError || e instanceof NotFoundError) {
 								return rpcResult(id, { content: [{ type: "text", text: e.message }], isError: true });
 							}
 							throw e;

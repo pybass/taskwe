@@ -13,8 +13,9 @@
 -- `author`, `assignee`, `actor`, else `username`. Every table that belongs to a task starts with `task_`.
 -- A list that belongs to a row is a child table, never a JSON column: a read packs it with json_group_array. The JSON
 -- columns are events.data and drafts.data, documents that nothing filters on.
--- AUTOINCREMENT on the ids of tasks and events: an id is never reused after a delete. A restore keeps the counters at
--- the higher of the two databases' (Core.replaceDatabase), so a task id in a link never names a second task.
+-- AUTOINCREMENT on the ids of tasks, events, chat messages, and drafts: an id is never reused after a delete. A
+-- restore keeps the counters at the higher of the two databases' (Core.replaceDatabase), so a task id in a link never
+-- names a second task.
 
 -- A user; see user.ts. Never renamed and never deleted by the app: every author, member, and assignee column below,
 -- and task_repeat_dones.actor, point here without a cascade, so a script that renames or deletes a user must first rewrite or delete the

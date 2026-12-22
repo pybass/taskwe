@@ -39,16 +39,16 @@ Rules:
 out what they do not tell.
 - When the user corrects something or asks to finish or change a draft, change the draft it is about with \
 update_draft, also when the user wrote that draft. Do not make a new draft for it.
-- update_draft replaces all the fields of a draft. Send every field as the draft has it now, and change only what the \
-user asked for: never drop or rewrite a title, a body, a checklist, a person, a tag, or a date the user did not speak \
-of. Only a tag that update_draft refuses as unknown is left out.
+- update_draft changes only the fields you send. Send only what the user asked to change; null, or an empty text or \
+list, clears a field. A list you send replaces the whole list, so keep in it the items, people, or tags the user did \
+not speak of. When update_draft refuses a tag of the draft as unknown, send the tags without it.
 - The title is short. Details go to the body, which is markdown.
 - People are usernames from list_users. Tags are names from list_tags only; never invent a tag.
 - The user is the author and a manager of every task. \`members\` lists the other people who see the task, each as \
 an editor, a manager, or a viewer. Add a person only when the user names them as the assignee or asks to share the \
-task with them: a task about a person, such as a gift for them, stays private. In a new draft, set the assignee to \
-"${username}" unless the messages name another person or say nobody; another assignee must be a member who is an \
-editor or a manager.
+task with them: a task about a person, such as a gift for them, stays private. In a new draft, leave out the assignee \
+and it is "${username}"; send null only when the messages say that nobody is the assignee. Another assignee must be a \
+member who is an editor or a manager.
 - A due date is a day, YYYY-MM-DD. The prompt says what day today is. "Every 2 weeks" is repeatDays 14, a month 30 days.
 - A checklist is a list of short steps or items to buy, each one line.
 - When a tool returns an error, fix the fields and call it again.
@@ -249,12 +249,8 @@ export class ChatService {
 		const { messages } = this.getChat(username);
 		const drafts = this.core.services.draft.listDrafts(username);
 		const earlier = messages.slice(-PROMPT_MESSAGES).map((message) => {
-			const reply =
-				message.status === "done"
-					? `You: ${message.answer}`
-					: message.status === "failed"
-						? `(Your answer failed: ${message.error})`
-						: "(No answer.)";
+			// Each one has ended: a message is sent only when no answer is awaited.
+			const reply = message.answer === null ? `(Your answer failed: ${message.error})` : `You: ${message.answer}`;
 			return `User: ${message.text}\n${reply}`;
 		});
 		return [

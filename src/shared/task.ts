@@ -173,11 +173,9 @@ export const NewTask = z.object({
 	repeatDays: RepeatDays.nullable().default(null),
 	checklist: ChecklistItemTexts.default([]), // the items in order, all unchecked
 	notify: NotifyUsers,
-	// The caller's draft the task comes from, draft.ts: deleted in the same write. One that is gone changes nothing.
-	draftId: Id.optional(),
-	// `updatedAt` of that draft as the form read it: a draft written since is kept, and the task is refused. Left out,
-	// nothing is compared, and the draft is deleted as it is.
-	draftUpdatedAt: Timestamp.optional(),
+	// The caller's draft the task comes from, draft.ts, with its `updatedAt` as the form read it: deleted in the same
+	// write. A draft written since is kept, and the task is refused; one that is gone changes nothing.
+	draft: z.object({ id: Id, updatedAt: Timestamp }).optional(),
 });
 export type NewTask = z.infer<typeof NewTask>;
 
