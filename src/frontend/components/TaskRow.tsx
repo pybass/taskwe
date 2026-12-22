@@ -2,6 +2,7 @@ import { Text } from "@mantine/core";
 import { IconAlignLeft, IconListCheck, IconMessage, IconRepeat } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import type { Draft } from "#shared/draft.ts";
 import type { Task } from "#shared/task.ts";
 import { dueColor } from "@/components/DueDate.tsx";
 import { TagMarks } from "@/components/TagMarks.tsx";
@@ -37,18 +38,69 @@ export function TaskRow({
 	hash?: string;
 	children?: ReactNode;
 }) {
-	const open = task.closedAt === null;
-	const color = task.dueDate === null || !open ? undefined : dueColor(task.dueDate, day);
 	return (
 		<Link
 			to="/t/$taskId"
 			params={{ taskId: task.id }}
 			hash={hash}
 			className="task-row"
-			data-late={lateRow && open && task.dueDate !== null && task.dueDate < day ? "" : undefined}
+			data-late={lateRow && task.closedAt === null && task.dueDate !== null && task.dueDate < day ? "" : undefined}
 		>
+			<RowFacts
+				number={`#${task.id}`}
+				task={task}
+				day={day}
+				checklist={
+					task.checklist.length === 0 ? null : `${task.checklist.filter((item) => item.checked).length}/${task.checklist.length}`
+				}
+				commentCount={task.commentCount}
+			/>
+			{children !== undefined && <span className="task-row-extra">{children}</span>}
+		</Link>
+	);
+}
+
+/**
+ * A draft of a new task as a row that looks like `TaskRow`, a link to the new task form filled from it. The number is
+ * "Draft 8", not "#8", which is task 8, and the checklist shows only how many items it has, since a draft has no ticks.
+ */
+export function DraftRow({ draft, day }: { draft: Draft; day: string }) {
+	return (
+		<Link to="/t/new" search={{ draft: draft.number }} className="task-row">
+			<RowFacts
+				number={`Draft ${draft.number}`}
+				task={{ ...draft, closedAt: null }}
+				day={day}
+				checklist={draft.checklist.length === 0 ? null : draft.checklist.length.toString()}
+				commentCount={0}
+			/>
+		</Link>
+	);
+}
+
+/**
+ * What `TaskRow` and `DraftRow` show alike, as the cells of the row's grid. `number` and `checklist` are shown as
+ * given; a null `checklist` and a `commentCount` of 0 show nothing.
+ */
+function RowFacts({
+	number,
+	task,
+	day,
+	checklist,
+	commentCount,
+}: {
+	number: string;
+	task: Pick<Task, "title" | "body" | "closedAt" | "dueDate" | "repeatDays" | "assignee" | "tags">;
+	day: string;
+	checklist: string | null;
+	commentCount: number;
+}) {
+	const open = task.closedAt === null;
+	const color = task.dueDate === null || !open ? undefined : dueColor(task.dueDate, day);
+	return (
+		<>
 			<span className="task-row-title" title={task.title}>
-				<span className="task-row-number">#{task.id}</span>
+				<span className="task-row-number">{number}</span>
 				<span className="task-row-title-text">
 					<TaskTitle task={task} />
 				</span>
@@ -67,23 +119,22 @@ export function TaskRow({
 				{task.dueDate !== null && formatDueDay(task.dueDate, open, day)}
 			</Text>
 			<span className="task-row-counts">
-				{task.checklist.length > 0 && (
+				{checklist !== null && (
 					<span>
 						<IconListCheck size="1em" className="task-row-icon" />
-						{task.checklist.filter((item) => item.checked).length}/{task.checklist.length}
+						{checklist}
 					</span>
 				)}
-				{task.commentCount > 0 && (
+				{commentCount > 0 && (
 					<span>
 						<IconMessage size="1em" className="task-row-icon" />
-						{task.commentCount}
+						{commentCount}
 					</span>
 				)}
 			</span>
 			<span className="task-row-tags">
 				<TagMarks tags={task.tags} />
 			</span>
-			{children !== undefined && <span className="task-row-extra">{children}</span>}
-		</Link>
+		</>
 	);
 }
