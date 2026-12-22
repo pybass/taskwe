@@ -1,17 +1,19 @@
 import { ActionIcon, Box, Group, Indicator, Menu, useMatches } from "@mantine/core";
+import { useHotkeys } from "@mantine/hooks";
 import {
 	IconBell,
 	IconDatabase,
 	IconHistory,
 	IconKey,
 	IconLogout,
+	IconMicrophone,
 	IconPlus,
 	IconSearch,
 	IconTag,
 	IconUser,
 	IconUsers,
 } from "@tabler/icons-react";
-import { Link, useLocation, useSearch } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import type { User } from "#shared/user.ts";
 import { api } from "@/api/index.ts";
@@ -49,17 +51,40 @@ function HeaderSearch() {
 }
 
 /**
- * The primary action of the app, on every page. On the task list the form presets the tags the list is filtered by.
- * From `sm` a filled button in the header. Below `sm` the header has no room for it, so it is a filled round button
- * floating in the bottom right corner, in reach of the thumb; the new task page itself has none there, nor the chat,
- * whose Send it would cover.
+ * The two ways to start something, on every page: New task, and with `canDictate` a microphone, which opens the chat
+ * with a dictation on; D does the same, but not on the new task page, where a stray key would lose the form. On the
+ * task list the new task form presets the tags the list is filtered by. From `sm` both are buttons in the header,
+ * New task the filled one. Below `sm` the header has no room for them, so they are round buttons floating in the bottom
+ * right corner, the microphone the large one under the thumb, or New task alone; the new task page itself has none
+ * there, nor the chat, whose Send they would cover.
  */
-function NewTaskButton() {
+function StartButtons({ canDictate }: { canDictate: boolean }) {
 	const pathname = useLocation({ select: (location) => location.pathname });
+	const navigate = useNavigate();
+	const iconSize = useHeaderIconSize();
+	useHotkeys(
+		canDictate && pathname !== "/t/new"
+			? // By the place of the key, so it works in a Russian layout too.
+				[["D", () => navigate({ to: "/chat", search: { dictate: true } }), { usePhysicalKeys: true }]]
+			: [],
+	);
 	const { tag } = useSearch({ strict: false });
 	const search = pathname === "/" && tag !== undefined && tag.length > 0 ? { tag } : {};
 	return (
 		<>
+			{canDictate && (
+				<LinkActionIcon
+					to="/chat"
+					search={{ dictate: true }}
+					variant="default"
+					radius="md"
+					size={iconSize}
+					title="Dictate to the chat (D)"
+					visibleFrom="sm"
+				>
+					<IconMicrophone size={20} color="var(--mantine-primary-color-filled)" />
+				</LinkActionIcon>
+			)}
 			<LinkButton
 				to="/t/new"
 				search={search}
@@ -71,10 +96,31 @@ function NewTaskButton() {
 				New task
 			</LinkButton>
 			{pathname !== "/t/new" && pathname !== "/chat" && (
-				// 56px: the size a phone's floating action button has everywhere else.
-				<LinkActionIcon to="/t/new" search={search} radius="xl" size={56} hiddenFrom="sm" className="header-fab">
-					<IconPlus size={26} stroke={2.5} />
-				</LinkActionIcon>
+				<Box className="header-fabs" hiddenFrom="sm">
+					<LinkActionIcon
+						to="/t/new"
+						search={search}
+						radius="xl"
+						// 56px: the size a phone's floating action button has everywhere else; 44px is the least for a thumb.
+						size={canDictate ? 44 : 56}
+						variant={canDictate ? "default" : "filled"}
+						className="header-fab"
+					>
+						<IconPlus size={canDictate ? 22 : 26} stroke={2.5} />
+					</LinkActionIcon>
+					{canDictate && (
+						<LinkActionIcon
+							to="/chat"
+							search={{ dictate: true }}
+							radius={32}
+							size={64}
+							title="Dictate to the chat"
+							className="header-fab"
+						>
+							<IconMicrophone size={30} />
+						</LinkActionIcon>
+					)}
+				</Box>
 			)}
 		</>
 	);
@@ -112,12 +158,12 @@ function Logo() {
 
 /**
  * The logo at the left; at the right a row of quiet icon buttons, the same on every width, with "New task" the one
- * filled control: the search, New task, and the user menu, which opens from a user icon with the username as its first
- * label. The row ends where the home pages' content ends. Below `sm` New task floats over the page and a bell before
- * the search icon opens Notifications, with `unread`, the count of tasks with unread notifications, on it. The bell
- * shows even at zero: the push switch is on that page.
+ * filled control: the search, the start buttons, and the user menu, which opens from a user icon with the username as
+ * its first label. The row ends where the home pages' content ends. Below `sm` the start buttons float over the page
+ * and a bell before the search icon opens Notifications, with `unread`, the count of tasks with unread notifications,
+ * on it. The bell shows even at zero: the push switch is on that page.
  */
-export function Header({ user, unread }: { user: User; unread: number }) {
+export function Header({ user, unread, canDictate }: { user: User; unread: number; canDictate: boolean }) {
 	const logoutMutation = api.mutations.useLogout();
 	const pathname = useLocation({ select: (location) => location.pathname });
 	const iconSize = useHeaderIconSize();
@@ -134,7 +180,7 @@ export function Header({ user, unread }: { user: User; unread: number }) {
 				<LinkActionIcon to="/search" variant="subtle" color="gray" size={iconSize} hiddenFrom="md">
 					<IconSearch size={18} />
 				</LinkActionIcon>
-				<NewTaskButton />
+				<StartButtons canDictate={canDictate} />
 				<Menu position="bottom-end">
 					<Menu.Target>
 						{/* A twin of the search icon beside it: the app has no avatars to show. */}

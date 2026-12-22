@@ -2,7 +2,7 @@ import { ActionIcon, type ActionIconProps } from "@mantine/core";
 import { createLink, type LinkComponent } from "@tanstack/react-router";
 import type { Ref } from "react";
 
-type MantineActionIconProps = Omit<ActionIconProps, "component"> & { ref?: Ref<HTMLAnchorElement> };
+type MantineActionIconProps = Omit<ActionIconProps, "component"> & { ref?: Ref<HTMLAnchorElement>; title?: string };
 
 const MantineActionIcon = (props: MantineActionIconProps) => <ActionIcon component="a" {...props} />;
 

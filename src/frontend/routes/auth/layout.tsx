@@ -2,7 +2,7 @@ import { Alert, Box, Center, Container, Flex, Loader } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconWifiOff } from "@tabler/icons-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Outlet, redirect, useMatch, useNavigate, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect, useLocation, useMatch, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { api, forgetSession, useOffline } from "../../api/index.ts";
 import { canPush, syncPushSubscription } from "../../utils/push.ts";
@@ -76,6 +76,9 @@ function AuthLayout() {
 		},
 		[],
 	);
+	// Asked here, not in the loader: every page opens without waiting for voxo.
+	const canDictate = (useQuery({ ...api.queries.listSpeechModels(), enabled: currentUser !== null }).data ?? []).length > 0;
+	const pathname = useLocation({ select: (location) => location.pathname });
 	// A login makes a new session with no subscription, so the browser's, when it has one, is sent again on every load,
 	// remade first when the server's key changed.
 	const pushConfig = useQuery({ ...api.queries.getPushConfig(), enabled: currentUser !== null && canPush() }).data;
@@ -101,10 +104,15 @@ function AuthLayout() {
 	if (currentUser === null) return null;
 	// The header and the home pages span the window; every other page is a centered column with the footer under it.
 	return (
-		// Below `sm` room under the page for the floating New task button, 56px: at the end of the page it covers none
-		// of the content, and only the empty right end of the footer's short line.
-		<Flex direction="column" mih="100vh" pb={{ base: "3.5rem", sm: 0 }}>
-			<Header user={currentUser} unread={unread ?? 0} />
+		// Below `sm` room under the page for the floating buttons, 56px for New task alone and 120px with the microphone:
+		// at the end of the page they cover none of the content, and only the empty right end of the footer's short
+		// line. The chat and the new task page have no floating buttons, so no room for the microphone.
+		<Flex
+			direction="column"
+			mih="100vh"
+			pb={{ base: canDictate && pathname !== "/chat" && pathname !== "/t/new" ? "7.5rem" : "3.5rem", sm: 0 }}
+		>
+			<Header user={currentUser} unread={unread ?? 0} canDictate={canDictate} />
 			{offline && (
 				<Alert color="yellow" icon={<IconWifiOff size={18} />} py="xs" radius={0}>
 					No connection. The pages show what they loaded last; a change cannot be saved.

@@ -55,6 +55,9 @@ export function useDictation(boxRef: RefObject<HTMLTextAreaElement | null>, onTe
 		setState("starting");
 		setError(null);
 		try {
+			if (!navigator.userActivation.hasBeenActive && !(await soundAllowed())) {
+				throw new Error("the browser waits for a tap first. Press the microphone.");
+			}
 			// A full address: the bundler would look for a path in the project.
 			const script: unknown = await import(new URL("/api/voxo.js", location.href).href).catch((cause: unknown) => {
 				// The browser hides the answer of the server and names only the address.
@@ -101,6 +104,19 @@ export function useDictation(boxRef: RefObject<HTMLTextAreaElement | null>, onTe
 	};
 
 	return { state, error, start, finish, clearError: () => setError(null) };
+}
+
+/**
+ * Whether the browser lets a page nobody has touched yet process sound: the installed app may, a tab may not. Where it
+ * may not, voxo's script would seem to listen and hear nothing.
+ */
+async function soundAllowed(): Promise<boolean> {
+	const context = new AudioContext();
+	// Where sound is not allowed, `resume` never settles.
+	await Promise.race([context.resume(), new Promise((resolve) => setTimeout(resolve, 1000))]);
+	const allowed = context.state === "running";
+	context.close();
+	return allowed;
 }
 
 /** The two texts in a row, with a space between them unless a space or a new line is there already. */

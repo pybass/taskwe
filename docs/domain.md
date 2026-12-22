@@ -227,8 +227,12 @@ instructions.
 - A user may dictate a message: voxo, a speech-to-text service, turns the sound into text, which shows in the box while
   the user speaks and is sent like a typed one. Until the dictation ends the box takes no typing. The microphone ends it,
   and so does Send, which then sends the message. Nothing of the sound is stored.
-- The user picks the speech model, and the browser keeps the pick; none is the default. The chat has no microphone while
-  voxo is not set up, is down, or has no model.
+- A dictation starts from any page in one press: the microphone of the header, a large round button on a phone, or the D
+  key opens the chat with the dictation on. So does Dictate in the menu of the installed app's icon, where the system
+  has such a menu, as Android does. D does nothing in a text field or on the new task page, where it would lose the form.
+- The user picks the speech model, and the browser keeps the pick; none is the default. With none picked, a dictation
+  asks for the model first and starts on the pick. There is no microphone, in the chat or the header, while voxo is not
+  set up, is down, or has no model.
 
 ## Search
 
@@ -279,8 +283,9 @@ Nothing runs on a schedule: the app makes a backup when asked, and at start befo
 
 ## Pages
 
-The header, on every page: the logo, the search, New task, and the user menu. The home pages, `/`,
-`/notifications`, `/drafts`, `/activity`, and `/chat`, have a left column: Notifications, hidden while empty, Tasks,
+The header, on every page: the logo, the search, the microphone, New task, and the user menu. On a phone the
+microphone and New task float in the bottom right corner instead, except in the chat and the new task form. The home
+pages, `/`, `/notifications`, `/drafts`, `/activity`, and `/chat`, have a left column: Notifications, hidden while empty, Tasks,
 Drafts, with the number of drafts and hidden while there are none, Activity, Chat, then the
 tags, each with the count of its open tasks the user reads. A tag with none is hidden, unless it is the tag of the
 list shown; the filter button still reaches it. Tasks and a tag keep the tab of the task list open. A task,

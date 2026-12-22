@@ -15,12 +15,18 @@
 	}
 }
 
-/* New task below `sm`: fixed in the bottom right corner, over the page and under Mantine's popovers and modals,
-   lifted by a shadow from the list it floats on. The auth layout keeps room under the footer for it. */
-.header-fab {
+/* The start buttons below `sm`: fixed in the bottom right corner, over the page and under Mantine's popovers and
+   modals, lifted by a shadow from the list they float on. The auth layout keeps room under the footer for them. */
+.header-fabs {
 	position: fixed;
 	right: var(--mantine-spacing-md);
 	bottom: var(--mantine-spacing-md);
 	z-index: 100;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--mantine-spacing-sm);
+}
+.header-fab {
 	box-shadow: var(--mantine-shadow-md);
 }

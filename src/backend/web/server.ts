@@ -1,6 +1,7 @@
 import type { Server } from "bun";
 import icon192 from "../../frontend/icon-192.png" with { type: "file" };
 import icon512 from "../../frontend/icon-512.png" with { type: "file" };
+import iconDictate from "../../frontend/icon-dictate-192.png" with { type: "file" };
 import index from "../../frontend/index.html";
 import sw from "../../frontend/sw.js" with { type: "file" };
 import type { Api } from "../core/api.ts";
@@ -52,6 +53,7 @@ export function createServer(api: Api, hostname: string, secureCookie: boolean):
 			// takes only wrapped in a Response.
 			"/icon-192.png": new Response(Bun.file(icon192)),
 			"/icon-512.png": new Response(Bun.file(icon512)),
+			"/icon-dictate-192.png": new Response(Bun.file(iconDictate)),
 			// Served as is, not bundled: a worker's scope is its URL's folder, so it must sit at the root under its own name.
 			"/sw.js": new Response(Bun.file(sw)),
 			// Every other path is the SPA; the client router decides what to show.
