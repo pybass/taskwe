@@ -49,20 +49,23 @@ self.addEventListener("fetch", (event) => {
 
 /**
  * The answer from the server, cached under `key` and dropping the bundle files a fresh page no longer names; the
- * cached one when the server cannot be reached or fails.
+ * cached one when the server cannot be reached, fails, or does not answer in 3 seconds. With nothing cached it waits
+ * for the server as long as the browser does.
  */
 async function networkFirst(name, request, key) {
 	const cache = await caches.open(name);
+	const hit = await cache.match(key);
 	try {
-		const response = await fetch(request);
+		// A dead connection the browser takes for a live one gives no error, so without the limit the page would stay
+		// blank. The late answer is dropped, not cached: the page would name bundle files that nothing has loaded.
+		const response = await fetch(request, hit === undefined ? undefined : { signal: AbortSignal.timeout(3000) });
 		if (response.ok) {
 			await cache.put(key, response.clone());
 			if (key === "/") await prune(cache, await response.clone().text());
 			return response;
 		}
-		return (await cache.match(key)) ?? response;
+		return hit ?? response;
 	} catch (error) {
-		const hit = await cache.match(key);
 		if (hit === undefined) throw error;
 		return hit;
 	}

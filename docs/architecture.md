@@ -139,8 +139,10 @@ browser drops every cached record, the persisted copy included, and opens the lo
 Offline: the installed app opens without a network and shows what it loaded last. `api/queryClient.ts` keeps a copy of
 the query cache in localStorage, restored before the first render and dropped after a week or on a new build; `sw.js`
 keeps the page, its bundle files, and the fonts in the browser's cache. A request that cannot reach the server fails at
-once, the layout shows a banner until one gets through, and a page with nothing cached shows the error. Nothing is
-queued: a write offline fails and the user tries again.
+once, the layout shows a banner until one gets through, and a page with nothing cached shows the error. A dead connection
+gives no error, only silence, so the waits have limits: the page opens from the cache after 3 seconds, and a read fails
+after 10. A write has no limit, since the server may have done it already. Nothing is queued: a write offline fails and
+the user tries again.
 
 ## Reference files
 
