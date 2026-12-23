@@ -125,8 +125,8 @@ list filtered by it.
   position, then name, and within a group by position, then name. The tags with no group come last; a new tag without a
   position goes last in its group. Every list of tags and the tags on a task follow this order, flat, with no group
   headings.
-- Renaming a tag renames it on every task that carries it, in the same write, under the tag's own event. Nothing
-  else moves: no task's `updatedAt`, no task event.
+- Renaming a tag renames it on every task and every user's draft that carries it, in the same write, under the tag's own
+  event. Nothing else moves: no `updatedAt`, no task event.
 - There is no priority field. Tags such as `urgent` or `low`, in a group put first, do that.
 
 ## Events

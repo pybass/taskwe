@@ -8,7 +8,8 @@ import { NewTask } from "#shared/task.ts";
  * What a draft holds: the fields of the new task form, `NewTask` without `notify` and `draft`, with their defaults, so a title alone is a draft. A write gives the whole of it, and is checked at once as
  * `Api.createTask` checks a new task, with the draft's author as the task's author: an unknown user, an assignee who is
  * not an editor or a manager of the members with the author added as a manager, or a tag the tag list lacks is
- * refused, and the writer gets the reason. A tag deleted later stays in the draft; the new task form drops it.
+ * refused, and the writer gets the reason. A tag renamed later is renamed in the draft
+ * too; one deleted later stays in it, and the new task form drops it.
  */
 export const DraftFields = NewTask.omit({ notify: true, draft: true });
 export type DraftFields = z.infer<typeof DraftFields>;
@@ -47,7 +48,7 @@ export const Draft = DraftFields.extend({
 	number: DraftNumber,
 	author: Username,
 	createdAt: Timestamp, // never changes; a form sends it back to say which draft it opened, since a number comes back
-	updatedAt: Timestamp, // the last write; a form sends it back to say which version it read
+	updatedAt: Timestamp, // the last write, a tag rename apart; a form sends it back to say which version it read
 });
 export type Draft = z.infer<typeof Draft>;
 

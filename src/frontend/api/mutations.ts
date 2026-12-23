@@ -82,7 +82,7 @@ export function useCreateUser() {
 }
 
 // Tag writes are admin only. A write changes what the tasks show and a rename their names, so every tag write
-// invalidates the tags and the tasks.
+// invalidates the tags and the tasks; a rename reaches the drafts too.
 
 /** Adds a tag to the list; a name another tag has is refused. */
 export function useCreateTag() {
@@ -95,13 +95,18 @@ export function useCreateTag() {
 
 // A tag name may hold spaces and `/`, so a path carries it encoded.
 
-/** Renames, recolors, or moves, in its group or to another one, the tag `name`; a new name is renamed on every task that carries the old one. */
+/** Renames, recolors, or moves, in its group or to another one, the tag `name`; a new name is renamed on every task and draft that carries the old one. */
 export function useUpdateTag(name: string) {
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: async (patch: TagPatch): Promise<Tag> =>
 			Tag.parse(await httpClient.patch(`/api/tags/${encodeURIComponent(name)}`, patch)),
-		onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: ["tags"] }), invalidateTaskQueries(queryClient)]),
+		onSuccess: () =>
+			Promise.all([
+				queryClient.invalidateQueries({ queryKey: ["tags"] }),
+				queryClient.invalidateQueries({ queryKey: ["drafts"] }),
+				invalidateTaskQueries(queryClient),
+			]),
 	});
 }
 

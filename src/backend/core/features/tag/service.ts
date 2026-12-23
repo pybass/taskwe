@@ -75,8 +75,8 @@ export class TagService {
 	}
 
 	/**
-	 * Change the given fields; the rest stay. A new name is renamed on every task that carries the old one, in the same
-	 * transaction, under the tag's event; the tasks' `updatedAt` stays. A name another tag has and an
+	 * Change the given fields; the rest stay. A new name is renamed on every task and draft that carries the old one, in the
+	 * same transaction, under the tag's event; their `updatedAt` stays. A name another tag has and an
 	 * unknown group are an InvalidOperationError. A patch that changes nothing writes nothing.
 	 */
 	updateTag(actor: string, name: string, patch: TagPatch): Tag {
@@ -99,6 +99,7 @@ export class TagService {
 				this.core.db
 					.query("UPDATE OR REPLACE task_tags SET name = $to WHERE name = $from")
 					.run({ from: tag.name, to: next.name });
+				this.core.services.draft.renameTag(tag.name, next.name);
 			}
 			this.core.services.event.recordEvent({
 				kind: "tag.updated",

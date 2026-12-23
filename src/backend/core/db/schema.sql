@@ -12,7 +12,8 @@
 -- parent: a comment is its task and its number, a draft its author and its number. A column that points at a user is named by the role it holds,
 -- `author`, `assignee`, `actor`, else `username`. Every table that belongs to a task starts with `task_`.
 -- A list that belongs to a row is a child table, never a JSON column: a read packs it with json_group_array. The JSON
--- columns are events.data and drafts.data, documents that nothing filters on.
+-- columns are events.data and drafts.data, documents that no read filters on; a tag rename finds and rewrites the tags
+-- in drafts.data.
 -- AUTOINCREMENT on the ids of tasks, events, and chat messages: an id is never reused after a delete. A
 -- restore keeps the counters at the higher of the two databases' (Core.replaceDatabase), so a task id in a link never
 -- names a second task.
@@ -117,8 +118,8 @@ CREATE TABLE tag_groups (
 ) STRICT, WITHOUT ROWID;
 
 -- A tag: a name with an optional color and an order, one list for every user; see tag.ts. Owned by the tag service, which also
--- writes the names in task_tags. Tasks name tags, they do not reference this table: a rename rewrites task_tags in the
--- same transaction, a delete leaves the name on the tasks.
+-- writes the names in task_tags. Tasks and drafts name tags, they do not reference this table: a rename
+-- rewrites task_tags and drafts.data in the same transaction, a delete leaves the name on the tasks and in the drafts.
 CREATE TABLE tags (
 	name       TEXT    NOT NULL PRIMARY KEY, -- exact match
 	color      TEXT,                         -- NULL: a plain tag

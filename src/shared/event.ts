@@ -108,8 +108,8 @@ export const AdminEvent = z.discriminatedUnion("kind", [
 		Tag.pick({ name: true, color: true, position: true }).extend({ groupName: Tag.shape.groupName.default(null) }),
 	),
 	// `Api.updateTag`: `name` is the name before the write, then the fields that differ, at least one. A rename also
-	// renames the tag on every task that carries it, under this event alone: the tasks get no event and keep their
-	// `updatedAt`.
+	// renames the tag on every task and draft that carries it, under this event alone: the tasks get no event and keep
+	// their `updatedAt`.
 	adminEvent(
 		"tag.updated",
 		z.object({

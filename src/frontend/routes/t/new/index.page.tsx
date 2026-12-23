@@ -22,11 +22,16 @@ export const Route = createFileRoute("/_auth/t/new")({
 	loaderDeps: ({ search }) => ({ draft: search.draft }),
 	// Always fresh, not from the cache: the form takes the values once, and the draft may have been written since, by
 	// the agent or from another device, or deleted by the task made from it. Blocking, since the router would open a
-	// draft it showed in the last minutes at once, with the old copy, and fetch behind the form.
+	// draft it showed in the last minutes at once, with the old copy, and fetch behind the form. The tag list is fetched
+	// with it: the form drops a tag the list lacks, and an old list lacks the new name of a renamed tag.
 	loader: {
 		staleReloadMode: "blocking",
 		handler: async ({ context, deps }) => {
-			if (deps.draft !== undefined) await context.queryClient.fetchQuery(api.queries.getDraft(deps.draft));
+			if (deps.draft === undefined) return;
+			await Promise.all([
+				context.queryClient.fetchQuery(api.queries.getDraft(deps.draft)),
+				context.queryClient.fetchQuery(api.queries.listTags()),
+			]);
 		},
 	},
 	component: NewTaskPage,

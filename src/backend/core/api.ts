@@ -152,7 +152,7 @@ export class Api {
 
 	// --- Tags ---
 	// One list for every user. A task carries its tags as names and keeps them after a delete; the list gives them a
-	// color and a place, and a name the list does not have shows in grey. A rename follows on the tasks, no `updatedAt`.
+	// color and a place, and a name the list does not have shows in grey. A rename follows on the tasks and the drafts, no `updatedAt`.
 	// A group gives its tags an icon and a place, `TagGroup` in tag.ts. Every write of a tag or a group records its event,
 	// `AdminEvent` in event.ts, and notifies nobody.
 
@@ -172,9 +172,9 @@ export class Api {
 
 	/**
 	 * Change the given fields of the tag named `name`, exact match; the rest stay. Admin only. An unknown name is a
-	 * NotFoundError; a name another tag has and an unknown group are an InvalidOperationError. A rename renames the tag on every task that
-	 * carries it, in the same write, under the tag's own event: the tasks get no event and their `updatedAt` does not
-	 * move. A patch that changes nothing succeeds and records no event.
+	 * NotFoundError; a name another tag has and an unknown group are an InvalidOperationError. A rename renames the tag on every task and
+	 * every user's draft that carries it, in the same write, under the tag's own event: the tasks get no event, and no
+	 * `updatedAt` moves. A patch that changes nothing succeeds and records no event.
 	 */
 	updateTag(token: string, name: string, patch: TagPatch): Tag {
 		return this.core.services.tag.updateTag(this.ensureAdmin(token).username, name, patch);

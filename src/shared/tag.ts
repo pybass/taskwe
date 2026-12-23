@@ -120,8 +120,8 @@ export type TagGroupPatch = z.infer<typeof TagGroupPatch>;
  * - A task carries its tags as names. The list constrains what an editor adds, not what a task holds: a deleted tag
  *   leaves its name on the tasks, shown in grey after the known ones; a task keeps or drops such a name but never adds
  *   one, and a tag of that name created later gives it a color and a place again.
- * - Renaming a tag renames it on every task that carries it, in the same write, under the tag's own event: the tasks
- *   get no event, and their `updatedAt` does not move.
+ * - Renaming a tag renames it on every task and every user's draft that carries it, in the same write, under the tag's
+ *   own event: the tasks get no event, and no `updatedAt` moves.
  * - A tag is in one group, `TagGroup`, or in none. The group gives it an icon and a place.
  * There is no priority field: tags such as `urgent` or `low`, in a group put first, do that.
  */
@@ -152,8 +152,8 @@ export const NewTag = z.object({
 export type NewTag = z.infer<typeof NewTag>;
 
 /**
- * Only the given fields change, admin only. A new name is applied to the tasks too. A new name and a new group are checked
- * as in `NewTag`. A tag moved to another group keeps its position number.
+ * Only the given fields change, admin only. A new name is applied to the tasks and the drafts too. A new name and a new group
+ * are checked as in `NewTag`. A tag moved to another group keeps its position number.
  */
 export const TagPatch = z.object({
 	name: TagName.optional(),

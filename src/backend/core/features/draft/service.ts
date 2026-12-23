@@ -118,6 +118,22 @@ export class DraftService {
 	}
 
 	/**
+	 * Rename the tag `from` to `to` in every draft of every user, for `TagService.updateTag`, in its transaction. A draft
+	 * that has the name `to` too, left from a deleted tag, keeps it once. The drafts' `updatedAt` stays.
+	 */
+	renameTag(from: string, to: string): void {
+		this.core.db
+			.query(
+				`UPDATE drafts SET data = json_set(data, '$.tags', json((
+					SELECT json_group_array(DISTINCT iif(value = $from, $to, value)) -- codespell:ignore iif: a function of SQLite
+					FROM json_each(drafts.data, '$.tags')
+				)))
+				WHERE $from IN (SELECT value FROM json_each(drafts.data, '$.tags'))`,
+			)
+			.run({ from, to });
+	}
+
+	/**
 	 * Delete the draft `draftNumber` of `author`; a missing one is a NotFoundError. With `createdAt`, that of the draft a
 	 * form opened, so is another draft under the number.
 	 */

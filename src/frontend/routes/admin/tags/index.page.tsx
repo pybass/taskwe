@@ -26,7 +26,7 @@ function TagsPage() {
 			/>
 			<Text size="sm" c="dimmed" mb="md">
 				One list for every user: by group, then smaller position first, ties by name. Every user sees every tag name and the icon
-				of its group. A rename applies to every task; a deleted tag stays on its tasks in grey.
+				of its group. A rename applies to every task and draft; a deleted tag stays on its tasks in grey.
 			</Text>
 			{groups.length > 0 && (
 				<>
