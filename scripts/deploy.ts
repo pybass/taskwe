@@ -20,6 +20,9 @@ const DATA_DIR = `${HOME_DIR}/taskwe`;
 const UNIT_PATH = "/etc/systemd/system/taskwe.service";
 const VHOST_PATH = "/etc/caddy/sites/taskwe.caddy";
 const IMPORT_LINE = "import /etc/caddy/sites/*.caddy";
+const CADDY_REPO = "https://dl.cloudsmith.io/public/caddy/stable";
+const CADDY_KEY_PATH = "/usr/share/keyrings/caddy-stable-archive-keyring.gpg";
+const CADDY_LIST_PATH = "/etc/apt/sources.list.d/caddy-stable.list";
 
 function fail(message: string): never {
 	console.error(message);
@@ -65,10 +68,12 @@ if (port === null || !/^\d+$/.test(port)) fail("A numeric port is required");
 
 run(`build ${target}`, ["just", "build", target]);
 // Updating Caddy is the host owner's job, like the firewall: a package repository that is down must not stop a deploy.
+// The package comes from Caddy's own repository: Debian and Ubuntu ship 2.6.2, and before 2.10.1 a reload leaves the
+// open HTTP/3 connections of Chrome hanging. The list file names the path of the key.
 run(`install caddy on ${host}`, [
 	"ssh",
 	host,
-	"(command -v caddy >/dev/null || (apt-get update -q && apt-get install -y caddy)) && mkdir -p /etc/caddy/sites",
+	`(command -v caddy >/dev/null || (apt-get update -q && apt-get install -y ca-certificates curl gnupg && curl -fsSL ${CADDY_REPO}/gpg.key | gpg --dearmor --yes -o ${CADDY_KEY_PATH} && curl -fsSL ${CADDY_REPO}/debian.deb.txt -o ${CADDY_LIST_PATH} && chmod o+r ${CADDY_KEY_PATH} ${CADDY_LIST_PATH} && apt-get update -q && apt-get install -y caddy)) && mkdir -p /etc/caddy/sites`,
 ]);
 // The chmod and the chown run on every deploy: the closed home keeps the database away from the host's other users,
 // and a file root copied in, such as a restored backup, becomes the service's.

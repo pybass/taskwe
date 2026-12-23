@@ -41,7 +41,8 @@ The target must match the host CPU: `uname -m` on the host says `x86_64` for `bu
 the current ones. Pick a port no other app on the host uses; the default is 3000. Then it:
 
 1. Compiles the server and the web app into one file of about 80 MB, `dist/taskwe` (`just build`).
-2. Installs Caddy when the host has none. Updating Caddy is the host owner's job, like the firewall.
+2. Installs Caddy from its own package repository when the host has none. Updating Caddy is the host owner's job, like
+   the firewall: `apt-get update && apt-get install caddy`.
 3. Creates the user `taskwe` with a home. `chmod 700` on the home and `chown -R` on the binary and data folders run on
    every deploy, so files root copied in become the service's too.
 4. Writes the global `/etc/caddy/Caddyfile` when it is missing or still the package default, asking for the
@@ -80,6 +81,11 @@ tasks.example.com {
 
 Trap: `systemctl reload caddy` fails on an invalid config and keeps the running one, so a broken vhost of any app
 blocks the reload for all of them.
+
+Trap: with Caddy older than 2.10.1, which is what Debian and Ubuntu ship, each reload, and so each deploy, leaves the
+open HTTP/3 connections of Chrome hanging: the site does not open in a browser profile that had it open. A host that
+has such a Caddy needs [Caddy's own repository](https://caddyserver.com/docs/install#debian-ubuntu-raspbian) for the
+update.
 
 The service unit:
 
