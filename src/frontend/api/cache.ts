@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import type { Tag } from "#shared/tag.ts";
+import type { Tag, TagGroup } from "#shared/tag.ts";
 import type { User } from "#shared/user.ts";
-import { currentUser, listTags, listUsers } from "./queries.ts";
+import { currentUser, listTagGroups, listTags, listUsers } from "./queries.ts";
 
 // Only what the auth route's loader put in the cache, so any page under it reads these without a request.
 // A page reads its own route's data with useSuspenseQuery(api.queries.x()), the call its loader prefetched.
@@ -25,4 +25,9 @@ export function useUsers(): User[] {
 /** The tag list, in the order every list of tags and the badges on a task follow. */
 export function useTags(): Tag[] {
 	return useSuspenseQuery(listTags()).data;
+}
+
+/** The groups of tags, in their order. */
+export function useTagGroups(): TagGroup[] {
+	return useSuspenseQuery(listTagGroups()).data;
 }

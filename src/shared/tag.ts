@@ -1,4 +1,4 @@
-// Reference file: a tag, the bodies that create and change tags, and the order both sides show.
+// Reference file: a tag and a group of tags, the bodies that create and change them, and the order both sides show.
 
 import { z } from "zod";
 import { Timestamp } from "#shared/base.ts";
@@ -12,7 +12,102 @@ export const TagName = z
 	.min(1)
 	.max(32)
 	// A URL drops `.` and `..` as path segments, even encoded, so the tag's path could not reach such a name.
-	.refine((name) => name !== "." && name !== "..", "`.` and `..` cannot name a tag");
+	.refine((name) => name !== "." && name !== "..", "`.` and `..` cannot be a name");
+
+/** A group's key: the rules of a tag's name. A group and a tag may have the same name. */
+export const TagGroupName = TagName;
+
+/** The name of an outline icon in Tabler Icons, such as `shopping-cart`. Whether the library has it is checked by core. */
+export const IconName = z
+	.string()
+	.max(64)
+	.regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+
+/** The paths of an icon, each with its SVG attributes, drawn in a 24 by 24 box with the stroke in the text color. */
+export const IconDrawing = z.array(
+	z.object({
+		d: z.string(),
+		fill: z.string().optional(),
+		stroke: z.string().optional(),
+		opacity: z.string().optional(),
+	}),
+);
+export type IconDrawing = z.infer<typeof IconDrawing>;
+
+/** An icon a group may have, as a search gives it. */
+export const Icon = z.object({ name: IconName, drawing: IconDrawing });
+export type Icon = z.infer<typeof Icon>;
+
+/** A search for an icon, admin only: English words, each the start of a word in the icon's name or keywords. Empty: `COMMON_ICONS`. */
+export const IconQuery = z.object({ q: z.string().trim().max(100).default("") });
+export type IconQuery = z.infer<typeof IconQuery>;
+
+/**
+ * The icons offered before a search. A new group starts with the first one that no group has. The plain tag icon is not
+ * here: it marks a tag with no group.
+ */
+export const COMMON_ICONS: readonly string[] = [
+	"flame",
+	"bolt",
+	"clock",
+	"calendar",
+	"flag",
+	"star",
+	"heart",
+	"home",
+	"users",
+	"briefcase",
+	"shopping-cart",
+	"cash",
+	"car",
+	"plane",
+	"map-pin",
+	"book",
+	"school",
+	"music",
+	"palette",
+	"ball-football",
+	"stethoscope",
+	"pill",
+	"paw",
+	"leaf",
+	"tool",
+	"bulb",
+	"code",
+	"server",
+];
+
+/**
+ * A group of tags of one kind, such as how soon to act or the areas of life. It sets only how its tags look: their
+ * icon and their place in every list. It sets no rule, such as one tag of the group per task. One list for every user,
+ * and every user may read it, but the pages show the name of a group only to an admin. Only an admin creates, changes,
+ * and deletes groups. A new database has none. Every write of a group records an event, see `AdminEvent`.
+ * - A rename keeps the tags in the group. A delete leaves them with no group. Either way they get no event of their own.
+ */
+export const TagGroup = z.object({
+	// The key, unique among the groups, exact match.
+	name: TagGroupName,
+	// Two groups may have the same icon.
+	icon: IconName,
+	// The icon's drawing, from the library of the running build; null when the library no longer has the icon, and the
+	// tags then show the plain tag icon.
+	drawing: IconDrawing.nullable(),
+	// The place among the groups: smaller first, ties by name. Any integer; typed by the admin.
+	position: z.int(),
+	createdAt: Timestamp,
+});
+export type TagGroup = z.infer<typeof TagGroup>;
+
+/**
+ * The create body, admin only. A name another group has and an icon the library lacks are rejected. Without `position` the
+ * group goes last: the highest position plus one.
+ */
+export const NewTagGroup = z.object({ name: TagGroupName, icon: IconName, position: z.int().optional() });
+export type NewTagGroup = z.infer<typeof NewTagGroup>;
+
+/** Only the given fields change, admin only. A new name is applied to the group's tags too. A new name and a new icon are checked as in `NewTagGroup`. */
+export const TagGroupPatch = NewTagGroup.partial();
+export type TagGroupPatch = z.infer<typeof TagGroupPatch>;
 
 /**
  * A named tag, like a GitHub issue label. Tags are the whole organization of the tasks: an area of life (`music`,
@@ -27,35 +122,59 @@ export const TagName = z
  *   one, and a tag of that name created later gives it a color and a place again.
  * - Renaming a tag renames it on every task that carries it, in the same write, under the tag's own event: the tasks
  *   get no event, and their `updatedAt` does not move.
- * There is no priority field: tags such as `urgent` or `low`, put first, do that.
+ * - A tag is in one group, `TagGroup`, or in none. The group gives it an icon and a place.
+ * There is no priority field: tags such as `urgent` or `low`, in a group put first, do that.
  */
 export const Tag = z.object({
 	// The key, unique, exact match. Any text but `.` and `..`, spaces and `/` included: a path that names a tag encodes it.
 	name: TagName,
+	// `null`: no group; the tag has the plain tag icon and comes after the tags of every group.
+	groupName: TagGroupName.nullable(),
 	// `null`: a plain tag, no color.
 	color: TagColor.nullable(),
-	// The place in every list and on every task: smaller first, ties by name. Any integer; typed by the admin.
+	// The place among the tags of its group, or among those with no group: smaller first, ties by name. Any integer;
+	// typed by the admin.
 	position: z.int(),
 	createdAt: Timestamp,
 });
 export type Tag = z.infer<typeof Tag>;
 
-/** The create body, admin only. A name another tag has is rejected. Without `position` the tag goes last: the highest position plus one. */
-export const NewTag = z.object({ name: TagName, color: TagColor.nullable(), position: z.int().optional() });
+/**
+ * The create body, admin only. A name another tag has and an unknown group are rejected. Without `position` the tag goes
+ * last in its group: the highest position of all tags plus one.
+ */
+export const NewTag = z.object({
+	name: TagName,
+	groupName: TagGroupName.nullable(),
+	color: TagColor.nullable(),
+	position: z.int().optional(),
+});
 export type NewTag = z.infer<typeof NewTag>;
 
-/** Only the given fields change, admin only. A new name is applied to the tasks too, and is checked as in `NewTag`. */
+/**
+ * Only the given fields change, admin only. A new name is applied to the tasks too. A new name and a new group are checked
+ * as in `NewTag`. A tag moved to another group keeps its position number.
+ */
 export const TagPatch = z.object({
 	name: TagName.optional(),
+	groupName: TagGroupName.nullable().optional(),
 	color: TagColor.nullable().optional(),
 	position: z.int().optional(),
 });
 export type TagPatch = z.infer<typeof TagPatch>;
 
+/** Groups, or tags of one group, by position, then name. */
+export function sortByPosition<T extends { name: string; position: number }>(items: T[]): T[] {
+	return [...items].sort((a, b) => a.position - b.position || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
 /**
- * The tags by position, then name: the order every list of tags and the badges on a task follow. The names a task
- * carries that the list does not have come after it, sorted.
+ * The tags by their group, in the order of `sortByPosition`, then by position and name within it, and the tags with no
+ * group last: the order every list of tags and the badges on a task follow. The names a task carries that the list does
+ * not have come after it, sorted. `groups` is every group, in any order.
  */
-export function sortTags(tags: Tag[]): Tag[] {
-	return [...tags].sort((a, b) => a.position - b.position || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+export function sortTags(tags: Tag[], groups: TagGroup[]): Tag[] {
+	return [...sortByPosition(groups).map((group) => group.name), null].flatMap((groupName) =>
+		sortByPosition(tags.filter((tag) => tag.groupName === groupName)),
+	);
 }

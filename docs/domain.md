@@ -12,8 +12,8 @@ This is the summary. Every rule lives in a reference file in the code, listed in
   person has the same username in aiwe. An admin is a user with the admin flag. An admin sets the flag of any other
   user and cannot clear their own, so the app always keeps at least one admin.
 - The admin flag gives no access to any task: an admin reads a task only as one of its members, like anyone. What the
-  flag adds is the admin pages: users, tags, backups, and events. An admin is a trusted operator: a backup holds the whole
-  database.
+  flag adds is the admin pages: users, tags with their groups, backups, and events. An admin is a trusted operator: a
+  backup holds the whole database.
 - A user changes their own password with the current one; an admin sets anyone's without it. A change ends every
   other session of that user.
 - A session lasts 30 days from the last use.
@@ -105,9 +105,11 @@ ends. It carries a number of days, "every N days", and a list of dones.
 ## Tags
 
 Tags do all the organization: an area of life (`music`, `health`) and a kind of action (`buy`) are both tags. A tag is
-a name, like a GitHub issue label, shown everywhere as a tag icon and the name, never with a `#`, which marks a task
-number. Color is optional and kept for the few tags that must stand out, such as `urgent`: those show in it, the rest in grey. There is one list for every user, and every user sees every tag
-name, even when its tasks are hidden from them. The menu lists the tags; each opens the task list filtered by it.
+a name, like a GitHub issue label, shown everywhere as an icon and the name, never with a `#`, which marks a task
+number. The icon is the one of the tag's group, or a plain tag with no group. Color is optional and kept for the few
+tags that must stand out, such as `urgent`: those show in it, the rest in grey. There is one list for every user, and
+every user sees every tag name, even when its tasks are hidden from them. The menu lists the tags; each opens the task
+list filtered by it.
 
 - A task carries its tags as names, any number of them. The list constrains what an editor adds, not what a task
   holds. A deleted tag leaves its name on the tasks, shown in grey after the known ones; a filter may name it, and a
@@ -115,19 +117,26 @@ name, even when its tasks are hidden from them. The menu lists the tags; each op
 - A name is unique, exact match.
 - Only an admin creates, renames, recolors, reorders, and deletes tags, on `/admin/tags`. A new database has none: the
   app creates no tag on its own.
-- Every tag has a position, any integer, typed by the admin. Tags sort by position, then name; a new tag without a
-  position goes last. Every list of tags and the tags on a task follow this order.
+- A group holds tags of one kind, such as how soon to act or the areas of life. It has a name, an outline icon of Tabler
+  Icons, found by English words, and a position. It sets only the icon and the place of its tags, and no rule, such as
+  one tag of the group per task. A tag is in one group or in none. An admin makes the groups on `/admin/tags`, and only
+  the admin pages show their names. Renaming a group keeps its tags in it; deleting it leaves them with no group.
+- Every tag has a position in its group, any integer, typed by the admin. Tags sort by group, the groups by
+  position, then name, and within a group by position, then name. The tags with no group come last; a new tag without a
+  position goes last in its group. Every list of tags and the tags on a task follow this order, flat, with no group
+  headings.
 - Renaming a tag renames it on every task that carries it, in the same write, under the tag's own event. Nothing
   else moves: no task's `updatedAt`, no task event.
-- There is no priority field. Tags such as `urgent` or `low`, put first, do that.
+- There is no priority field. Tags such as `urgent` or `low`, in a group put first, do that.
 
 ## Events
 
 Every change of data writes one event, in one list for the whole app: who acted, when, its kind, and what moved from
 what to what. The kind names the subject and the verb in the past: `task.created`, `task.updated`, `tag.created`,
-`tag.updated`, `tag.deleted`, `user.created`, `user.updated`, `user.passwordChanged`, and `backup.restored`. An event of
-a task names the task; any other names none. Events are written in the same transaction as the change and never
-updated. A write that changes nothing writes no event: a task write is rejected, a save of a tag or a user succeeds.
+`tag.updated`, `tag.deleted`, the same three of `tagGroup`, `user.created`, `user.updated`,
+`user.passwordChanged`, and `backup.restored`. An event of a task names the task; any other names none. Events are written in the same transaction as the change and never
+updated. A write that changes nothing writes no event: a task write is rejected, a save of a tag, a group, or a user
+succeeds.
 
 Everything is recorded but a short list: the sessions, the passwords (a change is recorded as a fact), the unread
 notifications, the push subscriptions and the server's key pair, the backup files (a restore is recorded), the
@@ -151,7 +160,7 @@ update. Every task event moves the task's `updatedAt`. A tag rename rewrites the
   same event. A Done is keyed by the event that recorded it, whose actor is the Done's; its time is the event's unless
   the event names an earlier one.
 - Tags are named in events, a snapshot: the tasks' events keep the name, renamed or in grey; the tag's own events
-  follow it.
+  follow it. A rename or a delete of a group is one event of the group, with none for its tags.
 - An event keeps the usernames as written.
 
 A member of a task reads its events, oldest first by id: the clock may step back, the id never does. The task page
@@ -163,8 +172,8 @@ current version from the same chain of edits.
 The Activity page is the newest 300 events over every task the user reads, grouped by task, newest first,
 each with an excerpt of the text it added.
 
-An admin sees the events of the tags, the users, and the restores on `/admin/events`, newest first, written like the
-history of a task. No task event shows there: the admin flag gives no access to tasks. Other users see none of these
+An admin sees the events of the tags and their groups, the users, and the restores on `/admin/events`, newest first,
+written like the history of a task. No task event shows there: the admin flag gives no access to tasks. Other users see none of these
 events.
 
 ## Notifications
@@ -177,7 +186,7 @@ or presses "Mark all read"; nothing is kept after that, so the app never knows w
 lists the unread in the Activity page's shape, newest first, over the tasks the user reads now: a user taken off a
 task loses its rows from view, and they come back when the user is added again. The count in the menu is of tasks,
 not events. A comment edit ticks nobody by itself: the author ticks people when the fix matters. An event of a tag, a
-user, or a restore notifies nobody.
+group of tags, a user, or a restore notifies nobody.
 
 A user gets the same notifications as pushes on a phone: the Notifications page has a switch on a device that
 can receive them, the installed app on iOS, and the phone shows each one while the app is closed, "#42 Clean the
@@ -314,8 +323,8 @@ days ("Sat 12"), else a day and a month ("10 Mar"), with the year when more than
 | `/t/new`         | A new task: the author is its manager and its assignee, and adds members there. The header's "New task" leads here from every page; the task list presets its tags. The form has Save draft beside Create; with `?draft={number}` it is filled from a draft, and has Delete draft.                                                                                                                                                                                                                              |
 | `/chat`          | The chat with the AI agent: the messages, oldest first, then the box for the next one.                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `/password`      | Change your own password.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `/admin/tags`    | The tags, for an admin.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `/admin/tags`    | The groups of tags and the tags, for an admin.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `/setup`         | The first admin of a database with no user; once a user exists, it leads to the login.                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `/admin/users`   | Users: add, set the admin flag, set a password.                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `/admin/events`  | The events of the tags, the users, and the restores, for an admin, newest first.                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `/admin/events`  | The events of the tags and their groups, the users, and the restores, for an admin, newest first.                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `/admin/backups` | Backups: whether the database matches the build's schema; the files with what they hold and whether each matches it too, each to rename, download, restore, or delete; a button to make one, a form to upload one.                                                                                                                                                                                                                                                                                              |

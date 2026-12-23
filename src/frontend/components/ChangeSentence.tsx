@@ -3,7 +3,7 @@ import type { AdminEvent, Event } from "#shared/event.ts";
 import type { TaskMember } from "#shared/task.ts";
 import { formatRepeat, formatShortDate } from "@/utils/format.ts";
 import { DueDate } from "./DueDate.tsx";
-import { TagMarks } from "./TagMarks.tsx";
+import { TagGroupMark, TagMarks } from "./TagMarks.tsx";
 import { Username } from "./Username.tsx";
 
 /** The two edits whose versions a page may be able to show. */
@@ -138,13 +138,49 @@ function tagMark(name: string): ReactNode {
 	return <TagMarks tags={[name]} />;
 }
 
-/** The pieces of an event of a tag, a user, or a restore. */
+/** The piece of a tag's event that says which group the tag `name` went to; null is no group. */
+function tagGroupChange(name: string, { from, to }: { from: string | null; to: string | null }): ReactNode {
+	if (to === null)
+		return (
+			<>
+				took {tagMark(name)} out of the group {from !== null && <TagGroupMark name={from} />}
+			</>
+		);
+	if (from === null)
+		return (
+			<>
+				put {tagMark(name)} in the group <TagGroupMark name={to} />
+			</>
+		);
+	return (
+		<>
+			moved {tagMark(name)} from the group <TagGroupMark name={from} /> to <TagGroupMark name={to} />
+		</>
+	);
+}
+
+/** The pieces of an event of a tag, a group of tags, a user, or a restore. */
 function describeAdmin(event: AdminEvent): Part[] {
 	switch (event.kind) {
 		case "tag.created":
-			return [{ key: "tag", node: <>created the tag {tagMark(event.data.name)}</> }];
+			return [
+				{
+					key: "tag",
+					node: (
+						<>
+							created the tag {tagMark(event.data.name)}
+							{event.data.groupName !== null && (
+								<>
+									{" "}
+									in the group <TagGroupMark name={event.data.groupName} />
+								</>
+							)}
+						</>
+					),
+				},
+			];
 		case "tag.updated": {
-			const { name, renamedTo, color, position } = event.data;
+			const { name, renamedTo, groupName, color, position } = event.data;
 			const current = renamedTo ?? name;
 			const parts: Part[] = [];
 			if (renamedTo !== undefined)
@@ -156,6 +192,7 @@ function describeAdmin(event: AdminEvent): Part[] {
 						</>
 					),
 				});
+			if (groupName !== undefined) parts.push({ key: "group", node: tagGroupChange(current, groupName) });
 			if (color !== undefined) {
 				parts.push({
 					key: "color",
@@ -176,6 +213,54 @@ function describeAdmin(event: AdminEvent): Part[] {
 		}
 		case "tag.deleted":
 			return [{ key: "tag", node: <>deleted the tag {event.data.name}</> }];
+		case "tagGroup.created":
+			return [
+				{
+					key: "group",
+					node: (
+						<>
+							created the tag group <TagGroupMark name={event.data.name} />
+						</>
+					),
+				},
+			];
+		case "tagGroup.updated": {
+			const { name, renamedTo, icon, position } = event.data;
+			const mark = <TagGroupMark name={renamedTo ?? name} />;
+			const parts: Part[] = [];
+			if (renamedTo !== undefined) {
+				parts.push({
+					key: "name",
+					node: (
+						<>
+							renamed the tag group {name} to {mark}
+						</>
+					),
+				});
+			}
+			if (icon !== undefined)
+				parts.push({
+					key: "icon",
+					node: (
+						<>
+							changed the icon of the tag group {mark} from {icon.from} to {icon.to}
+						</>
+					),
+				});
+			if (position !== undefined) {
+				parts.push({
+					key: "position",
+					node: (
+						<>
+							moved the tag group {mark} from position {position.from} to {position.to}
+						</>
+					),
+				});
+			}
+			return parts;
+		}
+		case "tagGroup.deleted":
+			return [{ key: "group", node: <>deleted the tag group {event.data.name}</> }];
 		case "user.created":
 			return [
 				{
@@ -404,7 +489,7 @@ type Props = {
 
 /**
  * What an event changed, as the words after the actor's name: one piece per change, joined with commas and "and".
- * Nothing for a write whose only change is a comment left out. An event of a tag, a user, or a restore reads the same
+ * Nothing for a write whose only change is a comment left out. An event of a tag, a group, a user, or a restore reads the same
  * way, for the admin's events page.
  */
 export function ChangeSentence({ event, link = (_key, text) => text, comment = true, brief = false }: Props) {

@@ -14,7 +14,7 @@ import type { ActivityEntry, AdminEvent, TaskEvent } from "#shared/event.ts";
 import type { UnreadCount } from "#shared/notification.ts";
 import type { PushConfig, PushDevice } from "#shared/push.ts";
 import type { SearchPage, SearchQuery } from "#shared/search.ts";
-import type { NewTag, Tag, TagPatch } from "#shared/tag.ts";
+import type { Icon, NewTag, NewTagGroup, Tag, TagGroup, TagGroupPatch, TagPatch } from "#shared/tag.ts";
 import {
 	hasTaskRole,
 	type NewTask,
@@ -153,17 +153,18 @@ export class Api {
 	// --- Tags ---
 	// One list for every user. A task carries its tags as names and keeps them after a delete; the list gives them a
 	// color and a place, and a name the list does not have shows in grey. A rename follows on the tasks, no `updatedAt`.
-	// Every write records its event, `AdminEvent` in event.ts, and notifies nobody.
+	// A group gives its tags an icon and a place, `TagGroup` in tag.ts. Every write of a tag or a group records its event,
+	// `AdminEvent` in event.ts, and notifies nobody.
 
-	/** Every tag, by position, then name. Any user may call: every tag name shows to every user. */
+	/** Every tag, in the order of `sortTags`: by group, then position, then name. Any user may call: every tag name shows to every user. */
 	listTags(token: string): Tag[] {
 		this.ensureAuthenticated(token);
 		return this.core.services.tag.listTags();
 	}
 
 	/**
-	 * Add a tag. Admin only. A name another tag has is an InvalidOperationError. Without a position it goes last. Every
-	 * task that carries the name shows this tag from now on, a name in grey included.
+	 * Add a tag. Admin only. A name another tag has and an unknown group are an InvalidOperationError. Without a position it
+	 * goes last in its group. Every task that carries the name shows this tag from now on, a name in grey included.
 	 */
 	createTag(token: string, input: NewTag): Tag {
 		return this.core.services.tag.createTag(this.ensureAdmin(token).username, input);
@@ -171,7 +172,7 @@ export class Api {
 
 	/**
 	 * Change the given fields of the tag named `name`, exact match; the rest stay. Admin only. An unknown name is a
-	 * NotFoundError; a name another tag has an InvalidOperationError. A rename renames the tag on every task that
+	 * NotFoundError; a name another tag has and an unknown group are an InvalidOperationError. A rename renames the tag on every task that
 	 * carries it, in the same write, under the tag's own event: the tasks get no event and their `updatedAt` does not
 	 * move. A patch that changes nothing succeeds and records no event.
 	 */
@@ -186,6 +187,46 @@ export class Api {
 	 */
 	deleteTag(token: string, name: string): void {
 		this.core.services.tag.deleteTag(this.ensureAdmin(token).username, name);
+	}
+
+	/** Every group of tags, by position, then name, one with no tags included. Any user may call: the icon of a tag is its group's. */
+	listTagGroups(token: string): TagGroup[] {
+		this.ensureAuthenticated(token);
+		return this.core.services.tag.listTagGroups();
+	}
+
+	/**
+	 * Add a group, with no tags in it: `updateTag` puts one in. Admin only. A name another group has and an icon the
+	 * library lacks are an InvalidOperationError. Without a position it goes last.
+	 */
+	createTagGroup(token: string, input: NewTagGroup): TagGroup {
+		return this.core.services.tag.createTagGroup(this.ensureAdmin(token).username, input);
+	}
+
+	/**
+	 * Change the given fields of the group named `name`, exact match; the rest stay. Admin only. An unknown name is a
+	 * NotFoundError; a name another group has and a new icon the library lacks are an InvalidOperationError. A renamed group keeps its tags, under the group's
+	 * own event. A patch that changes nothing succeeds and records no event.
+	 */
+	updateTagGroup(token: string, name: string, patch: TagGroupPatch): TagGroup {
+		return this.core.services.tag.updateTagGroup(this.ensureAdmin(token).username, name, patch);
+	}
+
+	/**
+	 * Delete the group named `name`, exact match. Admin only. An unknown name is a NotFoundError. Its tags stay, with no
+	 * group, and get no event of their own.
+	 */
+	deleteTagGroup(token: string, name: string): void {
+		this.core.services.tag.deleteTagGroup(this.ensureAdmin(token).username, name);
+	}
+
+	/**
+	 * The icons for a group that match `query`, `IconQuery` in tag.ts, the best first, at most 60; `COMMON_ICONS` when it is
+	 * empty. Admin only.
+	 */
+	searchIcons(token: string, query: string): Icon[] {
+		this.ensureAdmin(token);
+		return this.core.services.icon.searchIcons(query);
 	}
 
 	// --- Tasks ---
@@ -312,7 +353,7 @@ export class Api {
 	}
 
 	/**
-	 * The events of the tags, the users, and the restores, `AdminEvent` in event.ts, newest first, no paging. Admin
+	 * The events of the tags and their groups, the users, and the restores, `AdminEvent` in event.ts, newest first, no paging. Admin
 	 * only. No task event: the admin flag gives no access to a task.
 	 */
 	listAdminEvents(token: string): AdminEvent[] {

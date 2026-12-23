@@ -12,7 +12,7 @@ export const Route = createFileRoute("/_auth/_admin/admin/events")({
 	component: EventsPage,
 });
 
-/** The events of the tags, the users, and the restores, newest first, each a line like a change in a task's history. */
+/** The events of the tags and their groups, the users, and the restores, newest first, each a line like a change in a task's history. */
 function EventsPage() {
 	const events = useSuspenseQuery(api.queries.listAdminEvents()).data;
 	return (

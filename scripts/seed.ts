@@ -629,9 +629,19 @@ for (const username of USERS) core.services.user.createUser("admin", { username,
 
 // Only a state tag is colored; the areas stay plain.
 const STATE_TAGS: Record<string, string> = { urgent: "#d73a4a", paused: "#fbca04", cancelled: "#6a737d", waiting: "#1d76db" };
-for (const [name, color] of Object.entries(STATE_TAGS)) core.services.tag.createTag("admin", { name, color });
+core.services.tag.createTagGroup("admin", { name: "State", icon: "flame" });
+core.services.tag.createTagGroup("admin", { name: "Home", icon: "home" });
+core.services.tag.createTagGroup("admin", { name: "Work", icon: "briefcase" });
+for (const [name, color] of Object.entries(STATE_TAGS)) core.services.tag.createTag("admin", { name, groupName: "State", color });
+// The tags of the other themes have no group.
+const THEME_GROUPS: Partial<Record<Theme, string>> = { family: "Home", house: "Home", kids: "Home", work: "Work", ops: "Work" };
 const tagNames = new Set(CIRCLES.flatMap((circle) => [circle.tag, ...circle.tags]));
-for (const name of tagNames) if (!(name in STATE_TAGS)) core.services.tag.createTag("admin", { name, color: null });
+for (const name of tagNames) {
+	if (name in STATE_TAGS) continue;
+	const circle = CIRCLES.find((circle) => circle.tag === name || circle.tags.includes(name));
+	const groupName = (circle && THEME_GROUPS[circle.theme]) ?? null;
+	core.services.tag.createTag("admin", { name, groupName, color: null });
+}
 const membersOf = (circle: Circle): TaskMember[] => circle.members.map(([username, role]) => ({ username, role }));
 const circleWeights = CIRCLES.map((circle): [Circle, number] => [circle, circle.weight]);
 

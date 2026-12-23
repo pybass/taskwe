@@ -16,12 +16,13 @@ export const Route = createFileRoute("/_auth")({
 		if (currentUser === null) throw redirect({ to: "/login", search: { redirect: location.href } });
 		return { currentUser };
 	},
-	// Every page shows users in pickers or tag badges, and the home pages' menu shows the tags with the task counts,
-	// so all three load here, once for every page.
+	// Every page shows users in pickers or tag badges, a tag shows its group's icon, and the home pages' menu shows the tags
+	// with the task counts, so all four load here, once for every page.
 	loader: async ({ context }) => {
 		await Promise.all([
 			context.load(api.queries.listUsers()),
 			context.load(api.queries.listTags()),
+			context.load(api.queries.listTagGroups()),
 			context.load(api.queries.getTaskCounts()),
 		]);
 	},

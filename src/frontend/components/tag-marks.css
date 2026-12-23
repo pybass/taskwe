@@ -1,4 +1,4 @@
-/* A tag: a tag icon and the name, the icon lighter than the name so the name leads. The gap adds to the icon's own
+/* A tag, or a group of tags: an icon and the name, the icon lighter than the name so the name leads. The gap adds to the icon's own
    side space, about 0.15em, so the two read as one mark, not two words. */
 .tag-mark {
 	display: inline-flex;

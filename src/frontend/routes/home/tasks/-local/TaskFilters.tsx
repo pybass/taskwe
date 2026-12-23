@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { defaultTaskOrder, type TaskListQuery, type TaskSort } from "#shared/task.ts";
 import { api } from "@/api/index.ts";
-import { TagMark } from "@/components/TagMarks.tsx";
+import { TagMark, useOrderedTags } from "@/components/TagMarks.tsx";
 import "./task-filters.css";
 
 // The sort control's entries: a sort and an order as one choice, the default order of each sort first.
@@ -201,15 +201,23 @@ export function TaskFilterPlaques({
 }) {
 	const userLabel = useUserLabel();
 	const sort = currentSort(query);
-	const plaques: { key: string; label: string; patch: Partial<TaskListQuery> }[] = [];
+	// Only the plaques are ordered: the first tag of the URL is the title's.
+	const otherTags = useOrderedTags(query.tag.slice(1));
+	const plaques: { key: string; label: ReactNode; patch: Partial<TaskListQuery> }[] = [];
 	if (query.assignee !== undefined) {
 		const label = query.assignee === "none" ? "unassigned" : userLabel(query.assignee);
 		plaques.push({ key: "assignee", label: `assignee: ${label}`, patch: { assignee: undefined } });
 	}
 	if (query.author !== undefined)
 		plaques.push({ key: "author", label: `author: ${userLabel(query.author)}`, patch: { author: undefined } });
-	for (const name of query.tag.slice(1))
-		plaques.push({ key: `tag-${name}`, label: `tag: ${name}`, patch: { tag: query.tag.filter((tag) => tag !== name) } });
+	for (const name of otherTags) {
+		const label = (
+			<>
+				tag: <TagMark name={name} />
+			</>
+		);
+		plaques.push({ key: `tag-${name}`, label, patch: { tag: query.tag.filter((tag) => tag !== name) } });
+	}
 	if (sort !== undefined && sort !== SORTS[0])
 		plaques.push({ key: "sort", label: `sort: ${sort.label.toLowerCase()}`, patch: { sort: "updated", order: undefined } });
 	if (plaques.length === 0) return null;

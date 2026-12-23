@@ -4,7 +4,7 @@ import { Chat, type NewChatMessage } from "#shared/chat.ts";
 import { Draft, type DraftFields } from "#shared/draft.ts";
 import type { MarkTaskRead } from "#shared/notification.ts";
 import type { PushDevice } from "#shared/push.ts";
-import { type NewTag, Tag, type TagPatch } from "#shared/tag.ts";
+import { type NewTag, type NewTagGroup, Tag, TagGroup, type TagGroupPatch, type TagPatch } from "#shared/tag.ts";
 import { type NewTask, Task, type TaskPatch } from "#shared/task.ts";
 import { type Credentials, type NewUser, type PasswordChange, type PasswordSet, type Setup, User } from "#shared/user.ts";
 import { subscribeToPush, unsubscribeFromPush } from "../utils/push.ts";
@@ -95,7 +95,7 @@ export function useCreateTag() {
 
 // A tag name may hold spaces and `/`, so a path carries it encoded.
 
-/** Renames, recolors, or moves the tag `name`; a new name is renamed on every task that carries the old one. */
+/** Renames, recolors, or moves, in its group or to another one, the tag `name`; a new name is renamed on every task that carries the old one. */
 export function useUpdateTag(name: string) {
 	const queryClient = useQueryClient();
 	return useMutation({
@@ -111,6 +111,42 @@ export function useDeleteTag() {
 	return useMutation({
 		mutationFn: (name: string) => httpClient.delete(`/api/tags/${encodeURIComponent(name)}`),
 		onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: ["tags"] }), invalidateTaskQueries(queryClient)]),
+	});
+}
+
+/** After a write of a group, admin only: the groups, and the tags, whose groups and order it changes. No task names a group. */
+function invalidateTagGroupQueries(queryClient: QueryClient): Promise<unknown> {
+	return Promise.all([
+		queryClient.invalidateQueries({ queryKey: ["tag-groups"] }),
+		queryClient.invalidateQueries({ queryKey: ["tags"] }),
+	]);
+}
+
+/** Adds a group with no tags in it; a name another group has is refused. */
+export function useCreateTagGroup() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (input: NewTagGroup): Promise<TagGroup> => TagGroup.parse(await httpClient.post("/api/tag-groups", input)),
+		onSuccess: () => invalidateTagGroupQueries(queryClient),
+	});
+}
+
+/** Renames or moves the group `name`, or gives it another icon; its tags stay in it. */
+export function useUpdateTagGroup(name: string) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (patch: TagGroupPatch): Promise<TagGroup> =>
+			TagGroup.parse(await httpClient.patch(`/api/tag-groups/${encodeURIComponent(name)}`, patch)),
+		onSuccess: () => invalidateTagGroupQueries(queryClient),
+	});
+}
+
+/** Deletes the group of the name given; its tags stay, with no group. */
+export function useDeleteTagGroup() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (name: string) => httpClient.delete(`/api/tag-groups/${encodeURIComponent(name)}`),
+		onSuccess: () => invalidateTagGroupQueries(queryClient),
 	});
 }
 

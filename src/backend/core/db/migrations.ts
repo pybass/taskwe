@@ -221,12 +221,26 @@ const v3: Migration = (db) => {
 	`);
 };
 
+// Schema v4: the groups of tags; explained in schema.sql. The tags of before have no group.
+const v4: Migration = (db) => {
+	db.run(`
+		CREATE TABLE tag_groups (
+			name       TEXT    NOT NULL PRIMARY KEY,
+			icon       TEXT    NOT NULL,
+			position   INTEGER NOT NULL,
+			created_at TEXT    NOT NULL
+		) STRICT, WITHOUT ROWID;
+
+		ALTER TABLE tags ADD COLUMN group_name TEXT REFERENCES tag_groups (name) ON UPDATE CASCADE ON DELETE SET NULL;
+	`);
+};
+
 /**
  * Applied in order by db.ts to a database behind the latest version: `MIGRATIONS[i]` brings it to version `i + 1`,
  * and each one commits together with its version bump. A new database runs schema.sql instead and starts at
  * `SCHEMA_VERSION`. A schema change is a new migration appended here and the same change in schema.sql.
  */
-export const MIGRATIONS: readonly Migration[] = [v1, v2, v3];
+export const MIGRATIONS: readonly Migration[] = [v1, v2, v3, v4];
 
 /** The schema version this build makes and reads: the `PRAGMA user_version` of a current database. */
 export const SCHEMA_VERSION = MIGRATIONS.length;

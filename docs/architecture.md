@@ -69,6 +69,11 @@ memory: a restart ends them. Nothing polls in the background: the page asks for 
 text, with `VOXO_URL` and `VOXO_TOKEN`, which `Core` takes. The browser runs voxo's own page script and sends the sound to
 taskwe, which passes it on: the token of voxo never reaches a browser.
 
+**Icons.** The icon service, `core/features/icon/service.ts`, holds every outline icon of Tabler, for the groups of tags.
+The browser gets the drawings of the groups' icons and of the icons a search found, since the whole library is some
+megabytes. It is the one service built without `Core`: it needs no database. The app's own icons are components of
+`@tabler/icons-react`, bundled one by one. Keep it and `@tabler/icons` at one version.
+
 **Api.** `core/api.ts` is the checked door into `Core`, for any client that acts for a user. A method takes the session
 token, resolves the user through the `session` service, checks the role in the task or the admin flag, and then calls
 the services. The methods of the agent of the chat take its short token instead. Every access rule is stated and checked there, with one exception: the login lockout, 5
@@ -125,8 +130,8 @@ The search params are plain query parameters, `?tag=family&tag=car`, not the rou
 `validateSearch` as a string, or an array of strings for a repeated key, so each schema coerces and wraps.
 
 A route's loader prefetches its data, and the page reads the same query. The auth layout's loader loads the users,
-the tags, and the task counts once, so every page under it reads them with no request. A loader reads through
-`context.load`: the cached data when there is any, however old, else a fetch; the page's own query then refetches on
+the tags, their groups, and the task counts once, so every page under it reads them with no request. A loader reads
+through `context.load`: the cached data when there is any, however old, else a fetch; the page's own query then refetches on
 mount, so a page opens at once with what it showed last and refreshes behind. The server is the source of truth:
 a write invalidates its query, and the page refetches. A 401 from any request means the session ended: the
 browser drops every cached record, the persisted copy included, and opens the login page.
@@ -151,7 +156,7 @@ file is the source of truth.
 | `src/backend/core/db/schema.sql` | The SQLite schema: what the database enforces, the cascades, the indexes.                        |
 | `src/shared/base.ts`             | The primitives: keys, ids, timestamps, days, usernames, and the conventions of every field.      |
 | `src/shared/user.ts`             | A user, the login body, the create body, and the setup of the first admin.                       |
-| `src/shared/tag.ts`              | A tag, the bodies that create and change tags, and the order both sides show.                    |
+| `src/shared/tag.ts`              | A tag and a group of tags, the bodies that change them, and the order both sides show.           |
 | `src/shared/task.ts`             | A task, its members, repeat, and checklist, the role check, the task routes' bodies and queries. |
 | `src/shared/comment.ts`          | A comment on a task, its number, and who adds and edits one.                                     |
 | `src/shared/event.ts`            | Every event, what each kind records, what is not recorded, and the rebuild rule.                 |

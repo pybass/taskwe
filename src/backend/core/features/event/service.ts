@@ -45,7 +45,7 @@ export class EventService {
 			);
 	}
 
-	/** Every event of a tag, a user, or a restore, newest first: the events of no task. */
+	/** Every event of a tag, a group of tags, a user, or a restore, newest first: the events of no task. */
 	listAdminEvents(): AdminEvent[] {
 		return z
 			.array(AdminEventRow)

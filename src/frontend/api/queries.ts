@@ -7,7 +7,7 @@ import { ActivityEntry, AdminEvent, TaskEvent } from "#shared/event.ts";
 import { UnreadCount } from "#shared/notification.ts";
 import { PushConfig } from "#shared/push.ts";
 import { SearchPage, type SearchQuery } from "#shared/search.ts";
-import { Tag } from "#shared/tag.ts";
+import { Icon, Tag, TagGroup } from "#shared/tag.ts";
 import { Task, TaskCounts, type TaskListQuery, TaskMention, TaskPage } from "#shared/task.ts";
 import { SetupState, User } from "#shared/user.ts";
 import { ApiError, httpClient } from "./httpClient.ts";
@@ -71,6 +71,27 @@ export function listTags() {
 	return queryOptions({
 		queryKey: ["tags"],
 		queryFn: async () => z.array(Tag).parse(await httpClient.get("/api/tags")),
+	});
+}
+
+/** The groups of tags in their order; a tag shows its group's icon on every page, so the auth loader caches them. */
+export function listTagGroups() {
+	return queryOptions({
+		queryKey: ["tag-groups"],
+		queryFn: async () => z.array(TagGroup).parse(await httpClient.get("/api/tag-groups")),
+	});
+}
+
+/**
+ * The icons for a group of tags that match the words `q`, or the common ones when it is empty; admin only. Dropped once
+ * unused, so the persisted copy does not fill with drawings.
+ */
+export function searchIcons(q: string) {
+	return queryOptions({
+		queryKey: ["icons", q],
+		queryFn: async () => z.array(Icon).parse(await httpClient.get(`/api/icons?${new URLSearchParams({ q })}`)),
+		staleTime: Number.POSITIVE_INFINITY,
+		gcTime: 0,
 	});
 }
 
@@ -215,7 +236,7 @@ export function listBackups() {
 	});
 }
 
-/** The events of the tags, the users, and the restores, newest first; admin only. */
+/** The events of the tags and their groups, the users, and the restores, newest first; admin only. */
 export function listAdminEvents() {
 	return queryOptions({
 		queryKey: ["admin", "events"],

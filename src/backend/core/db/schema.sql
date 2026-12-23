@@ -8,7 +8,7 @@
 -- a YYYY-MM-DD day, both text. The schemas in src/shared own the format and length rules; the database checks only
 -- what is declared below. Every table is STRICT, so a column holds only its declared type. A cascade relies on
 -- `PRAGMA foreign_keys = ON`, which db.ts sets on every connection since SQLite does not store it.
--- Keys: a user is its username and a tag its name. `id` is unique over the whole table, `number` only within its
+-- Keys: a user is its username, and a tag and a group of tags are their names. `id` is unique over the whole table, `number` only within its
 -- parent: a comment is its task and its number, a draft its author and its number. A column that points at a user is named by the role it holds,
 -- `author`, `assignee`, `actor`, else `username`. Every table that belongs to a task starts with `task_`.
 -- A list that belongs to a row is a child table, never a JSON column: a read packs it with json_group_array. The JSON
@@ -108,14 +108,25 @@ CREATE TABLE task_comments (
 	UNIQUE (task_id, number) -- also the comments of a task, and their count on every task read
 ) STRICT;
 
+-- A group of tags: an icon and a place for the tags in it; see `TagGroup` in tag.ts. Owned by the tag service.
+CREATE TABLE tag_groups (
+	name       TEXT    NOT NULL PRIMARY KEY, -- exact match
+	icon       TEXT    NOT NULL,             -- the name of a Tabler icon, not checked here; the code has the drawing
+	position   INTEGER NOT NULL,             -- the order of the groups; a delete leaves a gap
+	created_at TEXT    NOT NULL
+) STRICT, WITHOUT ROWID;
+
 -- A tag: a name with an optional color and an order, one list for every user; see tag.ts. Owned by the tag service, which also
 -- writes the names in task_tags. Tasks name tags, they do not reference this table: a rename rewrites task_tags in the
 -- same transaction, a delete leaves the name on the tasks.
 CREATE TABLE tags (
 	name       TEXT    NOT NULL PRIMARY KEY, -- exact match
 	color      TEXT,                         -- NULL: a plain tag
-	position   INTEGER NOT NULL,             -- the order of the list; a delete leaves a gap
-	created_at TEXT    NOT NULL
+	position   INTEGER NOT NULL,             -- the order within the group; a delete leaves a gap
+	created_at TEXT    NOT NULL,
+	-- NULL: no group. A rename of the group follows here, and its delete leaves the tag with none. No index: the tags are
+	-- few and read whole.
+	group_name TEXT REFERENCES tag_groups (name) ON UPDATE CASCADE ON DELETE SET NULL
 ) STRICT, WITHOUT ROWID;
 
 -- One write of the data, one row, of a task or of anything else; see event.ts, which also lists what writes none.

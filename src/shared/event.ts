@@ -4,7 +4,7 @@ import { z } from "zod";
 import { BackupName } from "#shared/backup.ts";
 import { Day, Id, Timestamp, Username } from "#shared/base.ts";
 import { CommentBody, CommentNumber } from "#shared/comment.ts";
-import { Tag, TagName } from "#shared/tag.ts";
+import { IconName, Tag, TagGroup, TagGroupName, TagName } from "#shared/tag.ts";
 import { ChecklistItemText, RepeatDays, RepeatDone, Task, TaskBody, TaskMember, TaskTitle } from "#shared/task.ts";
 
 /** The value before and after, in full, null included: the events are the edit history. */
@@ -78,7 +78,7 @@ const EventFields = {
 const taskEvent = <K extends string, D extends z.ZodType>(kind: K, data: D) =>
 	z.object({ ...EventFields, kind: z.literal(kind), taskId: Id, data });
 
-/** An event of no task: a tag, a user, or a restore. */
+/** An event of no task: a tag, a group of tags, a user, or a restore. */
 const adminEvent = <K extends string, D extends z.ZodType>(kind: K, data: D) =>
 	z.object({ ...EventFields, kind: z.literal(kind), taskId: z.null(), data });
 
@@ -96,13 +96,17 @@ export const TaskEvent = z.discriminatedUnion("kind", [
 export type TaskEvent = z.infer<typeof TaskEvent>;
 
 /**
- * A write of the tag list, the users, or the whole database: by an admin, apart from the first admin made at setup and
+ * A write of the tags and their groups, the users, or the whole database: by an admin, apart from the first admin made at setup and
  * a user who changes their own password. Read by an admin only, on the events page, newest first, so an admin sees
  * when each user changed their password; such an event notifies nobody.
  */
 export const AdminEvent = z.discriminatedUnion("kind", [
 	// `Api.createTag`.
-	adminEvent("tag.created", Tag.pick({ name: true, color: true, position: true })),
+	// The group is null in an event written before there were groups.
+	adminEvent(
+		"tag.created",
+		Tag.pick({ name: true, color: true, position: true }).extend({ groupName: Tag.shape.groupName.default(null) }),
+	),
 	// `Api.updateTag`: `name` is the name before the write, then the fields that differ, at least one. A rename also
 	// renames the tag on every task that carries it, under this event alone: the tasks get no event and keep their
 	// `updatedAt`.
@@ -111,12 +115,29 @@ export const AdminEvent = z.discriminatedUnion("kind", [
 		z.object({
 			name: TagName,
 			renamedTo: TagName.optional(),
+			groupName: Change(Tag.shape.groupName).optional(),
 			color: Change(Tag.shape.color).optional(),
 			position: Change(Tag.shape.position).optional(),
 		}),
 	),
 	// `Api.deleteTag`: the tasks keep the name.
 	adminEvent("tag.deleted", z.object({ name: TagName })),
+	// The icon in the events of a group is its name alone, which the library may have dropped since.
+	// `Api.createTagGroup`.
+	adminEvent("tagGroup.created", TagGroup.pick({ name: true, icon: true, position: true })),
+	// `Api.updateTagGroup`: `name` is the name before the write, then the fields that differ, at least one. A rename also
+	// renames the group in its tags, under this event alone.
+	adminEvent(
+		"tagGroup.updated",
+		z.object({
+			name: TagGroupName,
+			renamedTo: TagGroupName.optional(),
+			icon: Change(IconName).optional(),
+			position: Change(TagGroup.shape.position).optional(),
+		}),
+	),
+	// `Api.deleteTagGroup`: its tags are left with no group, under this event alone.
+	adminEvent("tagGroup.deleted", z.object({ name: TagGroupName })),
 	// `Api.createUser`, and the first admin at `Api.setup`, who is the actor of their own creation.
 	adminEvent("user.created", z.object({ username: Username, isAdmin: z.boolean() })),
 	// `Api.setAdmin`.
@@ -141,7 +162,7 @@ export type AdminEvent = z.infer<typeof AdminEvent>;
  * - So every other row can be rebuilt from the events alone: start from an empty database and apply each event in id
  *   order as its kind's shape says, the users without their passwords and their last draft number. A username rename, which only a script does,
  *   rewrites the rows and not the events, so a rebuild gives the usernames as they were before it. The author and the creation time of a task, a
- *   comment, a tag, or a user are the actor and the time of the event that made it; a tag rename renames the name on
+ *   comment, a tag, a group of tags, or a user are the actor and the time of the event that made it; a tag rename renames the name on
  *   the tasks too. The rows stay the truth for every read; nothing replays the events.
  * - Every task event moves the task's `updatedAt` to its time, so `updatedAt` is the time of the newest one.
  */

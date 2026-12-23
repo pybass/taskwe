@@ -11,6 +11,7 @@ import { CommentService } from "./features/comment/service.ts";
 import { DictationService, type VoxoConfig } from "./features/dictation/service.ts";
 import { DraftService } from "./features/draft/service.ts";
 import { EventService } from "./features/event/service.ts";
+import { IconService } from "./features/icon/service.ts";
 import { NotificationService } from "./features/notification/service.ts";
 import { PushService } from "./features/push/service.ts";
 import { SearchService } from "./features/search/service.ts";
@@ -24,6 +25,7 @@ type Services = {
 	readonly user: UserService;
 	readonly session: SessionService;
 	readonly tag: TagService;
+	readonly icon: IconService;
 	readonly task: TaskService;
 	readonly comment: CommentService;
 	readonly event: EventService;
@@ -62,6 +64,7 @@ export class Core {
 			user: new UserService(this),
 			session: new SessionService(this),
 			tag: new TagService(this),
+			icon: new IconService(),
 			task: new TaskService(this),
 			comment: new CommentService(this),
 			event: new EventService(this),

@@ -7,8 +7,8 @@ import { z } from "zod";
 //   SQLite is parsed with the same schemas, so a value that leaves core has passed them.
 // - A limit counts characters of the trimmed text where a field says it is trimmed.
 
-// Keys: a task, an event, and a chat message are an id; a user is its username, a tag its name, a comment its task and
-// its `number`, and a draft its author and its `number`. Guessable keys are fine: access is decided by membership, never
+// Keys: a task, an event, and a chat message are an id; a user is its username, a tag and a group
+// of tags their names, a comment its task and its `number`, and a draft its author and its `number`. Guessable keys are fine: access is decided by membership, never
 // by secrecy.
 
 /**
