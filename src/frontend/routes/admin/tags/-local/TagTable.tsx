@@ -1,13 +1,13 @@
 import { Group, Paper, Table, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import type { Tag } from "#shared/tag.ts";
 import { api } from "@/api/index.ts";
 import { DeleteButton } from "@/components/DeleteButton.tsx";
-import { TagGroupMark, TagMarks } from "@/components/TagMarks.tsx";
+import { TagGroupMark, TagMark } from "@/components/TagMarks.tsx";
 import { EditTagButton } from "./EditTagButton.tsx";
 
 /** The tag list in its order with each tag's group, position in it, color, and an edit and a delete per row. */
-export function TagTable({ tags }: { tags: Tag[] }) {
+export function TagTable() {
+	const tags = api.cache.useTags();
 	const deleteMutation = api.mutations.useDeleteTag();
 	return (
 		<Paper withBorder>
@@ -45,7 +45,7 @@ export function TagTable({ tags }: { tags: Tag[] }) {
 										</Text>
 									</Table.Td>
 									<Table.Td>
-										<TagMarks tags={[tag.name]} />
+										<TagMark name={tag.name} />
 									</Table.Td>
 									<Table.Td>
 										<Text span size="sm" c="dimmed" ff="monospace">
@@ -54,7 +54,7 @@ export function TagTable({ tags }: { tags: Tag[] }) {
 									</Table.Td>
 									<Table.Td>
 										<Group gap={4} justify="flex-end" wrap="nowrap">
-											<EditTagButton tag={tag} tags={tags} />
+											<EditTagButton tag={tag} />
 											<DeleteButton
 												title="Delete tag"
 												message={`Delete the tag "${tag.name}"? The tasks keep the name, in grey.`}

@@ -4,40 +4,27 @@ import { join } from "node:path";
 import { z } from "zod";
 import { type Backup, type BackupInfo, BackupName } from "#shared/backup.ts";
 import type { Core } from "../../core.ts";
+import { readSchemaVersion } from "../../db/db.ts";
 import { SCHEMA_VERSION } from "../../db/migrations.ts";
 import { schemaDifferences } from "../../db/structure.ts";
 import { InvalidOperationError, NotFoundError } from "../../errors.ts";
 
 /** What the database file at `path` holds; null when it does not open as a database or a query fails. */
 function readBackupInfo(path: string): BackupInfo | null {
-	let db: Database;
 	try {
-		db = new Database(path, { readonly: true });
-	} catch {
-		return null;
-	}
-	try {
-		const version = z.object({ user_version: z.int() }).parse(db.query("PRAGMA user_version").get());
+		using db = new Database(path, { readonly: true });
 		const counts = z
-			.object({ users: z.int(), tasks: z.int(), last: z.iso.datetime().nullable() })
+			.object({ users: z.int(), tasks: z.int(), lastEventAt: z.iso.datetime().nullable() })
 			.parse(
 				db
 					.query(
-						"SELECT (SELECT COUNT(*) FROM users) AS users, (SELECT COUNT(*) FROM tasks) AS tasks, (SELECT created_at FROM events ORDER BY id DESC LIMIT 1) AS last",
+						"SELECT (SELECT COUNT(*) FROM users) AS users, (SELECT COUNT(*) FROM tasks) AS tasks, (SELECT created_at FROM events ORDER BY id DESC LIMIT 1) AS lastEventAt",
 					)
 					.get(),
 			);
-		return {
-			schemaVersion: version.user_version,
-			schemaDifferences: schemaDifferences(db),
-			users: counts.users,
-			tasks: counts.tasks,
-			lastEventAt: counts.last,
-		};
+		return { schemaVersion: readSchemaVersion(db), schemaDifferences: schemaDifferences(db), ...counts };
 	} catch {
 		return null;
-	} finally {
-		db.close();
 	}
 }
 
@@ -148,24 +135,20 @@ export class BackupService {
 	}
 
 	private checkBackupFile(source: string): void {
-		const db = new Database(source, { readonly: true });
-		let check: unknown;
-		let version: unknown;
+		let integrity: string;
+		let version: number;
 		let differences: string[];
 		try {
-			check = db.query("PRAGMA integrity_check").get();
-			version = db.query("PRAGMA user_version").get();
+			using db = new Database(source, { readonly: true });
+			integrity = z.object({ integrity_check: z.string() }).parse(db.query("PRAGMA integrity_check").get()).integrity_check;
+			version = readSchemaVersion(db);
 			differences = schemaDifferences(db);
 		} catch (e) {
 			throw new InvalidOperationError("The file is not a SQLite database", { cause: e });
-		} finally {
-			db.close();
 		}
-		const { integrity_check: result } = z.object({ integrity_check: z.string() }).parse(check);
-		if (result !== "ok") throw new InvalidOperationError(`The file is damaged: ${result}`);
-		const { user_version: found } = z.object({ user_version: z.int() }).parse(version);
-		if (found !== SCHEMA_VERSION) {
-			throw new InvalidOperationError(`The file has schema version ${found}; this build needs ${SCHEMA_VERSION}`);
+		if (integrity !== "ok") throw new InvalidOperationError(`The file is damaged: ${integrity}`);
+		if (version !== SCHEMA_VERSION) {
+			throw new InvalidOperationError(`The file has schema version ${version}; this build needs ${SCHEMA_VERSION}`);
 		}
 		// The version alone is not enough: a file of an older release may carry the same number with other tables.
 		if (differences.length > 0) {

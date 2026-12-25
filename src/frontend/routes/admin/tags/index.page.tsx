@@ -11,16 +11,15 @@ export const Route = createFileRoute("/_auth/_admin/admin/tags")({ component: Ta
 
 /** The groups of tags, then the one tag list of the app, in its order: every user sees it, and editors put its tags on tasks. */
 function TagsPage() {
-	const tags = api.cache.useTags();
-	const groups = api.cache.useTagGroups();
+	const hasGroups = api.cache.useTagGroups().length > 0;
 	return (
 		<>
 			<PageHeader
 				title="Tags"
 				bottomActions={
 					<Group gap="xs">
-						<NewTagGroupButton groups={groups} />
-						<NewTagButton tags={tags} />
+						<NewTagGroupButton />
+						<NewTagButton />
 					</Group>
 				}
 			/>
@@ -28,18 +27,18 @@ function TagsPage() {
 				One list for every user: by group, then smaller position first, ties by name. Every user sees every tag name and the icon
 				of its group. A rename applies to every task and draft; a deleted tag stays on its tasks in grey.
 			</Text>
-			{groups.length > 0 && (
+			{hasGroups && (
 				<>
 					<Title order={5} mb="xs">
 						Groups
 					</Title>
-					<TagGroupTable groups={groups} tags={tags} />
+					<TagGroupTable />
 					<Title order={5} mt="lg" mb="xs">
 						Tags
 					</Title>
 				</>
 			)}
-			<TagTable tags={tags} />
+			<TagTable />
 		</>
 	);
 }

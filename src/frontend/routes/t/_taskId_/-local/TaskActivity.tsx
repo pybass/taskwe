@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import type { TaskEvent } from "#shared/event.ts";
 import type { Task } from "#shared/task.ts";
 import { api } from "@/api/index.ts";
-import { ActivityMenu, isComment, type Order } from "./ActivityMenu.tsx";
+import { ActivityMenu, type Order } from "./ActivityMenu.tsx";
 import { ChangeEntry } from "./ChangeEntry.tsx";
 import { CommentEntry } from "./CommentEntry.tsx";
 import type { DoneRemovals } from "./DoneRemoval.tsx";
@@ -13,6 +13,11 @@ import "./task-activity.css";
 
 /** A comment on its own, or the changes between two comments as one run, so they sit close together. */
 type Run = { kind: "comment"; event: TaskEvent } | { kind: "changes"; events: TaskEvent[] };
+
+/** Whether the event is a comment: the events with one make the activity's default view; any other is a change. */
+function isComment(event: TaskEvent): boolean {
+	return event.kind === "task.updated" && event.data.commentAdded !== undefined;
+}
 
 function toRuns(events: TaskEvent[]): Run[] {
 	const runs: Run[] = [];
@@ -66,13 +71,14 @@ export function TaskActivity({
 }: Props) {
 	const events = useSuspenseQuery(api.queries.listTaskEvents(task.id)).data;
 	const comments = events.filter(isComment);
+	const changes = events.length - comments.length;
 	const shown = showChanges ? [...events] : comments;
 	if (order === "newest") shown.reverse();
 	const entryProps = { task, events, removals };
 	// What the activity shows, for the line above it: "3 comments, newest first", the changes counted when shown.
 	const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 	const counted = comments.length > 0 ? [count(comments.length, "comment")] : [];
-	if (showChanges && events.length > comments.length) counted.push(count(events.length - comments.length, "change"));
+	if (showChanges && changes > 0) counted.push(count(changes, "change"));
 	return (
 		<Stack gap="lg">
 			{composer}
@@ -80,7 +86,7 @@ export function TaskActivity({
 				<Text size="xs" c="dimmed">
 					{counted.length === 0 ? "No comments yet" : `${counted.join(" and ")}, ${order} first`}
 				</Text>
-				<ActivityMenu events={events} order={order} onOrder={onOrder} showChanges={showChanges} onShowChanges={onShowChanges} />
+				<ActivityMenu changes={changes} order={order} onOrder={onOrder} showChanges={showChanges} onShowChanges={onShowChanges} />
 			</Group>
 			{toRuns(shown).map((run) =>
 				run.kind === "comment" ? (

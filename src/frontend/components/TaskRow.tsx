@@ -53,7 +53,6 @@ export function TaskRow({
 				checklist={
 					task.checklist.length === 0 ? null : `${task.checklist.filter((item) => item.checked).length}/${task.checklist.length}`
 				}
-				commentCount={task.commentCount}
 			/>
 			{children !== undefined && <span className="task-row-extra">{children}</span>}
 		</Link>
@@ -69,10 +68,9 @@ export function DraftRow({ draft, day }: { draft: Draft; day: string }) {
 		<Link to="/t/new" search={{ draft: draft.number }} className="task-row">
 			<RowFacts
 				number={`Draft ${draft.number}`}
-				task={{ ...draft, closedAt: null }}
+				task={{ ...draft, closedAt: null, commentCount: 0 }}
 				day={day}
 				checklist={draft.checklist.length === 0 ? null : draft.checklist.length.toString()}
-				commentCount={0}
 			/>
 		</Link>
 	);
@@ -80,20 +78,18 @@ export function DraftRow({ draft, day }: { draft: Draft; day: string }) {
 
 /**
  * What `TaskRow` and `DraftRow` show alike, as the cells of the row's grid. `number` and `checklist` are shown as
- * given; a null `checklist` and a `commentCount` of 0 show nothing.
+ * given; a null `checklist` and no comments show nothing.
  */
 function RowFacts({
 	number,
 	task,
 	day,
 	checklist,
-	commentCount,
 }: {
 	number: string;
-	task: Pick<Task, "title" | "body" | "closedAt" | "dueDate" | "repeatDays" | "assignee" | "tags">;
+	task: Pick<Task, "title" | "body" | "closedAt" | "dueDate" | "repeatDays" | "assignee" | "tags" | "commentCount">;
 	day: string;
 	checklist: string | null;
-	commentCount: number;
 }) {
 	const open = task.closedAt === null;
 	const color = task.dueDate === null || !open ? undefined : dueColor(task.dueDate, day);
@@ -125,10 +121,10 @@ function RowFacts({
 						{checklist}
 					</span>
 				)}
-				{commentCount > 0 && (
+				{task.commentCount > 0 && (
 					<span>
 						<IconMessage size="1em" className="task-row-icon" />
-						{commentCount}
+						{task.commentCount}
 					</span>
 				)}
 			</span>

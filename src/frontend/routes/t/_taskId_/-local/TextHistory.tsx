@@ -33,10 +33,10 @@ export function commentVersions(events: TaskEvent[], number: number): Version[] 
 	});
 }
 
-type Props = { versions: Version[]; title: string; text: string; emptyText: string };
+type Props = { versions: Version[]; title: string; text: string };
 
 /** A dimmed underlined link with `text` that opens the versions in a modal. Nothing while there is no edit. */
-export function TextHistoryLink({ versions, title, text, emptyText }: Props) {
+export function TextHistoryLink({ versions, title, text }: Props) {
 	const [opened, setOpened] = useState(false);
 	if (versions.length < 2) return null;
 	return (
@@ -58,7 +58,7 @@ export function TextHistoryLink({ versions, title, text, emptyText }: Props) {
 							</Group>
 							{version.body === "" ? (
 								<Text size="sm" c="dimmed">
-									{emptyText}
+									No description.
 								</Text>
 							) : (
 								<Markdown fz="sm">{version.body}</Markdown>

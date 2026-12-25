@@ -1,11 +1,12 @@
 import { ActionIcon, Alert, Anchor, Button, Group, Paper, Stack, Table, Text, Title } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
-import { IconAlertTriangle, IconCheck, IconDownload, IconRestore, IconTrash } from "@tabler/icons-react";
+import { IconAlertTriangle, IconCheck, IconDownload, IconRestore } from "@tabler/icons-react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import type { Backup, BackupInfo } from "#shared/backup.ts";
 import { api } from "@/api/index.ts";
+import { DeleteButton } from "@/components/DeleteButton.tsx";
 import { PageHeader } from "@/components/PageHeader.tsx";
 import { formatDateTime } from "@/utils/format.ts";
 import { RenameBackupButton } from "./-local/RenameBackupButton.tsx";
@@ -117,18 +118,6 @@ function BackupsPage() {
 					onError: (error) => notifications.show({ message: error.message, color: "red" }),
 				}),
 		});
-	const confirmDelete = (name: string) =>
-		modals.openConfirmModal({
-			title: "Delete backup",
-			children: `Delete ${name}? The file is removed from the server.`,
-			labels: { confirm: "Delete", cancel: "Cancel" },
-			confirmProps: { color: "red" },
-			onConfirm: () =>
-				deleteMutation.mutate(name, {
-					onSuccess: () => notifications.show({ message: `Backup ${name} deleted`, color: "green" }),
-					onError: (error) => notifications.show({ message: error.message, color: "red" }),
-				}),
-		});
 
 	return (
 		<>
@@ -196,14 +185,16 @@ function BackupsPage() {
 												>
 													<IconRestore size={18} />
 												</ActionIcon>
-												<ActionIcon
-													variant="subtle"
-													color="red"
-													loading={deleteMutation.isPending && deleteMutation.variables === backup.name}
-													onClick={() => confirmDelete(backup.name)}
-												>
-													<IconTrash size={18} />
-												</ActionIcon>
+												<DeleteButton
+													title="Delete backup"
+													message={`Delete ${backup.name}? The file is removed from the server.`}
+													onConfirm={() =>
+														deleteMutation.mutate(backup.name, {
+															onSuccess: () => notifications.show({ message: `Backup ${backup.name} deleted`, color: "green" }),
+															onError: (error) => notifications.show({ message: error.message, color: "red" }),
+														})
+													}
+												/>
 											</Group>
 										</Table.Td>
 									</Table.Tr>

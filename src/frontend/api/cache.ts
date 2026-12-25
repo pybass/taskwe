@@ -11,7 +11,7 @@ export function useOptionalCurrentUser(): User | null {
 	return useSuspenseQuery(currentUser()).data;
 }
 
-/** For pages under the auth route. The layout guard above makes the throw unreachable. */
+/** For pages under the auth route. The guard in AuthLayout makes the throw unreachable. */
 export function useCurrentUser(): User {
 	const user = useOptionalCurrentUser();
 	if (user === null) throw new Error("No current user");

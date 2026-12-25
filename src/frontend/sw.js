@@ -6,6 +6,8 @@
 // Bump a name to drop its cache on the next activation.
 const SHELL = "shell-v1";
 const FONTS = "fonts-v1";
+// A bundle file: the content hash in its name makes a cached copy right for good.
+const HASHED_FILE = /-[a-z0-9]{8}\.\w+$/;
 
 // The shell is fetched here on install, since the page that registered the worker loaded its files before the
 // worker could see them. A new version takes over at once, instead of waiting for every tab of the old one to close.
@@ -40,9 +42,9 @@ self.addEventListener("fetch", (event) => {
 		if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/_bun/")) return;
 		// Every path is the same page, kept under one key. The bundle files carry a content hash in their name, so a
 		// cached one is right for good; the icons and the like do not, so they are asked for first.
-		if (request.mode === "navigate") event.respondWith(networkFirst(SHELL, request, "/"));
-		else if (/-[a-z0-9]{8}\.\w+$/.test(url.pathname)) event.respondWith(cacheFirst(SHELL, request));
-		else event.respondWith(networkFirst(SHELL, request, request));
+		if (request.mode === "navigate") event.respondWith(networkFirst(request, "/"));
+		else if (HASHED_FILE.test(url.pathname)) event.respondWith(cacheFirst(SHELL, request));
+		else event.respondWith(networkFirst(request, request));
 	} else if (url.hostname.endsWith("googleapis.com") || url.hostname.endsWith("gstatic.com")) {
 		event.respondWith(cacheFirst(FONTS, request));
 	}
@@ -53,8 +55,8 @@ self.addEventListener("fetch", (event) => {
  * cached one when the server cannot be reached, fails, or does not answer in 3 seconds. With nothing cached it waits
  * for the server as long as the browser does.
  */
-async function networkFirst(name, request, key) {
-	const cache = await caches.open(name);
+async function networkFirst(request, key) {
+	const cache = await caches.open(SHELL);
 	const hit = await cache.match(key);
 	try {
 		// A dead connection the browser takes for a live one gives no error, so without the limit the page would stay
@@ -76,7 +78,7 @@ async function prune(cache, html) {
 	const named = new Set(bundleFiles(html));
 	for (const request of await cache.keys()) {
 		const path = new URL(request.url).pathname;
-		if (/-[a-z0-9]{8}\.\w+$/.test(path) && !named.has(path)) await cache.delete(request);
+		if (HASHED_FILE.test(path) && !named.has(path)) await cache.delete(request);
 	}
 }
 

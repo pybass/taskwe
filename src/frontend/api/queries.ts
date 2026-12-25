@@ -39,7 +39,6 @@ export function getSetupState() {
 	return queryOptions({
 		queryKey: ["setup"],
 		queryFn: async () => SetupState.parse(await httpClient.get("/api/setup")),
-		staleTime: 0,
 		gcTime: 0,
 	});
 }

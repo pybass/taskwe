@@ -5,7 +5,7 @@ import { z } from "zod";
 import { MIGRATIONS, SCHEMA_VERSION } from "./migrations.ts";
 import SCHEMA from "./schema.sql" with { type: "text" };
 
-/** Open the database at `path` (`:memory:` in tests), creating its directory. The schema is not touched; see `migrate`. */
+/** Open the database at `path` (`:memory:` for one that lives only in the process), creating its directory. The schema is not touched; see `migrate`. */
 export function openDatabase(path: string): Database {
 	if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
 	// strict: a named parameter binds without its `$` prefix, and a missing one throws instead of binding null.

@@ -13,8 +13,6 @@ const PROMPT_MESSAGES = 6;
 /** Where aiwe is and the token the two apps share, from `AIWE_URL` and `AIWE_TOKEN`. */
 export type AiweConfig = { url: string; token: string };
 
-const NOT_SET_UP = "The chat is not set up: the admin has not connected aiwe to taskwe.";
-
 const MESSAGE_COLUMNS = `id, text, created_at AS createdAt,
 	CASE WHEN answer IS NOT NULL THEN 'done' WHEN error IS NOT NULL THEN 'failed' ELSE 'writing' END AS status,
 	answer, error`;
@@ -174,13 +172,11 @@ export class ChatService {
 
 	/** Have aiwe start the answer; null when it did, else why not, in words for the user. */
 	private async startAnswer(username: string, input: NewChatMessage): Promise<string | null> {
-		if (this.core.aiwe === null) return NOT_SET_UP;
-		const prompt = this.prompt(username, input);
 		const agentToken = this.issueAgentToken(username, input.timeZone);
 		const response = await this.callAiwe(username, "POST", "/answer", {
 			user_token: agentToken,
 			instructions: instructions(username),
-			prompt,
+			prompt: this.prompt(username, input),
 		});
 		if (typeof response !== "string" && response.status === 202) return null;
 		this.agentTokens.delete(agentToken);
@@ -204,10 +200,7 @@ export class ChatService {
 	/** The user a live token of an agent acts for, with the time zone of the message it answers; null for any other token. */
 	getAgentCaller(agentToken: string): { username: string; timeZone: string } | null {
 		const entry = this.agentTokens.get(agentToken);
-		if (entry === undefined) return null;
-		if (entry.expiresAt > Date.now()) return { username: entry.username, timeZone: entry.timeZone };
-		this.agentTokens.delete(agentToken);
-		return null;
+		return entry !== undefined && entry.expiresAt > Date.now() ? entry : null;
 	}
 
 	/** A new token for the agent that answers `username`, for 5 minutes at most; the expired tokens go on the way. */
@@ -254,7 +247,7 @@ export class ChatService {
 	 */
 	private async callAiwe(username: string, method: string, path: string, body?: unknown): Promise<Response | string> {
 		const aiwe = this.core.aiwe;
-		if (aiwe === null) return NOT_SET_UP;
+		if (aiwe === null) return "The chat is not set up: the admin has not connected aiwe to taskwe.";
 		try {
 			return await fetch(`${aiwe.url}/api/taskwe/users/${username}${path}`, {
 				method,

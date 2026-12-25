@@ -59,24 +59,22 @@ export function readStructure(db: Database): Record<string, unknown> {
 			result[`${type} ${name}`] = bare;
 			continue;
 		}
-		// A PRAGMA takes no bound parameter, and an uploaded file may name a table anything.
-		const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
 		const Index = z.object({ name: z.string(), unique: z.number(), origin: z.string(), partial: z.number() });
 		const Column = z.object({ name: z.string().nullable() });
 		const indexes = z
 			.array(Index)
-			.parse(db.query(`PRAGMA index_list(${quote(name)})`).all())
+			.parse(db.query("SELECT * FROM pragma_index_list(?)").all(name))
 			.map((index) => ({
 				name: index.origin === "c" ? index.name : null,
 				unique: index.unique,
 				origin: index.origin,
 				partial: index.partial,
-				columns: z.array(Column).parse(db.query(`PRAGMA index_info(${quote(index.name)})`).all()),
+				columns: z.array(Column).parse(db.query("SELECT * FROM pragma_index_info(?)").all(index.name)),
 			}))
 			.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
 		result[`table ${name}`] = {
-			columns: db.query(`PRAGMA table_info(${quote(name)})`).all(),
-			foreignKeys: db.query(`PRAGMA foreign_key_list(${quote(name)})`).all(),
+			columns: db.query("SELECT * FROM pragma_table_info(?)").all(name),
+			foreignKeys: db.query("SELECT * FROM pragma_foreign_key_list(?)").all(name),
 			indexes,
 			checks: checkClauses(bare),
 			autoincrement: /AUTOINCREMENT/i.test(bare),

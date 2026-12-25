@@ -44,12 +44,7 @@ export function CommentEntry({ event, task, events, edits, editingComment, onEdi
 	const current = versions[0];
 	const editing = editingComment === commentAdded.number;
 	return (
-		<Box
-			id={`c${commentAdded.number}`}
-			className="comment-entry"
-			data-editable
-			data-target={hash === `c${commentAdded.number}` || undefined}
-		>
+		<Box id={`c${commentAdded.number}`} className="comment-entry" data-target={hash === `c${commentAdded.number}` || undefined}>
 			<Text size="sm">
 				<Username username={event.actor} />
 				<Text span size="xs" c={isRemovalPending(task, event, removals) ? "orange.8" : "dimmed"}>
@@ -61,14 +56,7 @@ export function CommentEntry({ event, task, events, edits, editingComment, onEdi
 							<ChangeSentence
 								event={event}
 								comment={false}
-								link={(_key, text) => (
-									<TextHistoryLink
-										versions={bodyVersions(events)}
-										title="Description history"
-										text={text}
-										emptyText="No description."
-									/>
-								)}
+								link={(_key, text) => <TextHistoryLink versions={bodyVersions(events)} title="Description history" text={text} />}
 							/>
 						</>
 					)}
@@ -79,7 +67,6 @@ export function CommentEntry({ event, task, events, edits, editingComment, onEdi
 								versions={versions}
 								title="Comment history"
 								text={`edited ${versions.length === 2 ? "once" : `${versions.length - 1} times`}`}
-								emptyText=""
 							/>
 						</>
 					)}
@@ -105,9 +92,9 @@ export function CommentEntry({ event, task, events, edits, editingComment, onEdi
 				<DoneRemoval event={event} task={task} removals={removals} />
 			</Text>
 			{current !== undefined && (
-				<Box mt={4}>
-					<Markdown fz="sm">{current.body}</Markdown>
-				</Box>
+				<Markdown fz="sm" mt={4}>
+					{current.body}
+				</Markdown>
 			)}
 		</Box>
 	);

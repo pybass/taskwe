@@ -27,18 +27,12 @@ export function ChangeEntry({ event, task, events, removals }: Props) {
 				event={event}
 				link={(key, text) =>
 					key === "body" ? (
-						<TextHistoryLink
-							versions={bodyVersions(events)}
-							title="Description history"
-							text={text}
-							emptyText="No description."
-						/>
+						<TextHistoryLink versions={bodyVersions(events)} title="Description history" text={text} />
 					) : (
 						<TextHistoryLink
 							versions={editedComment === undefined ? [] : commentVersions(events, editedComment.number)}
 							title="Comment history"
 							text={text}
-							emptyText=""
 						/>
 					)
 				}

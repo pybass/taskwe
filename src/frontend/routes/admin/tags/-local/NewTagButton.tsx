@@ -1,23 +1,17 @@
 import { Button } from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
-import { useState } from "react";
-import type { Tag } from "#shared/tag.ts";
 import { api } from "@/api/index.ts";
 import { TagModal } from "./TagModal.tsx";
 
-/** The "New tag" button: opens the tag modal and creates the tag; `tags` is the tag list, for the modal's suggestions. */
-export function NewTagButton({ tags }: { tags: Tag[] }) {
+/** The "New tag" button: opens the tag modal and creates the tag. */
+export function NewTagButton() {
 	const createMutation = api.mutations.useCreateTag();
-	const [opened, setOpened] = useState(false);
-	const close = () => {
-		setOpened(false);
-		createMutation.reset();
-	};
+	const [opened, { open, close }] = useDisclosure(false, { onClose: createMutation.reset });
 	return (
 		<>
-			<Button onClick={() => setOpened(true)}>New tag</Button>
+			<Button onClick={open}>New tag</Button>
 			<TagModal
-				tags={tags}
 				opened={opened}
 				onClose={close}
 				pending={createMutation.isPending}

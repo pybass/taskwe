@@ -637,7 +637,6 @@ for (const [name, color] of Object.entries(STATE_TAGS)) core.services.tag.create
 const THEME_GROUPS: Partial<Record<Theme, string>> = { family: "Home", house: "Home", kids: "Home", work: "Work", ops: "Work" };
 const tagNames = new Set(CIRCLES.flatMap((circle) => [circle.tag, ...circle.tags]));
 for (const name of tagNames) {
-	if (name in STATE_TAGS) continue;
 	const circle = CIRCLES.find((circle) => circle.tag === name || circle.tags.includes(name));
 	const groupName = (circle && THEME_GROUPS[circle.theme]) ?? null;
 	core.services.tag.createTag("admin", { name, groupName, color: null });
@@ -705,27 +704,20 @@ function planComment(ref: Ref, at: number, body?: string): void {
 }
 
 function planCommentEdit(ref: Ref, at: number): void {
-	if (at >= now) return;
-	plan.push({
-		at,
-		run: () => {
-			// The rule of Api.updateTask's `editComment`: the author, while still an editor of the task.
-			const writers = writersOf(core.services.task.getTask(ref.taskId).members);
-			const added = core.services.event
-				.listTaskEvents(ref.taskId)
-				.flatMap((event) =>
-					event.kind === "task.updated" && event.data.commentAdded !== undefined && writers.includes(event.actor)
-						? [{ actor: event.actor, number: event.data.commentAdded.number }]
-						: [],
-				);
-			if (added.length === 0) return;
-			const { actor, number } = pick(added);
-			const comment = core.services.comment.getComment(ref.taskId, number);
-			core.services.task.updateTask(actor, ref.taskId, {
-				editComment: { number, body: `${comment.body}\n\nEdit: ${pick(EDIT_NOTES)}` },
-				notify: [],
-			});
-		},
+	planUpdate(ref, at, (task) => {
+		// The rule of Api.updateTask's `editComment`: the author, while still an editor of the task.
+		const writers = writersOf(task.members);
+		const added = core.services.event
+			.listTaskEvents(ref.taskId)
+			.flatMap((event) =>
+				event.kind === "task.updated" && event.data.commentAdded !== undefined && writers.includes(event.actor)
+					? [{ actor: event.actor, number: event.data.commentAdded.number }]
+					: [],
+			);
+		if (added.length === 0) return null;
+		const { actor, number } = pick(added);
+		const comment = core.services.comment.getComment(ref.taskId, number);
+		return { actor, patch: { editComment: { number, body: `${comment.body}\n\nEdit: ${pick(EDIT_NOTES)}` }, notify: [] } };
 	});
 }
 
@@ -762,23 +754,16 @@ function planShare(ref: Ref, at: number): void {
 
 /** An editor ticks the checklist item `text`, if the task still has it unchecked. */
 function planTick(ref: Ref, at: number, text: string): void {
-	if (at >= now) return;
-	plan.push({
-		at,
-		run: () => {
-			const task = core.services.task.getTask(ref.taskId);
-			if (!task.checklist.some((item) => item.text === text && !item.checked)) return;
-			core.services.task.updateTask(pick(writersOf(task.members)), ref.taskId, {
-				checklist: { added: [], renamed: [], removed: [], checked: [text], unchecked: [] },
-				notify: [],
-			});
-		},
+	planUpdate(ref, at, (task) => {
+		if (!task.checklist.some((item) => item.text === text && !item.checked)) return null;
+		const checklist = { added: [], renamed: [], removed: [], checked: [text], unchecked: [] };
+		return { actor: pick(writersOf(task.members)), patch: { checklist, notify: [] } };
 	});
 }
 
-function planRepeatDones(ref: Ref, from: number, repeatDays: number, limit: number): void {
+function planRepeatDones(ref: Ref, from: number, repeatDays: number): void {
 	let at = from;
-	for (let i = 0; i < limit; i++) {
+	for (let i = 0; i < 60; i++) {
 		at += repeatDays * DAY * (0.7 + random() * 0.6);
 		if (at >= now) return;
 		planUpdate(ref, at, (task) => {
@@ -792,18 +777,13 @@ function planRepeatDones(ref: Ref, from: number, repeatDays: number, limit: numb
 }
 
 function planRemoveDone(ref: Ref, at: number): void {
-	if (at >= now) return;
-	plan.push({
-		at,
-		run: () => {
-			const task = core.services.task.getTask(ref.taskId);
-			const done = task.repeatDones[0];
-			if (task.closedAt !== null || done === undefined) return;
-			// Any editor removes a done, the doer while still one.
-			const writers = writersOf(task.members);
-			const actor = writers.includes(done.actor) ? done.actor : pick(writers);
-			core.services.task.updateTask(actor, ref.taskId, { removeRepeatDones: [done.eventId], notify: [] });
-		},
+	planUpdate(ref, at, (task) => {
+		const done = task.repeatDones[0];
+		if (task.closedAt !== null || done === undefined) return null;
+		// Any editor removes a done, the doer while still one.
+		const writers = writersOf(task.members);
+		const actor = writers.includes(done.actor) ? done.actor : pick(writers);
+		return { actor, patch: { removeRepeatDones: [done.eventId], notify: [] } };
 	});
 }
 
@@ -886,7 +866,7 @@ function planTask(circle: Circle, createdAt: number, taskCount: number): void {
 			}
 		});
 	}
-	if (repeatDays !== null) planRepeatDones(ref, createdAt, repeatDays, 60);
+	if (repeatDays !== null) planRepeatDones(ref, createdAt, repeatDays);
 	// A routine ends rarely; a plain task closes in about ten days, and the old ones are nearly all closed.
 	const closeAt = createdAt + exponential(repeatDays === null ? 10 * DAY : 120 * DAY);
 	planClose(ref, closeAt);
@@ -940,7 +920,7 @@ familyTask(now - 1.5 * DAY, {
 });
 familyTask(now - 1.2 * DAY, {
 	title: "Every tag at once",
-	tags: [...new Set([...Object.keys(STATE_TAGS), ...tagNames])],
+	tags: [...Object.keys(STATE_TAGS), ...tagNames],
 	assignee: "mark",
 	dueDate: day(now),
 });
@@ -980,7 +960,7 @@ const routine = familyTask(routineStart, {
 	dueDate: day(routineStart + DAY),
 	assignee: "leo",
 });
-planRepeatDones(routine, routineStart, 1, 60);
+planRepeatDones(routine, routineStart, 1);
 
 // Run.
 
@@ -999,15 +979,13 @@ for (let i = 0; i < plan.length; i += BATCH) {
 }
 clock = now;
 
-const counts = z.object({ tasks: z.int(), open: z.int(), events: z.int(), comments: z.int(), notifications: z.int() }).parse(
-	core.db
-		.query(
-			`SELECT (SELECT count(*) FROM tasks) AS tasks, (SELECT count(*) FROM tasks WHERE closed_at IS NULL) AS open,
-				(SELECT count(*) FROM events) AS events, (SELECT count(*) FROM task_comments) AS comments,
-				(SELECT count(*) FROM notifications) AS notifications`,
-		)
-		.get(),
-);
+const counts = core.db
+	.query(
+		`SELECT (SELECT count(*) FROM tasks) AS tasks, (SELECT count(*) FROM tasks WHERE closed_at IS NULL) AS open,
+			(SELECT count(*) FROM events) AS events, (SELECT count(*) FROM task_comments) AS comments,
+			(SELECT count(*) FROM notifications) AS notifications`,
+	)
+	.get();
 core.close();
 console.log(`${dbPath}: ${JSON.stringify(counts)} in ${Math.round((performance.now() - started) / 1000)}s`);
 console.log("Users: admin/admin, and every other user's password is their username: anna, mark, tom, ...");

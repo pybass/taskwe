@@ -9,12 +9,6 @@ import { Username } from "@/components/Username.tsx";
 import { formatShortDate } from "@/utils/format.ts";
 import "./activity-list.css";
 
-/** The first ten lines of a markdown text and whether more follow; "" for an empty text. */
-function preview(text: string): { text: string; cut: boolean } {
-	const lines = text.trim().split("\n");
-	return { text: lines.slice(0, 10).join("\n"), cut: lines.length > 10 };
-}
-
 /** The text an event added, for the excerpt under its line: the description or the comment as that write left it. */
 function addedText(event: ActivityEntry["event"]): string {
 	if (event.kind === "task.created") return event.data.body;
@@ -39,13 +33,12 @@ function TaskBlock({ task, entries }: Block) {
 					<CustomLink to="/t/$taskId" params={{ taskId: task.id }} inherit>
 						<TaskTitle task={task} />
 					</CustomLink>
-					<span style={{ fontSize: "var(--mantine-font-size-sm)" }}>
-						<TagMarks tags={task.tags} />
-					</span>
+					<TagMarks tags={task.tags} />
 				</span>
 			</div>
 			{entries.map((entry) => {
-				const { text, cut } = preview(addedText(entry.event));
+				const lines = addedText(entry.event).trim().split("\n");
+				const text = lines.slice(0, 10).join("\n");
 				return (
 					<div key={entry.event.id} className="activity-block-event">
 						<span className="activity-block-date">{formatShortDate(entry.event.createdAt)}</span>
@@ -56,7 +49,7 @@ function TaskBlock({ task, entries }: Block) {
 									<Markdown fz="xs" c="dimmed" compact>
 										{text}
 									</Markdown>
-									{cut && (
+									{lines.length > 10 && (
 										<Text size="xs" c="dimmed">
 											… the rest is on the task page
 										</Text>
@@ -78,16 +71,12 @@ function TaskBlock({ task, entries }: Block) {
  */
 export function ActivityList({ entries, empty }: { entries: ActivityEntry[]; empty: string }) {
 	// Not `Map.groupBy`: iOS before 17.4 lacks it, and the bundle carries no polyfills.
-	const groups = new Map<number, ActivityEntry[]>();
+	const blocks = new Map<number, Block>();
 	for (const entry of entries) {
-		const group = groups.get(entry.task.id);
-		if (group === undefined) groups.set(entry.task.id, [entry]);
-		else group.push(entry);
+		const block = blocks.get(entry.task.id);
+		if (block === undefined) blocks.set(entry.task.id, { task: entry.task, entries: [entry] });
+		else block.entries.push(entry);
 	}
-	const blocks = [...groups.values()].flatMap((group): Block[] => {
-		const first = group[0];
-		return first === undefined ? [] : [{ task: first.task, entries: group }];
-	});
-	if (blocks.length === 0) return <Text c="dimmed">{empty}</Text>;
-	return blocks.map((block) => <TaskBlock key={block.task.id} {...block} />);
+	if (blocks.size === 0) return <Text c="dimmed">{empty}</Text>;
+	return [...blocks.values()].map((block) => <TaskBlock key={block.task.id} {...block} />);
 }

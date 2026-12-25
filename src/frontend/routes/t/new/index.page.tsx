@@ -4,7 +4,7 @@ import { createFileRoute, stripSearchParams, useNavigate } from "@tanstack/react
 import { useState } from "react";
 import { z } from "zod";
 import type { Draft } from "#shared/draft.ts";
-import { type NewTask, TaskListQuery } from "#shared/task.ts";
+import { TaskListQuery } from "#shared/task.ts";
 import { api } from "@/api/index.ts";
 import { DeleteButton } from "@/components/DeleteButton.tsx";
 import { ErrorMessage } from "@/components/ErrorMessage.tsx";
@@ -13,7 +13,7 @@ import { NewTaskForm } from "./-local/NewTaskForm.tsx";
 
 export const Route = createFileRoute("/_auth/t/new")({
 	// `tag` presets the form's tags, as the task list's URL carries them; its "New task" sends them. A name the tag
-	// list lacks is dropped by the page. `draft`, a draft number, fills the form from a draft of the user instead.
+	// list lacks is dropped by the form. `draft`, a draft number, fills the form from a draft of the user instead.
 	validateSearch: z.object({
 		tag: TaskListQuery.shape.tag.catch([]),
 		draft: z.coerce.number().int().positive().optional().catch(undefined),
@@ -40,12 +40,11 @@ export const Route = createFileRoute("/_auth/t/new")({
 /** A new task, its author its manager; empty, or filled from a draft of the user. */
 function NewTaskPage() {
 	const { tag, draft } = Route.useSearch();
-	const tagNames = api.cache.useTags().map((known) => known.name);
 	if (draft !== undefined) return <DraftTask key={draft} draftNumber={draft} />;
 	return (
 		<>
 			<PageHeader title="New task" />
-			<CreateTaskForm initialTags={tag.filter((name) => tagNames.includes(name))} />
+			<CreateTaskForm initialTags={tag} />
 		</>
 	);
 }
@@ -70,7 +69,6 @@ function DraftTask({ draftNumber }: { draftNumber: number }) {
 						title="Delete draft"
 						message={`Delete Draft ${draft.number}? It does not come back.`}
 						label="Delete draft"
-						size="xs"
 						onConfirm={() => deleteMutation.mutate(draft, { onSuccess: () => navigate({ to: "/drafts" }) })}
 					/>
 				}
@@ -97,7 +95,7 @@ function CreateTaskForm({ initialTags = [], draft }: { initialTags?: string[]; d
 			pending={createMutation.isPending}
 			savingDraft={saveMutation.isPending}
 			error={createMutation.error ?? saveMutation.error}
-			onSubmit={(input: NewTask) => {
+			onSubmit={(input) => {
 				// One error under the form: that of the last write.
 				saveMutation.reset();
 				createMutation.mutate(

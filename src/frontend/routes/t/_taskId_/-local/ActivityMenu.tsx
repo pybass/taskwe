@@ -2,7 +2,6 @@ import { ActionIcon, Menu } from "@mantine/core";
 import { useLocalStorage } from "@mantine/hooks";
 import { IconArrowsSort, IconDots, IconHistory } from "@tabler/icons-react";
 import { z } from "zod";
-import type { TaskEvent } from "#shared/event.ts";
 
 export const Order = z.enum(["oldest", "newest"]);
 export type Order = z.infer<typeof Order>;
@@ -18,13 +17,9 @@ export function useActivityOrder() {
 	});
 }
 
-/** Whether the event is a comment: the events with one make the activity's default view; any other is a change. */
-export function isComment(event: TaskEvent): boolean {
-	return event.kind === "task.updated" && event.data.commentAdded !== undefined;
-}
-
 type Props = {
-	events: TaskEvent[];
+	/** How many events of the activity are changes, not comments. */
+	changes: number;
 	order: Order;
 	onOrder: (value: Order) => void;
 	showChanges: boolean;
@@ -35,8 +30,7 @@ type Props = {
  * A dots menu that sorts and filters the task's activity, at the end of the line that says what the activity shows.
  * The filter item says how many changes the default view hides.
  */
-export function ActivityMenu({ events, order, onOrder, showChanges, onShowChanges }: Props) {
-	const changes = events.filter((event) => !isComment(event)).length;
+export function ActivityMenu({ changes, order, onOrder, showChanges, onShowChanges }: Props) {
 	return (
 		<Menu position="bottom-end">
 			<Menu.Target>

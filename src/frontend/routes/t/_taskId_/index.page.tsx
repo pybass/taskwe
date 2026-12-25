@@ -87,7 +87,7 @@ function TaskPage() {
 				<Grid.Col span={{ base: 12, sm: "auto" }} order={{ base: 2, sm: 1 }} maw={760}>
 					<Stack gap="xl">
 						{/* The description is the task's own text, not a message: no author, and nothing when empty. The title and
-						    the description are edited through the form's "Edit" menu; its versions open from the change line. */}
+						    the description are edited through the form's "Change" menu; its versions open from the change line. */}
 						{task.body !== "" && <Markdown fz="sm">{task.body}</Markdown>}
 						<TaskChecklist task={task} ticks={ticks} onTicks={edits ? setTicks : undefined} />
 						<TaskActivity

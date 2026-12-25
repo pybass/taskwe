@@ -51,12 +51,19 @@ function HeaderSearch() {
 }
 
 /**
+ * Whether the page at `pathname` has the start buttons floating over it below `sm`. The new task page has none, nor the
+ * chat, whose Send they would cover.
+ */
+export function hasFloatingButtons(pathname: string): boolean {
+	return pathname !== "/t/new" && pathname !== "/chat";
+}
+
+/**
  * The two ways to start something, on every page: New task, and with `canDictate` a microphone, which opens the chat
  * with a dictation on; D does the same, but not on the new task page, where a stray key would lose the form. On the
  * task list the new task form presets the tags the list is filtered by. From `sm` both are buttons in the header,
  * New task the filled one. Below `sm` the header has no room for them, so they are round buttons floating in the bottom
- * right corner, the microphone the large one under the thumb, or New task alone; the new task page itself has none
- * there, nor the chat, whose Send they would cover.
+ * right corner, the microphone the large one under the thumb, or New task alone, on the pages `hasFloatingButtons` names.
  */
 function StartButtons({ canDictate }: { canDictate: boolean }) {
 	const pathname = useLocation({ select: (location) => location.pathname });
@@ -69,7 +76,7 @@ function StartButtons({ canDictate }: { canDictate: boolean }) {
 			: [],
 	);
 	const { tag } = useSearch({ strict: false });
-	const search = pathname === "/" && tag !== undefined && tag.length > 0 ? { tag } : {};
+	const search = pathname === "/" ? { tag } : {};
 	return (
 		<>
 			{canDictate && (
@@ -85,17 +92,10 @@ function StartButtons({ canDictate }: { canDictate: boolean }) {
 					<IconMicrophone size={20} color="var(--mantine-primary-color-filled)" />
 				</LinkActionIcon>
 			)}
-			<LinkButton
-				to="/t/new"
-				search={search}
-				radius="md"
-				size="sm"
-				leftSection={<IconPlus size={16} stroke={2.5} />}
-				visibleFrom="sm"
-			>
+			<LinkButton to="/t/new" search={search} radius="md" leftSection={<IconPlus size={16} stroke={2.5} />} visibleFrom="sm">
 				New task
 			</LinkButton>
-			{pathname !== "/t/new" && pathname !== "/chat" && (
+			{hasFloatingButtons(pathname) && (
 				<Box className="header-fabs" hiddenFrom="sm">
 					<LinkActionIcon
 						to="/t/new"

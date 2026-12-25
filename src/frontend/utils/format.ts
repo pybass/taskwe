@@ -5,21 +5,15 @@ function dayMonth(d: Date): string {
 	return `${d.getDate()} ${d.toLocaleDateString("en-US", { month: "short" })}`;
 }
 
-/** An ISO timestamp as a local day: "4 Sep 2026". */
-export function formatFullDate(iso: string): string {
-	const d = new Date(iso);
-	return `${dayMonth(d)} ${d.getFullYear()}`;
-}
-
 /** An ISO timestamp as a local day and time: "4 Sep 2026, 13:42". */
 export function formatDateTime(iso: string): string {
 	const d = new Date(iso);
-	return `${formatFullDate(iso)}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+	return `${dayMonth(d)} ${d.getFullYear()}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-/** A "YYYY-MM-DD" day as a local Date. `new Date(day)` would be UTC midnight: the day before, west of UTC. */
+/** A "YYYY-MM-DD" day as a local Date. `new Date(day)` would be UTC midnight: the day before, west of UTC; with a time it is local. */
 function parseDay(day: string): Date {
-	return new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
+	return new Date(`${day}T00:00`);
 }
 
 /** A "YYYY-MM-DD" day as "04.09.2026". */
@@ -38,9 +32,7 @@ export function parseTypedDay(text: string): string | null {
 
 /** Noon of a "YYYY-MM-DD" day in local time as an ISO timestamp. */
 export function localNoon(day: string): string {
-	const d = parseDay(day);
-	d.setHours(12);
-	return d.toISOString();
+	return new Date(`${day}T12:00`).toISOString();
 }
 
 /**

@@ -1,4 +1,4 @@
-import { ActionIcon, Anchor, CloseButton, Popover, Text, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Anchor, Box, CloseButton, Popover, Text, UnstyledButton } from "@mantine/core";
 import { IconAdjustmentsHorizontal, IconCheck } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
@@ -170,12 +170,12 @@ export function TaskFilterButton({
 /** A titled group of chips in the filter window. */
 function FilterSection({ label, children }: { label: string; children: ReactNode }) {
 	return (
-		<div className="task-filters-section">
+		<Box mb="md">
 			<Text size="xs" fw={600} c="dimmed" mb={6}>
 				{label}
 			</Text>
 			<div className="task-filters-chips">{children}</div>
-		</div>
+		</Box>
 	);
 }
 

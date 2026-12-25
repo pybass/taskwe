@@ -40,9 +40,6 @@
 	}
 }
 
-.task-filters-section {
-	margin-bottom: var(--mantine-spacing-md);
-}
 .task-filters-chips {
 	display: flex;
 	flex-wrap: wrap;
@@ -51,7 +48,6 @@
 .task-filters-chip {
 	display: inline-flex;
 	align-items: center;
-	gap: 0.45em;
 	padding: 0.2em 0.7em;
 	border-radius: 99px;
 	color: var(--mantine-color-gray-7);

@@ -397,14 +397,12 @@ export class Api {
 	 * cannot see is a no-op, never an error.
 	 */
 	markTaskRead(token: string, taskId: number, upToEventId: number): void {
-		const user = this.ensureAuthenticated(token);
-		this.core.services.notification.markTaskRead(user.username, taskId, upToEventId);
+		this.core.services.notification.markTaskRead(this.ensureAuthenticated(token).username, taskId, upToEventId);
 	}
 
 	/** Delete every unread notification of the user, the hidden ones included. Any user may call. */
 	markAllNotificationsRead(token: string): void {
-		const user = this.ensureAuthenticated(token);
-		this.core.services.notification.markAllNotificationsRead(user.username);
+		this.core.services.notification.markAllNotificationsRead(this.ensureAuthenticated(token).username);
 	}
 
 	// --- Backup ---
@@ -667,9 +665,12 @@ export class Api {
 	/** One page of the tasks the user is a member of that hold the words, as `searchTasks` finds them, as short rows. */
 	agentSearchTasks(agentToken: string, search: AgentTaskSearch): AgentTaskPage<AgentSearchResult> {
 		const { user, view } = this.ensureAgent(agentToken);
-		const { words: q, tags: tag, status, page } = search;
-		const query = { q, tag, status, page };
-		const { results, open, closed } = this.core.services.search.searchTasks(user.username, query, AGENT_PAGE_SIZE);
+		const { words: q, tags: tag, ...filters } = search;
+		const { results, open, closed } = this.core.services.search.searchTasks(
+			user.username,
+			{ ...filters, q, tag },
+			AGENT_PAGE_SIZE,
+		);
 		return { tasks: results.map((result) => view.searchResult(result)), open, closed };
 	}
 

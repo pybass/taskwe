@@ -70,11 +70,7 @@ export function HomeMenu({ sheet = false, onNavigate }: { sheet?: boolean; onNav
 				<Link to="/drafts" className="home-menu-item" data-current={current(pathname === "/drafts")} onClick={onNavigate}>
 					<IconNotes size={18} />
 					<span className="home-menu-label">Drafts</span>
-					{drafts > 0 && (
-						<span className="home-menu-count" data-dimmed="">
-							{drafts}
-						</span>
-					)}
+					{drafts > 0 && <span className="home-menu-count">{drafts}</span>}
 				</Link>
 			)}
 			<Link to="/activity" className="home-menu-item" data-current={current(pathname === "/activity")} onClick={onNavigate}>
@@ -98,9 +94,7 @@ export function HomeMenu({ sheet = false, onNavigate }: { sheet?: boolean; onNav
 					<span className="home-menu-label">
 						<TagMark name={tag.name} />
 					</span>
-					<span className="home-menu-count" data-dimmed="">
-						{tag.open}
-					</span>
+					<span className="home-menu-count">{tag.open}</span>
 				</Link>
 			))}
 			<div className="home-menu-version">

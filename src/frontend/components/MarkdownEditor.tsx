@@ -10,7 +10,7 @@ import {
 	IconListCheck,
 	IconListNumbers,
 } from "@tabler/icons-react";
-import { useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Markdown } from "./Markdown.tsx";
 
 // A toolbar button either wraps the selection in `wrap` or puts `linePrefix` at the start of every selected line.
@@ -57,10 +57,8 @@ function applyAction(textarea: HTMLTextAreaElement, action: Action): { value: st
 }
 
 type Props = {
-	label?: string;
 	placeholder?: string;
 	minRows?: number;
-	autoFocus?: boolean;
 } & GetInputPropsReturnType;
 
 /**
@@ -69,18 +67,7 @@ type Props = {
  * change. The textarea stays mounted behind the preview, so the cursor survives a switch. An empty, unfocused editor
  * shows only the textarea: the chrome appears when writing starts.
  */
-export function MarkdownEditor({
-	label,
-	placeholder,
-	minRows = 4,
-	autoFocus,
-	defaultValue,
-	onChange,
-	onBlur,
-	onFocus,
-	error,
-}: Props) {
-	const id = useId();
+export function MarkdownEditor({ placeholder, minRows = 4, defaultValue, onChange, onBlur, onFocus, error }: Props) {
 	const textareaRef = useRef<HTMLTextAreaElement>(null);
 	const [mode, setMode] = useState<"write" | "preview">("write");
 	const [preview, setPreview] = useState("");
@@ -102,7 +89,7 @@ export function MarkdownEditor({
 		setMode(value === "preview" ? "preview" : "write");
 	};
 	return (
-		<Input.Wrapper id={id} label={label} error={error}>
+		<Input.Wrapper error={error}>
 			{/* The mouse-down guard keeps the focus and the selection in the textarea, so a click here does not hide the bar. */}
 			{active && (
 				<Group justify="space-between" mb={4} onMouseDown={(event) => event.preventDefault()}>
@@ -128,12 +115,10 @@ export function MarkdownEditor({
 			)}
 			<Box hidden={mode === "preview"}>
 				<Textarea
-					id={id}
 					ref={textareaRef}
 					placeholder={placeholder}
 					autosize
 					minRows={minRows}
-					autoFocus={autoFocus}
 					defaultValue={defaultValue}
 					onChange={(event) => {
 						setHasText(event.currentTarget.value !== "");

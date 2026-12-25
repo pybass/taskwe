@@ -10,8 +10,6 @@ import { IconSvg } from "@/components/IconSvg.tsx";
 import { zodResolver } from "@/utils/form.ts";
 
 type Props = {
-	/** Every group, for the suggested icon and position. */
-	groups: TagGroup[];
 	/** The group to edit; none for a new one. */
 	group?: TagGroup;
 	opened: boolean;
@@ -86,7 +84,8 @@ function IconField({
 }
 
 /** The fields of a group, mounted only while the modal is open, so every opening starts fresh. */
-function TagGroupForm({ groups, group, pending, error, onSubmit }: Omit<Props, "opened" | "onClose">) {
+function TagGroupForm({ group, pending, error, onSubmit }: Omit<Props, "opened" | "onClose">) {
+	const groups = api.cache.useTagGroups();
 	// A new group starts with a common icon no other group has, while there is one, and after the last position.
 	const form = useForm({
 		mode: "uncontrolled",

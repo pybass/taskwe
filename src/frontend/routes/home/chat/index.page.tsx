@@ -1,10 +1,10 @@
 import { Button, Group, Stack, Text, Textarea } from "@mantine/core";
-import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { z } from "zod";
-import { api } from "@/api/index.ts";
+import { api, queryClient } from "@/api/index.ts";
 import { ErrorMessage } from "@/components/ErrorMessage.tsx";
 import { today } from "@/utils/format.ts";
 import { HomeTitle } from "../-shared/HomeTitle.tsx";
@@ -30,17 +30,17 @@ export const Route = createFileRoute("/_auth/_home/chat")({
 function ChatPage() {
 	const chat = useSuspenseQuery({
 		...api.queries.getChat(),
-		refetchInterval: (query) => (query.state.data?.messages.some((message) => message.status === "writing") ? 1500 : false),
+		refetchInterval: (query) => (query.state.data?.messages.at(-1)?.status === "writing" ? 1500 : false),
 	}).data;
 	const { dictate } = Route.useSearch();
 	const navigate = Route.useNavigate();
 	const sendMutation = api.mutations.useSendChatMessage();
 	const stopMutation = api.mutations.useStopChatAnswer();
 	const [text, setText] = useState("");
-	const writing = chat.messages.some((message) => message.status === "writing");
 	const last = chat.messages.at(-1);
+	// Only the last message can be: the next one is sent once its answer has ended.
+	const writing = last?.status === "writing";
 	const endRef = useRef<HTMLDivElement>(null);
-	const queryClient = useQueryClient();
 	// Not in the loader: the chat opens without waiting for voxo, and works without it.
 	const speechModelsQuery = useQuery(api.queries.listSpeechModels());
 	const speechModels = speechModelsQuery.data ?? [];
@@ -57,7 +57,7 @@ function ChatPage() {
 	// the number on its menu entry follow the agent from here.
 	useEffect(() => {
 		if (last?.status !== "writing") queryClient.invalidateQueries({ queryKey: api.queries.listDrafts().queryKey, exact: true });
-	}, [last?.status, queryClient]);
+	}, [last?.status]);
 	// A new message and the end of its answer bring the bottom of the page into view.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the effect reads neither; they are when it must run
 	useEffect(() => {

@@ -11,16 +11,12 @@ import { zodResolver } from "@/utils/form.ts";
 export function UploadBackupForm() {
 	const uploadMutation = api.mutations.useUploadBackup();
 	const [file, setFile] = useState<File | null>(null);
-	const [fileError, setFileError] = useState<Error | null>(null);
 	const form = useForm({ mode: "uncontrolled", initialValues: { name: "" }, validate: zodResolver(BackupUpload) });
 	return (
 		<form
 			onSubmit={form.onSubmit((input) => {
-				if (file === null) {
-					setFileError(new Error("Choose a file"));
-					return;
-				}
-				setFileError(null);
+				// The button is off until a file is chosen, and a form with its button off does not submit on Enter.
+				if (file === null) return;
 				uploadMutation.mutate(
 					{ ...input, file },
 					{
@@ -44,13 +40,13 @@ export function UploadBackupForm() {
 					}}
 					clearable
 				/>
-				<TextInput label="Save as" autoComplete="off" {...form.getInputProps("name")} />
+				<TextInput key={form.key("name")} label="Save as" autoComplete="off" {...form.getInputProps("name")} />
 				<Text size="sm" c="dimmed">
 					Letters, digits, dots, hyphens, and underscores, ending in .db. The file is checked and listed; nothing is restored.
 				</Text>
-				<ErrorMessage error={fileError ?? uploadMutation.error} />
+				<ErrorMessage error={uploadMutation.error} />
 				<Group justify="flex-end">
-					<Button type="submit" loading={uploadMutation.isPending}>
+					<Button type="submit" disabled={file === null} loading={uploadMutation.isPending}>
 						Upload
 					</Button>
 				</Group>

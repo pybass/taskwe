@@ -1,8 +1,10 @@
 import { z } from "zod";
-import type { NewUser, User } from "#shared/user.ts";
+import { type NewUser, User } from "#shared/user.ts";
 import type { Core } from "../../core.ts";
 import { InvalidOperationError, NotFoundError } from "../../errors.ts";
-import { UserRow } from "./models.ts";
+
+// Parses a row whose query aliases the columns to camelCase; SQLite stores the admin flag as 0 or 1.
+const UserRow = User.extend({ isAdmin: z.literal([0, 1]).transform((flag) => flag === 1), passwordHash: z.string() });
 
 /**
  * Owner of the `users` table, except `draft_cycle_position`, which only the draft service reads and writes. Every write
@@ -20,7 +22,7 @@ export class UserService {
 	/** Fill the maps from the table. Core calls it after migrations, and a write calls it again once its transaction commits. */
 	updateUsersCache(): void {
 		const rows = z
-			.array(UserRow.extend({ passwordHash: z.string() }))
+			.array(UserRow)
 			.parse(
 				this.core.db
 					.query("SELECT username, is_admin AS isAdmin, created_at AS createdAt, password_hash AS passwordHash FROM users")
@@ -49,12 +51,6 @@ export class UserService {
 
 	listUsers(): User[] {
 		return [...this.users.values()].sort((a, b) => a.username.localeCompare(b.username));
-	}
-
-	/** Check a username and password; null when either is wrong, so a caller cannot tell which. */
-	authenticate(username: string, password: string): User | null {
-		const user = this.users.get(username);
-		return user !== undefined && this.checkPassword(username, password) ? user : null;
 	}
 
 	/** Whether `password` is the user's password in force; false for an unknown user. */

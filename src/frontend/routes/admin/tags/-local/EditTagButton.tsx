@@ -1,26 +1,21 @@
 import { ActionIcon } from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { IconPencil } from "@tabler/icons-react";
-import { useState } from "react";
 import type { Tag } from "#shared/tag.ts";
 import { api } from "@/api/index.ts";
 import { TagModal } from "./TagModal.tsx";
 
-/** A pencil that opens the tag modal on the tag and saves its changes; `tags` is the tag list, for the position suggestion. */
-export function EditTagButton({ tag, tags }: { tag: Tag; tags: Tag[] }) {
+/** A pencil that opens the tag modal on the tag and saves its changes. */
+export function EditTagButton({ tag }: { tag: Tag }) {
 	const updateMutation = api.mutations.useUpdateTag(tag.name);
-	const [opened, setOpened] = useState(false);
-	const close = () => {
-		setOpened(false);
-		updateMutation.reset();
-	};
+	const [opened, { open, close }] = useDisclosure(false, { onClose: updateMutation.reset });
 	return (
 		<>
-			<ActionIcon variant="subtle" color="gray" onClick={() => setOpened(true)}>
+			<ActionIcon variant="subtle" color="gray" onClick={open}>
 				<IconPencil size={18} />
 			</ActionIcon>
 			<TagModal
-				tags={tags}
 				tag={tag}
 				opened={opened}
 				onClose={close}

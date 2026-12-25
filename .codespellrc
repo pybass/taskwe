@@ -1,4 +1,4 @@
 [codespell]
 skip = bun.lock
-# Matched in lowercase: useSpace is a hook name, not "userspace"; onText is a callback, not "context".
-ignore-words-list = usespace,ontext
+# Matched in lowercase: onText is a callback, not "context".
+ignore-words-list = ontext

@@ -14,8 +14,6 @@ coverage
 
 # logs
 logs
-_.log
-report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 
 # SQLite file and backups of the local server (DATA_PATH default)
 data
@@ -31,7 +29,6 @@ tmp
 .env.local
 
 # caches
-.eslintcache
 .cache
 *.tsbuildinfo
 # temp files of `tsr generate`

@@ -47,23 +47,14 @@ function readHostFile(host: string, path: string): string {
 	return stdout.toString();
 }
 
-/** The site of the vhost file this script wrote. */
-function readCurrentDomain(host: string): string | undefined {
-	return readHostFile(host, VHOST_PATH).match(/^([^\s:{]\S*) \{$/m)?.[1];
-}
-
-/** The port of the unit this script wrote. */
-function readCurrentPort(host: string): string | undefined {
-	return readHostFile(host, UNIT_PATH).match(/^Environment=PORT=(\d+)$/m)?.[1];
-}
-
 const [host, target = "bun-linux-x64"] = Bun.argv.slice(2);
 if (host === undefined || Bun.argv.length > 4) fail("Usage: bun scripts/deploy.ts <ssh-host> [bun-target]");
 
-const domain = readCurrentDomain(host) ?? prompt("Domain of the site");
+// The domain and the port of the files an earlier run of this script wrote, else asked.
+const domain = readHostFile(host, VHOST_PATH).match(/^([^\s:{]\S*) \{$/m)?.[1] ?? prompt("Domain of the site");
 if (domain === null || domain === "") fail("A domain is required: Caddy serves the site on it");
 // Another app on the host may already hold 3000.
-const port = readCurrentPort(host) ?? prompt("Port the app listens on", "3000");
+const port = readHostFile(host, UNIT_PATH).match(/^Environment=PORT=(\d+)$/m)?.[1] ?? prompt("Port the app listens on", "3000");
 if (port === null || !/^\d+$/.test(port)) fail("A numeric port is required");
 
 run(`build ${target}`, ["just", "build", target]);

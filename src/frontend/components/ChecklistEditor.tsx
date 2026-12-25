@@ -53,7 +53,7 @@ export function checklistChange(
 }
 
 /** A row that moves by its grip: only the grip starts a drag, so the text box keeps its clicks and its selection. */
-function SortableRow({ id, draggable, children }: { id: number; draggable: boolean; children: (grip: ReactNode) => ReactNode }) {
+function SortableRow({ id, draggable, children }: { id: number; draggable: boolean; children: ReactNode }) {
 	const { setNodeRef, setActivatorNodeRef, listeners, transform, transition, isDragging } = useSortable({
 		id,
 		disabled: !draggable,
@@ -71,18 +71,17 @@ function SortableRow({ id, draggable, children }: { id: number; draggable: boole
 				zIndex: isDragging ? 1 : undefined,
 			}}
 		>
-			{children(
-				<ActionIcon
-					ref={setActivatorNodeRef}
-					{...listeners}
-					variant="subtle"
-					color="gray"
-					// No touch scrolling from the grip, so a finger drags the row instead of the page.
-					style={{ cursor: "grab", touchAction: "none", visibility: draggable ? undefined : "hidden" }}
-				>
-					<IconGripVertical size={16} />
-				</ActionIcon>,
-			)}
+			<ActionIcon
+				ref={setActivatorNodeRef}
+				{...listeners}
+				variant="subtle"
+				color="gray"
+				// No touch scrolling from the grip, so a finger drags the row instead of the page.
+				style={{ cursor: "grab", touchAction: "none", visibility: draggable ? undefined : "hidden" }}
+			>
+				<IconGripVertical size={16} />
+			</ActionIcon>
+			{children}
 		</Group>
 	);
 }
@@ -96,11 +95,9 @@ function SortableRow({ id, draggable, children }: { id: number; draggable: boole
 export function ChecklistEditor({
 	value,
 	onChange,
-	size = "sm",
 }: {
 	value: ChecklistDraftItem[];
 	onChange: (items: ChecklistDraftItem[]) => void;
-	size?: "xs" | "sm";
 }) {
 	const boxes = useRef<(HTMLInputElement | null)[]>([]);
 	// The empty box's row keeps its id when typing turns it into an item, so the box keeps the cursor.
@@ -120,38 +117,32 @@ export function ChecklistEditor({
 				<Stack gap={6}>
 					{rows.map((item, index) => (
 						<SortableRow key={item.id} id={item.id} draggable={index < value.length && value.length > 1}>
-							{(grip) => (
-								<>
-									{grip}
-									<TextInput
-										ref={(element) => {
-											boxes.current[index] = element;
-										}}
-										size={size}
-										flex={1}
-										autoComplete="off"
-										placeholder={index === value.length ? "Add an item" : undefined}
-										value={item.text}
-										onChange={(event) => {
-											const text = event.currentTarget.value;
-											if (index === value.length) {
-												onChange([...value, { id: blankId, from: null, text }]);
-												setBlankId(++lastRowId);
-											} else onChange(value.map((row, other) => (other === index ? { ...row, text } : row)));
-										}}
-										onKeyDown={(event) => {
-											if (event.key !== "Enter") return;
-											event.preventDefault();
-											boxes.current[index + 1]?.focus();
-										}}
-									/>
-									<CloseButton
-										size={size}
-										onClick={() => onChange(value.filter((_, other) => other !== index))}
-										style={{ visibility: index === value.length ? "hidden" : undefined }}
-									/>
-								</>
-							)}
+							<TextInput
+								ref={(element) => {
+									boxes.current[index] = element;
+								}}
+								flex={1}
+								autoComplete="off"
+								placeholder={index === value.length ? "Add an item" : undefined}
+								value={item.text}
+								onChange={(event) => {
+									const text = event.currentTarget.value;
+									if (index === value.length) {
+										onChange([...value, { id: blankId, from: null, text }]);
+										setBlankId(++lastRowId);
+									} else onChange(value.map((row, other) => (other === index ? { ...row, text } : row)));
+								}}
+								onKeyDown={(event) => {
+									if (event.key !== "Enter") return;
+									event.preventDefault();
+									boxes.current[index + 1]?.focus();
+								}}
+							/>
+							<CloseButton
+								size="sm"
+								onClick={() => onChange(value.filter((_, other) => other !== index))}
+								style={{ visibility: index === value.length ? "hidden" : undefined }}
+							/>
 						</SortableRow>
 					))}
 				</Stack>

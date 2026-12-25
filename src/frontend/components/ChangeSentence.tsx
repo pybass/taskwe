@@ -1,9 +1,10 @@
 import { Fragment, type ReactNode } from "react";
-import type { AdminEvent, Event } from "#shared/event.ts";
+import type { z } from "zod";
+import type { AdminEvent, Event, TaskUpdatedData } from "#shared/event.ts";
 import type { TaskMember } from "#shared/task.ts";
 import { formatRepeat, formatShortDate } from "@/utils/format.ts";
 import { DueDate } from "./DueDate.tsx";
-import { TagGroupMark, TagMarks } from "./TagMarks.tsx";
+import { TagGroupMark, TagMark, TagMarks } from "./TagMarks.tsx";
 import { Username } from "./Username.tsx";
 
 /** The two edits whose versions a page may be able to show. */
@@ -57,14 +58,7 @@ function checklistChange({
 	order,
 	checked,
 	unchecked,
-}: {
-	added?: string[];
-	renamed?: { from: string; to: string }[];
-	removed?: string[];
-	order?: string[];
-	checked?: string[];
-	unchecked?: string[];
-}): Part[] {
+}: NonNullable<z.infer<typeof TaskUpdatedData>["checklist"]>): Part[] {
 	const parts: Part[] = [];
 	if (checked !== undefined) parts.push({ key: "checklistChecked", node: <>checked {quoted(checked)}</> });
 	if (unchecked !== undefined) parts.push({ key: "checklistUnchecked", node: <>unchecked {quoted(unchecked)}</> });
@@ -133,28 +127,23 @@ function membersChange(from: TaskMember[], to: TaskMember[]): Part[] {
 	return parts;
 }
 
-/** A tag as every page shows it, for a sentence. */
-function tagMark(name: string): ReactNode {
-	return <TagMarks tags={[name]} />;
-}
-
 /** The piece of a tag's event that says which group the tag `name` went to; null is no group. */
 function tagGroupChange(name: string, { from, to }: { from: string | null; to: string | null }): ReactNode {
 	if (to === null)
 		return (
 			<>
-				took {tagMark(name)} out of the group {from !== null && <TagGroupMark name={from} />}
+				took <TagMark name={name} /> out of the group {from !== null && <TagGroupMark name={from} />}
 			</>
 		);
 	if (from === null)
 		return (
 			<>
-				put {tagMark(name)} in the group <TagGroupMark name={to} />
+				put <TagMark name={name} /> in the group <TagGroupMark name={to} />
 			</>
 		);
 	return (
 		<>
-			moved {tagMark(name)} from the group <TagGroupMark name={from} /> to <TagGroupMark name={to} />
+			moved <TagMark name={name} /> from the group <TagGroupMark name={from} /> to <TagGroupMark name={to} />
 		</>
 	);
 }
@@ -168,7 +157,7 @@ function describeAdmin(event: AdminEvent): Part[] {
 					key: "tag",
 					node: (
 						<>
-							created the tag {tagMark(event.data.name)}
+							created the tag <TagMark name={event.data.name} />
 							{event.data.groupName !== null && (
 								<>
 									{" "}
@@ -188,7 +177,7 @@ function describeAdmin(event: AdminEvent): Part[] {
 					key: "name",
 					node: (
 						<>
-							renamed the tag {name} to {tagMark(renamedTo)}
+							renamed the tag {name} to <TagMark name={renamedTo} />
 						</>
 					),
 				});
@@ -196,7 +185,16 @@ function describeAdmin(event: AdminEvent): Part[] {
 			if (color !== undefined) {
 				parts.push({
 					key: "color",
-					node: color.to === null ? <>took the color off {tagMark(current)}</> : <>recolored {tagMark(current)}</>,
+					node:
+						color.to === null ? (
+							<>
+								took the color off <TagMark name={current} />
+							</>
+						) : (
+							<>
+								recolored <TagMark name={current} />
+							</>
+						),
 				});
 			}
 			if (position !== undefined) {
@@ -204,7 +202,7 @@ function describeAdmin(event: AdminEvent): Part[] {
 					key: "position",
 					node: (
 						<>
-							moved {tagMark(current)} from position {position.from} to {position.to}
+							moved <TagMark name={current} /> from position {position.from} to {position.to}
 						</>
 					),
 				});

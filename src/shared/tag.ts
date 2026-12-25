@@ -155,12 +155,7 @@ export type NewTag = z.infer<typeof NewTag>;
  * Only the given fields change, admin only. A new name is applied to the tasks and the drafts too. A new name and a new group
  * are checked as in `NewTag`. A tag moved to another group keeps its position number.
  */
-export const TagPatch = z.object({
-	name: TagName.optional(),
-	groupName: TagGroupName.nullable().optional(),
-	color: TagColor.nullable().optional(),
-	position: z.int().optional(),
-});
+export const TagPatch = NewTag.partial();
 export type TagPatch = z.infer<typeof TagPatch>;
 
 /** Groups, or tags of one group, by position, then name. */

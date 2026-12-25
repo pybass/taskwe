@@ -34,7 +34,6 @@ function assertNotifyUsers(members: TaskMember[], actor: string, usernames: stri
 	if (outsider !== undefined) throw new InvalidOperationError(`User "${outsider}" is not a member of the task`);
 }
 
-type ChecklistPatch = NonNullable<TaskPatch["checklist"]>;
 type ChecklistChanges = NonNullable<z.infer<typeof TaskUpdatedData>["checklist"]>;
 
 /**
@@ -44,7 +43,7 @@ type ChecklistChanges = NonNullable<z.infer<typeof TaskUpdatedData>["checklist"]
  */
 function patchChecklist(
 	items: ChecklistItem[],
-	patch: ChecklistPatch,
+	patch: NonNullable<TaskPatch["checklist"]>,
 ): { items: ChecklistItem[]; changes: ChecklistChanges | null } {
 	const checked = patch.checked.filter((text) => items.some((item) => item.text === text && !item.checked));
 	const unchecked = patch.unchecked.filter((text) => items.some((item) => item.text === text && item.checked));
@@ -200,16 +199,17 @@ export class TaskService {
 	createTask(author: string, input: NewTask): Task {
 		const members = this.checkNewTask(author, input);
 		assertNotifyUsers(members, author, input.notify);
+		const { title, body, assignee, dueDate, repeatDays, checklist } = input;
 		const tags = normalizeTags(input.tags);
 		const data: z.infer<typeof TaskCreatedData> = {
-			title: input.title,
-			body: input.body,
-			assignee: input.assignee,
+			title,
+			body,
+			assignee,
 			members,
 			tags,
-			dueDate: input.dueDate,
-			repeatDays: input.repeatDays,
-			checklist: input.checklist,
+			dueDate,
+			repeatDays,
+			checklist,
 		};
 		const now = new Date().toISOString();
 		const event = this.core.db.transaction((): NewTaskEvent => {
@@ -218,21 +218,13 @@ export class TaskService {
 					`INSERT INTO tasks (title, body, due_date, assignee, repeat_days, author, created_at, updated_at)
 					VALUES ($title, $body, $dueDate, $assignee, $repeatDays, $author, $now, $now)`,
 				)
-				.run({
-					title: input.title,
-					body: input.body,
-					dueDate: input.dueDate,
-					assignee: input.assignee,
-					repeatDays: input.repeatDays,
-					author,
-					now,
-				});
+				.run({ title, body, dueDate, assignee, repeatDays, author, now });
 			const taskId = Number(lastInsertRowid);
 			this.replaceMembers(taskId, members);
 			this.replaceTags(taskId, tags);
 			this.replaceChecklist(
 				taskId,
-				input.checklist.map((text) => ({ text, checked: false })),
+				checklist.map((text) => ({ text, checked: false })),
 			);
 			if (input.draft !== undefined) this.core.services.draft.consumeDraft(author, input.draft.number, input.draft);
 			const event: NewTaskEvent = { kind: "task.created", taskId, actor: author, data, createdAt: now };
@@ -278,8 +270,6 @@ export class TaskService {
 		// In the task's order, latest first, whatever the patch's order.
 		const removedDones = task.repeatDones.filter((done) => removeRepeatDones?.includes(done.eventId));
 		if (removedDones.length > 0 && task.closedAt !== null) throw new InvalidOperationError("The task is closed");
-		const editedComment =
-			editComment === undefined ? undefined : this.core.services.comment.getComment(taskId, editComment.number);
 		const members = memberList === undefined ? task.members : normalizeMembers(memberList);
 		const membersChanged = !sameMembers(members, task.members);
 		if (membersChanged) {
@@ -319,8 +309,9 @@ export class TaskService {
 		if (removedDones.length > 0) data.repeatDonesRemoved = removedDones;
 		if (recordRepeatDone !== undefined) data.repeatDoneRecorded = true;
 		if (repeatDoneAt !== undefined) data.repeatDoneAt = doneAt;
-		if (editComment !== undefined && editedComment !== undefined && editComment.body !== editedComment.body) {
-			data.commentEdited = { number: editComment.number, body: { from: editedComment.body, to: editComment.body } };
+		if (editComment !== undefined) {
+			const { number, body } = this.core.services.comment.getComment(taskId, editComment.number);
+			if (editComment.body !== body) data.commentEdited = { number, body: { from: body, to: editComment.body } };
 		}
 		if (Object.keys(data).length === 0 && addComment === undefined) throw new InvalidOperationError("Nothing to change");
 		const event = this.core.db.transaction((): NewTaskEvent => {
@@ -351,7 +342,7 @@ export class TaskService {
 				});
 			if (membersChanged) this.replaceMembers(taskId, members);
 			if (data.tags !== undefined) this.replaceTags(taskId, tags);
-			if (data.checklist !== undefined && checklist !== undefined) this.replaceChecklist(taskId, checklist.items);
+			if (checklist?.changes) this.replaceChecklist(taskId, checklist.items);
 			const deleteDone = this.core.db.query("DELETE FROM task_repeat_dones WHERE event_id = $eventId");
 			for (const done of removedDones) deleteDone.run({ eventId: done.eventId });
 			// New days keep the dones; null drops them with it.

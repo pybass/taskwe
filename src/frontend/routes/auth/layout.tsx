@@ -1,13 +1,13 @@
-import { Alert, Box, Center, Container, Flex, Loader } from "@mantine/core";
+import { Alert, Box, Center, Container, Divider, Flex, Loader } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconWifiOff } from "@tabler/icons-react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Outlet, redirect, useLocation, useMatch, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { api, forgetSession, useOffline } from "../../api/index.ts";
+import { api, forgetSession, queryClient, useOffline } from "../../api/index.ts";
+import { AppVersion } from "../../components/AppVersion.tsx";
 import { canPush, syncPushSubscription } from "../../utils/push.ts";
-import { Footer } from "./-local/Footer.tsx";
-import { Header } from "./-local/Header.tsx";
+import { Header, hasFloatingButtons } from "./-local/Header.tsx";
 
 /** Parent of every page that needs a user. A visitor without a session goes to /login and comes back after. */
 export const Route = createFileRoute("/_auth")({
@@ -37,7 +37,6 @@ export const Route = createFileRoute("/_auth")({
 function AuthLayout() {
 	const currentUser = api.cache.useOptionalCurrentUser();
 	const offline = useOffline();
-	const queryClient = useQueryClient();
 	const navigate = useNavigate();
 	const router = useRouter();
 	const inHome = useMatch({ from: "/_auth/_home", shouldThrow: false }) !== undefined;
@@ -49,7 +48,7 @@ function AuthLayout() {
 		if (state !== undefined && state.dataUpdatedAt < performance.timeOrigin) {
 			queryClient.refetchQueries({ queryKey: ["currentUser"] });
 		}
-	}, [queryClient]);
+	}, []);
 	// Null after a logout or a restore, or once any request found the session ended: the user's data goes, the persisted
 	// copy with it, and the login page brings the user back here. The pages are gone by now, so none refetches. The
 	// address is read once, here: a location hook would change to the login URL while the navigation runs, rerun this,
@@ -107,12 +106,8 @@ function AuthLayout() {
 	return (
 		// Below `sm` room under the page for the floating buttons, 56px for New task alone and 120px with the microphone:
 		// at the end of the page they cover none of the content, and only the empty right end of the footer's short
-		// line. The chat and the new task page have no floating buttons, so no room for the microphone.
-		<Flex
-			direction="column"
-			mih="100vh"
-			pb={{ base: canDictate && pathname !== "/chat" && pathname !== "/t/new" ? "7.5rem" : "3.5rem", sm: 0 }}
-		>
+		// line. A page with no floating buttons needs no room for the microphone.
+		<Flex direction="column" mih="100vh" pb={{ base: canDictate && hasFloatingButtons(pathname) ? "7.5rem" : "3.5rem", sm: 0 }}>
 			<Header user={currentUser} unread={unread ?? 0} canDictate={canDictate} />
 			{offline && (
 				<Alert color="yellow" icon={<IconWifiOff size={18} />} py="xs" radius={0}>
@@ -126,7 +121,10 @@ function AuthLayout() {
 					<Box component="main" flex={1} py="md">
 						<Outlet />
 					</Box>
-					<Footer />
+					<Box component="footer" pb="md">
+						<Divider my="md" />
+						<AppVersion size="sm" />
+					</Box>
 				</Container>
 			)}
 		</Flex>

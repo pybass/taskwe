@@ -1,26 +1,21 @@
 import { ActionIcon } from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { IconPencil } from "@tabler/icons-react";
-import { useState } from "react";
 import type { TagGroup } from "#shared/tag.ts";
 import { api } from "@/api/index.ts";
 import { TagGroupModal } from "./TagGroupModal.tsx";
 
-/** A pencil that opens the group modal on the group and saves its changes; `groups` is every group, for the modal's suggestions. */
-export function EditTagGroupButton({ group, groups }: { group: TagGroup; groups: TagGroup[] }) {
+/** A pencil that opens the group modal on the group and saves its changes. */
+export function EditTagGroupButton({ group }: { group: TagGroup }) {
 	const updateMutation = api.mutations.useUpdateTagGroup(group.name);
-	const [opened, setOpened] = useState(false);
-	const close = () => {
-		setOpened(false);
-		updateMutation.reset();
-	};
+	const [opened, { open, close }] = useDisclosure(false, { onClose: updateMutation.reset });
 	return (
 		<>
-			<ActionIcon variant="subtle" color="gray" onClick={() => setOpened(true)}>
+			<ActionIcon variant="subtle" color="gray" onClick={open}>
 				<IconPencil size={18} />
 			</ActionIcon>
 			<TagGroupModal
-				groups={groups}
 				group={group}
 				opened={opened}
 				onClose={close}

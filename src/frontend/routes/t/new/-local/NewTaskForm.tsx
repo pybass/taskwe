@@ -30,7 +30,7 @@ import { formatDueDay, formatRepeat } from "@/utils/format.ts";
 import "./new-task-form.css";
 
 type Props = {
-	/** The tags the form starts with, names of the tag list; a draft's tags replace them. */
+	/** The tags the form starts with; a draft's tags replace them. A name the tag list lacks is dropped. */
 	initialTags: string[];
 	/** A draft the form starts from: every field, its people ticked for a notification. */
 	draft?: DraftFields;
@@ -82,9 +82,7 @@ export function NewTaskForm({ initialTags, draft, pending, savingDraft, error, o
 		validate: zodResolver(NewTask.pick({ title: true, body: true })),
 	});
 	const [assignee, setAssignee] = useState<string | null>(draft === undefined ? currentUser.username : draft.assignee);
-	const [tags, setTags] = useState(
-		draft === undefined ? initialTags : draft.tags.filter((name) => tagList.some((tag) => tag.name === name)),
-	);
+	const [tags, setTags] = useState((draft?.tags ?? initialTags).filter((name) => tagList.some((tag) => tag.name === name)));
 	const [checklistShown, setChecklistShown] = useState((draft?.checklist.length ?? 0) > 0);
 	const [checklist, setChecklist] = useState<ChecklistDraftItem[]>(() => checklistDraft(draft?.checklist ?? []));
 	const [members, setMembers] = useState<TaskMember[]>([
@@ -140,10 +138,6 @@ export function NewTaskForm({ initialTags, draft, pending, savingDraft, error, o
 			)}
 		</Menu.Item>
 	);
-	const changeDue = (value: DueDateValue) => {
-		setDueDate(value);
-		setDueDateError(undefined);
-	};
 	const repeatDays = dueDate.repeatDays === null ? null : RepeatDays.safeParse(dueDate.repeatDays);
 	const others = members.filter((member) => member.username !== currentUser.username);
 	// The fields for Create and Save draft alike, or null with the error shown while the due date row does not hold.
@@ -164,7 +158,7 @@ export function NewTaskForm({ initialTags, draft, pending, savingDraft, error, o
 			// The server makes the author a manager whatever the list says, so the list carries the others.
 			members: others,
 			repeatDays: repeatDays === null ? null : repeatDays.data,
-			checklist: checklistShown ? checklistTexts(checklist) : [],
+			checklist: checklistTexts(checklist),
 		};
 	};
 	const outsiders = users.some((user) => !canBeAssignee(members, user.username));
@@ -262,7 +256,6 @@ export function NewTaskForm({ initialTags, draft, pending, savingDraft, error, o
 					<Popover.Target>
 						<PropertyChip
 							empty={dueDate.dueDate === null && dueDate.repeatDays === null}
-							color={dueDateError === undefined ? undefined : "red"}
 							leftSection={dueDate.repeatDays === null ? <IconCalendar size={16} /> : <IconRepeat size={16} />}
 							onClick={() => setDueOpened((open) => !open)}
 						>
@@ -270,7 +263,14 @@ export function NewTaskForm({ initialTags, draft, pending, savingDraft, error, o
 						</PropertyChip>
 					</Popover.Target>
 					<Popover.Dropdown>
-						<DueDateFields value={dueDate} onChange={changeDue} autoFocus />
+						<DueDateFields
+							value={dueDate}
+							onChange={(value) => {
+								setDueDate(value);
+								setDueDateError(undefined);
+							}}
+							autoFocus
+						/>
 					</Popover.Dropdown>
 				</Popover>
 

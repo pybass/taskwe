@@ -77,7 +77,7 @@ function formValues(task: Task) {
 	return {
 		title: task.title,
 		body: task.body,
-		assignee: task.assignee as string | null,
+		assignee: task.assignee,
 		tags: task.tags,
 		comment: "",
 	};
@@ -118,8 +118,8 @@ export function TaskUpdateForm({
 	commentEdit: CommentEdit | null;
 	onCommentEdit: (edit: CommentEdit | null) => void;
 	onBoxDirty: (dirty: boolean) => void;
-	onTouched?: (touched: boolean) => void;
-	onSent?: () => void;
+	onTouched: (touched: boolean) => void;
+	onSent: () => void;
 }) {
 	const users = api.cache.useUsers();
 	const tagNames = api.cache.useTags().map((tag) => tag.name);
@@ -182,10 +182,10 @@ export function TaskUpdateForm({
 	form.watch("assignee", ({ value }) => {
 		if (value !== null && value !== form.getInitialValues().assignee) tickNotify(value);
 	});
-	// A list that drops the assignee picked, or makes them a viewer, clears the pick: the server would refuse it, or
-	// clear the current assignee on its own.
 	// The pick the list cleared, until the user picks in the assignee row: closing the members row puts it back.
 	const listCleared = useRef<string | null>(null);
+	// A list that drops the assignee picked, or makes them a viewer, clears the pick: the server would refuse it, or
+	// clear the current assignee on its own.
 	const changeMembers = (next: TaskMember[]) => {
 		for (const member of next) if (!members.some((old) => old.username === member.username)) tickNotify(member.username);
 		const assignee = form.getValues().assignee;
@@ -258,7 +258,6 @@ export function TaskUpdateForm({
 	const values = form.getValues();
 	const initial = form.getInitialValues();
 	const repeatDays = dueDate.repeatDays === null ? null : RepeatDays.safeParse(dueDate.repeatDays);
-	const savedDays = saved.repeatDays === null ? null : RepeatDays.safeParse(saved.repeatDays);
 	// What the user changed since the last save; an untouched field is not sent, so it cannot undo another's edit.
 	const changes: Omit<TaskPatch, "notify"> = {};
 	if (values.title !== initial.title) changes.title = values.title;
@@ -285,9 +284,8 @@ export function TaskUpdateForm({
 	}
 	const removing = pendingRemovals(task, removedDones);
 	if (removing.length > 0) changes.removeRepeatDones = removing.map((done) => done.eventId);
-	if ((repeatDays?.success ? repeatDays.data : null) !== (savedDays?.success ? savedDays.data : null)) {
-		changes.repeatDays = repeatDays?.success ? repeatDays.data : null;
-	}
+	const days = repeatDays?.success ? repeatDays.data : null;
+	if (days !== saved.repeatDays) changes.repeatDays = days;
 	const open = task.closedAt === null;
 	const done = shown.includes("done");
 	if (shown.includes("status")) changes.closed = closing;
@@ -302,7 +300,7 @@ export function TaskUpdateForm({
 	});
 	// An open row or a notify pick is not dirty, but it is work the user would lose with the form.
 	const touched = dirty || shown.length > 0 || notify.length > 0 || commentEdit !== null;
-	useEffect(() => onTouched?.(touched), [onTouched, touched]);
+	useEffect(() => onTouched(touched), [onTouched, touched]);
 
 	/** Validate, then send the rows and the comment as one patch. */
 	const send = () => {
@@ -319,17 +317,20 @@ export function TaskUpdateForm({
 			setDueDateError("Repeat every a whole number of days, 1 or more");
 			return;
 		}
-		if (done && doneDay === null) {
-			setDoneError("Use dd.mm.yyyy for the done day");
-			return;
-		}
-		if (done && doneDay !== null && doneDay > today()) {
-			setDoneError("A done cannot be after today");
-			return;
-		}
-		if (done && nextDueInvalid) {
-			setNextDueError("Use dd.mm.yyyy for the next due day");
-			return;
+		const day = today();
+		if (done) {
+			if (doneDay === null) {
+				setDoneError("Use dd.mm.yyyy for the done day");
+				return;
+			}
+			if (doneDay > day) {
+				setDoneError("A done cannot be after today");
+				return;
+			}
+			if (nextDueInvalid) {
+				setNextDueError("Use dd.mm.yyyy for the next due day");
+				return;
+			}
 		}
 		// Only members after the write may be told: a tick on someone taken off the list is dropped.
 		const patch: TaskPatch = {
@@ -347,7 +348,7 @@ export function TaskUpdateForm({
 			patch.recordRepeatDone = true;
 			// Today is now, the server's: nothing to send. A past day is its noon, which keeps the day for a reader a few
 			// zones away.
-			if (doneDay !== null && doneDay !== today()) patch.repeatDoneAt = localNoon(doneDay);
+			if (doneDay !== null && doneDay !== day) patch.repeatDoneAt = localNoon(doneDay);
 			patch.dueDate = nextDue;
 			message = nextDue === null ? "Done" : `Done. Next due ${formatDay(nextDue)}`;
 		}
@@ -383,7 +384,7 @@ export function TaskUpdateForm({
 					return;
 				}
 				notifications.show({ message, color: "green" });
-				onSent?.();
+				onSent();
 			},
 		});
 	};
@@ -398,8 +399,7 @@ export function TaskUpdateForm({
 		(name !== "done" || (open && task.repeatDays !== null && !shown.includes("status") && !shown.includes("dueDate"))) &&
 		((name !== "status" && name !== "dueDate") || !done);
 	// "Yesterday" or "3 days ago" beside a past done day. Both days parse as UTC midnights, so the difference is whole.
-	const daysAgo =
-		doneDay !== null && doneDay < today() ? Math.round((Date.parse(today()) - Date.parse(doneDay)) / 86_400_000) : 0;
+	const daysAgo = doneDay !== null && doneDay < today() ? (Date.parse(today()) - Date.parse(doneDay)) / 86_400_000 : 0;
 	const doneAgo = daysAgo === 0 ? null : daysAgo === 1 ? "Yesterday" : `${daysAgo} days ago`;
 	const inputs: Record<TaskField, ReactNode> = {
 		status: (
@@ -442,7 +442,6 @@ export function TaskUpdateForm({
 								radius="xl"
 								leftSection={item.checked ? <IconCheck size={14} /> : <IconCircle size={14} />}
 								rightSection={<IconX size={12} />}
-								aria-label={`Take back: ${item.checked ? "check" : "uncheck"} ${item.text}`}
 								onClick={() => {
 									const { [item.text]: _, ...others } = ticks;
 									onTicks(others);

@@ -1,10 +1,10 @@
-/* An editable comment shows its pencil faintly until hovered or focused, so the activity reads as content, not as a form. */
-.comment-entry[data-editable] .comment-entry-pencil {
+/* The pencil shows faintly until hovered or focused, so the activity reads as content, not as a form. */
+.comment-entry-pencil {
 	opacity: 0.35;
 	transition: opacity 120ms;
 }
-.comment-entry[data-editable]:hover .comment-entry-pencil,
-.comment-entry[data-editable]:focus-within .comment-entry-pencil {
+.comment-entry:hover .comment-entry-pencil,
+.comment-entry:focus-within .comment-entry-pencil {
 	opacity: 1;
 }
 /* The comment a link points at, from a search: tinted, with the tint's padding taken back so the text stays in place.
@@ -16,7 +16,7 @@
 	margin: calc(-1 * var(--mantine-spacing-xs));
 }
 @media (prefers-reduced-motion: reduce) {
-	.comment-entry[data-editable] .comment-entry-pencil {
+	.comment-entry-pencil {
 		transition: none;
 	}
 }

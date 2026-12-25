@@ -166,8 +166,7 @@ export type AdminEvent = z.infer<typeof AdminEvent>;
  *   the tasks too. The rows stay the truth for every read; nothing replays the events.
  * - Every task event moves the task's `updatedAt` to its time, so `updatedAt` is the time of the newest one.
  */
-export const Event = z.discriminatedUnion("kind", [TaskEvent, AdminEvent]);
-export type Event = z.infer<typeof Event>;
+export type Event = TaskEvent | AdminEvent;
 
 /**
  * One entry of the activity, the Activity page: a task event with its task as the task is now, the fields a heading

@@ -9,7 +9,7 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { z } from "zod";
-import { cacheRestored, load, queryClient } from "./api/index.ts";
+import { cacheRestored, invalidateTaskQueries, load, queryClient } from "./api/index.ts";
 import { RouteError } from "./components/RouteError.tsx";
 import { routeTree } from "./routeTree.gen.ts";
 
@@ -21,10 +21,11 @@ const WorkerMessage = z.object({ taskId: z.int(), open: z.boolean().default(fals
  * Every value comes out a string, and a key given twice or more an array: each route's schema coerces and wraps.
  */
 function parseSearch(text: string): Record<string, unknown> {
-	const search: Record<string, string | string[]> = {};
-	for (const [key, value] of new URLSearchParams(text)) {
-		const previous = search[key];
-		search[key] = previous === undefined ? value : [...(Array.isArray(previous) ? previous : [previous]), value];
+	const params = new URLSearchParams(text);
+	const search: Record<string, unknown> = {};
+	for (const key of params.keys()) {
+		const values = params.getAll(key);
+		search[key] = values.length === 1 ? values[0] : values;
 	}
 	return search;
 }
@@ -96,10 +97,10 @@ const theme = createTheme({
 // In-app browsers and Safari private mode have no service worker; the app works there without one.
 if ("serviceWorker" in navigator) {
 	navigator.serviceWorker.register("/sw.js");
-	// A message from the worker means a push arrived: someone wrote a task, so the same queries go stale as after an
-	// own write, see `invalidateTaskQueries` in mutations.ts. A tapped notification also says which task to open.
+	// A message from the worker means a push arrived: someone wrote a task. A tapped notification also says which
+	// task to open.
 	navigator.serviceWorker.onmessage = ({ data }) => {
-		for (const queryKey of [["tasks"], ["notifications"]]) queryClient.invalidateQueries({ queryKey });
+		invalidateTaskQueries();
 		const message = WorkerMessage.safeParse(data);
 		if (message.success && message.data.open) router.navigate({ to: "/t/$taskId", params: { taskId: message.data.taskId } });
 	};

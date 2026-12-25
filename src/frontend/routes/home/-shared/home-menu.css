@@ -41,8 +41,6 @@
 }
 .home-menu-count {
 	font-variant-numeric: tabular-nums;
-}
-.home-menu-count[data-dimmed] {
 	color: var(--mantine-color-dimmed);
 	font-size: var(--mantine-font-size-xs);
 }

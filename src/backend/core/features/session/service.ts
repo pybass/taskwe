@@ -17,8 +17,8 @@ export class SessionService {
 
 	/** Start a session; null for a wrong username or password. Expired sessions of every user are deleted on the way. */
 	login(username: string, password: string): { user: User; token: string } | null {
-		const user = this.core.services.user.authenticate(username, password);
-		return user === null ? null : { user, token: this.createSession(user.username) };
+		if (!this.core.services.user.checkPassword(username, password)) return null;
+		return { user: this.core.services.user.getUser(username), token: this.createSession(username) };
 	}
 
 	/** A new session of the user, with its token. Expired sessions of every user are deleted on the way. */
@@ -65,16 +65,11 @@ export class SessionService {
 	 * caller checked the token is live.
 	 */
 	setPushSubscription(token: string, device: PushDevice): void {
-		const hash = hashToken(token);
 		this.core.db.transaction(() => {
-			this.core.db
-				.query(
-					"UPDATE sessions SET push_endpoint = NULL, push_p256dh = NULL, push_auth = NULL WHERE push_endpoint = $endpoint AND token_hash <> $hash",
-				)
-				.run({ endpoint: device.endpoint, hash });
+			this.clearPushSubscription(device.endpoint);
 			this.core.db
 				.query("UPDATE sessions SET push_endpoint = $endpoint, push_p256dh = $p256dh, push_auth = $auth WHERE token_hash = $hash")
-				.run({ endpoint: device.endpoint, ...device.keys, hash });
+				.run({ endpoint: device.endpoint, ...device.keys, hash: hashToken(token) });
 		})();
 	}
 

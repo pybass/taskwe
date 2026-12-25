@@ -7,7 +7,7 @@ import { TagGroupMark } from "@/components/TagMarks.tsx";
 import { zodResolver } from "@/utils/form.ts";
 
 // GitHub's default label colors, as the swatches of the color field.
-const PALETTE: readonly [string, ...string[]] = [
+const PALETTE = [
 	"#d73a4a",
 	"#0075ca",
 	"#0e8a16",
@@ -27,8 +27,6 @@ const PALETTE: readonly [string, ...string[]] = [
 ];
 
 type Props = {
-	/** The tag list, for the position suggestion. */
-	tags: Tag[];
 	/** The tag to edit; none for a new one. */
 	tag?: Tag;
 	opened: boolean;
@@ -44,7 +42,8 @@ function toNewTag(values: { name: string; groupName: string | null; color: strin
 }
 
 /** The fields of a tag, mounted only while the modal is open, so every opening starts fresh. */
-function TagForm({ tags, tag, pending, error, onSubmit }: Omit<Props, "opened" | "onClose">) {
+function TagForm({ tag, pending, error, onSubmit }: Omit<Props, "opened" | "onClose">) {
+	const tags = api.cache.useTags();
 	const groups = api.cache.useTagGroups();
 	// A new tag starts without a group, for the admin to pick, without a color, since most tags need none, and after the
 	// last position of the list.
@@ -80,8 +79,7 @@ function TagForm({ tags, tag, pending, error, onSubmit }: Omit<Props, "opened" |
 					description="Only for a tag that must stand out, such as urgent. Leave empty for a plain grey tag."
 					placeholder="No color"
 					fixOnBlur={false}
-					format="hex"
-					swatches={[...PALETTE]}
+					swatches={PALETTE}
 					{...colorProps}
 					onChange={(value: string) => colorProps.onChange(value.toLowerCase())}
 				/>

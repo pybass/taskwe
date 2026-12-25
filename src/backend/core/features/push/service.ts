@@ -61,7 +61,7 @@ export class PushService {
 	 * Send the task write `event` to every subscribed device of each of `usernames`, the users the write notified. Call
 	 * after the transaction committed, without awaiting: the task row and the unread rows are read at once, and the
 	 * sends run on their own. Never rejects: a failed push is logged, since the write is done and nobody waits for the
-	 * push, and a 404 or 410 forgets the subscription.
+	 * push, and a 403, 404, or 410 forgets the subscription.
 	 */
 	async sendTaskPush(event: NewTaskEvent, usernames: string[]): Promise<void> {
 		if (usernames.length === 0) return;
@@ -78,6 +78,7 @@ export class PushService {
 		});
 		// All at once, so a push service that hangs until the timeout holds back no other device.
 		const results = sends.map(async ({ subscription, payload }) => {
+			const host = new URL(subscription.endpoint).host;
 			try {
 				// TTL in seconds: a phone off the network for a day still gets it; the badge it sets is corrected on open.
 				// The timeout is the socket's, in ms: a push service that stops answering does not hold the send for good.
@@ -87,10 +88,9 @@ export class PushService {
 					urgency: "high",
 					timeout: 10_000,
 				});
-				console.log(`Push sent to ${new URL(subscription.endpoint).host} for task ${taskId}`);
+				console.log(`Push sent to ${host} for task ${taskId}`);
 			} catch (error) {
 				// The endpoint is a secret, and a WebPushError carries it, so the error is never logged whole.
-				const host = new URL(subscription.endpoint).host;
 				if (error instanceof WebPushError) {
 					console.error(`Push to ${host} failed: ${error.statusCode} ${error.body}`);
 					// 404 and 410: the browser dropped the subscription. 403: it was made with another server key, so no

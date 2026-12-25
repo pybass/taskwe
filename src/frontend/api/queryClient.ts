@@ -12,15 +12,17 @@ import { ApiError } from "./httpClient.ts";
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 
+// A 401 from any request means the session ended: the user goes to null, and AuthLayout forgets the rest and leaves for
+// the login page, so no page keeps showing a cached copy the server no longer gives this browser.
+const endSessionOn401 = (error: Error) => {
+	if (error instanceof ApiError && error.status === 401) queryClient.setQueryData(["currentUser"], null);
+};
+
 // No retries: a 4xx is final, and the API is on the same host, so a failed request is not a passing network glitch.
 // `networkMode: "always"`: without a network a request fails at once with a NetworkError instead of waiting for the
 // browser to report one, so a page with nothing cached shows the error and a write does not hang on its button.
 // `gcTime`: an unobserved query lives a week, so what one open of the app loaded is still in the persisted copy at
-// the next. A 401 from any request means the session ended: the user goes to null, and AuthLayout forgets the rest
-// and leaves for the login page, so no page keeps showing a cached copy the server no longer gives this browser.
-const endSessionOn401 = (error: Error) => {
-	if (error instanceof ApiError && error.status === 401) queryClient.setQueryData(["currentUser"], null);
-};
+// the next.
 export const queryClient = new QueryClient({
 	queryCache: new QueryCache({ onError: endSessionOn401 }),
 	mutationCache: new MutationCache({ onError: endSessionOn401 }),
@@ -51,6 +53,17 @@ export function load<TQueryFnData, TError = DefaultError, TData = TQueryFnData, 
 	options: QueryExecuteOptions<TQueryFnData, TError, TData, TQueryFnData, TQueryKey>,
 ): Promise<TData> {
 	return queryClient.query({ ...options, staleTime: "static" });
+}
+
+/**
+ * After a task write, the user's own or one a push tells of: everything keyed by task goes stale, the lists and the
+ * counts included, and the notifications, whose entries show the task as it is now.
+ */
+export function invalidateTaskQueries(): Promise<unknown> {
+	return Promise.all([
+		queryClient.invalidateQueries({ queryKey: ["tasks"] }),
+		queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+	]);
 }
 
 /** Forgets every record but the current user, and so the persisted copy: nothing of a session stays on the device after it. */

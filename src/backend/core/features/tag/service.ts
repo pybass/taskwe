@@ -56,12 +56,7 @@ export class TagService {
 		this.assertNameFree(input.name);
 		this.assertGroupKnown(input.groupName);
 		const now = new Date().toISOString();
-		const tag = {
-			name: input.name,
-			groupName: input.groupName,
-			color: input.color,
-			position: input.position ?? Math.max(0, ...this.tags.map((tag) => tag.position)) + 1,
-		};
+		const tag = { ...input, position: input.position ?? Math.max(0, ...this.tags.map((tag) => tag.position)) + 1 };
 		this.core.db.transaction(() => {
 			this.core.db
 				.query(
@@ -146,11 +141,7 @@ export class TagService {
 		this.assertGroupNameFree(input.name);
 		this.assertIconKnown(input.icon);
 		const now = new Date().toISOString();
-		const group = {
-			name: input.name,
-			icon: input.icon,
-			position: input.position ?? Math.max(0, ...this.groups.map((group) => group.position)) + 1,
-		};
+		const group = { ...input, position: input.position ?? Math.max(0, ...this.groups.map((group) => group.position)) + 1 };
 		this.core.db.transaction(() => {
 			this.core.db
 				.query("INSERT INTO tag_groups (name, icon, position, created_at) VALUES ($name, $icon, $position, $now)")

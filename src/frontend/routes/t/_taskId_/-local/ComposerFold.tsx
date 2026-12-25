@@ -7,7 +7,7 @@ export const COMMENT_PLACEHOLDER = "Add a comment or update the task...";
 
 type Props = {
 	/** Opens the fold when it turns true, without the cursor in the comment box: a tick on the page shows its row. */
-	open?: boolean;
+	open: boolean;
 	children: (props: { onTouched: (touched: boolean) => void; onSent: () => void }) => ReactNode;
 };
 
@@ -16,7 +16,7 @@ type Props = {
  * more often than written to. A click outside folds it back only while the form reports itself untouched, so a draft
  * is never folded away; a successful send folds it too, so the next open starts fresh.
  */
-export function ComposerFold({ open = false, children }: Props) {
+export function ComposerFold({ open, children }: Props) {
 	const [opened, setOpened] = useState(false);
 	// Only a click on the folded line puts the cursor in the comment box: on a phone it would raise the keyboard on a tick.
 	const focusOnOpen = useRef(false);
@@ -27,7 +27,7 @@ export function ComposerFold({ open = false, children }: Props) {
 	const onTouched = useCallback((value: boolean) => {
 		touched.current = value;
 	}, []);
-	// A picker's dropdown, the "More" menu, and the move modal render in a portal: outside the form's node, part of it.
+	// A picker's dropdown and the "Change" menu render in a portal: outside the form's node, part of it.
 	// Only mousedown, not the default touchstart: a tap on a phone fires it, a scroll does not, so reading the activity
 	// on a phone keeps the form open.
 	const ref = useClickOutside<HTMLDivElement>(

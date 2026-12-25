@@ -10,28 +10,18 @@
 		gap: var(--mantine-spacing-md);
 	}
 }
-/* Sets a toggle apart from the tabs. */
-.tab-bar-rule {
-	align-self: center;
-	height: 1em;
-	border-left: 1px solid var(--mantine-color-default-border);
-}
 .tab {
 	display: inline-flex;
 	align-items: center;
 	/* In px, and asymmetric so the 2px underline counts toward the bottom: the text sits centered in the tab. */
 	padding: 10px 0 8px;
-	border: 0;
 	border-bottom: 2px solid transparent;
-	background: none;
 	color: var(--mantine-color-dimmed);
 	text-decoration: none;
-	font: inherit;
 	font-size: var(--mantine-font-size-sm);
 	font-weight: 500;
 	line-height: 1;
 	font-variant-numeric: tabular-nums;
-	cursor: pointer;
 	transition: color 120ms;
 }
 .tab:hover,
@@ -44,8 +34,7 @@
 	outline-offset: 2px;
 	border-radius: var(--mantine-radius-sm);
 }
-.tab[data-current],
-.tab[data-expanded] {
+.tab[data-current] {
 	color: var(--mantine-color-text);
 	border-bottom-color: var(--mantine-primary-color-filled);
 }
