@@ -4,6 +4,7 @@
 
 import { z } from "zod";
 import { DraftNumber } from "#shared/base.ts";
+import { AgentHistoryQuery, AgentTaskListQuery, AgentTaskQuery, AgentTaskSearch } from "#shared/chat.ts";
 import { AgentDraftPatch, AgentNewDraft } from "#shared/draft.ts";
 import pkg from "../../../../package.json";
 import type { Api } from "../../core/api.ts";
@@ -61,7 +62,7 @@ function createTools(api: Api): Tool[] {
 	return [
 		tool(
 			"list_users",
-			"The usernames of every user of taskwe: the people a draft may name as its assignee or its members.",
+			"The usernames of every user of taskwe: the people a task or a draft may name.",
 			NoArguments,
 			(agentToken) => api.agentListUsers(agentToken),
 		),
@@ -70,6 +71,39 @@ function createTools(api: Api): Tool[] {
 			"The names of every tag, in the order of the tag list. A draft may carry only these tags.",
 			NoArguments,
 			(agentToken) => api.agentListTags(agentToken),
+		),
+		tool(
+			"list_tasks",
+			"The tasks the user sees that match every filter given, as short rows, 20 a page, with the number of open and closed " +
+				"matches on all pages. assignee is a username, or none for unassigned. tags: a task must carry every one. dueFrom and " +
+				"dueTo are days, both included; dueTo alone includes the late tasks. sort is updated or created, newest first, or " +
+				"due, soonest first; order turns it around.",
+			AgentTaskListQuery,
+			(agentToken, query) => api.agentListTasks(agentToken, query),
+		),
+		tool(
+			"search_tasks",
+			"The tasks the user sees whose title, body, or comments hold every word of words, each as the start of a word, best " +
+				"match first, as short rows with an excerpt of the place found, 20 a page. One or two short word stems find the most.",
+			AgentTaskSearch,
+			(agentToken, search) => api.agentSearchTasks(agentToken, search),
+		),
+		tool(
+			"get_task",
+			"One task in full with its comments, oldest first. A long talk is cut to its newest comments: olderComments says how " +
+				"many are left out, and commentsBefore, the number of the oldest comment you have, reads the ones before it. " +
+				"repeatDones holds the latest 20 dones of doneCount.",
+			AgentTaskQuery,
+			(agentToken, query) => api.agentGetTask(agentToken, query),
+		),
+		tool(
+			"get_task_history",
+			"Who changed what in a task and when, oldest first, dones and old texts included. A text shows as it was before each " +
+				"change; the current one is in get_task. A comment added shows as its number. A long history is cut to its newest " +
+				"entries: olderEntries says how many are left out, and eventsBefore, the eventId of the oldest entry you have, " +
+				"reads the ones before it.",
+			AgentHistoryQuery,
+			(agentToken, query) => api.agentGetTaskHistory(agentToken, query),
 		),
 		tool("list_drafts", "The drafts of the user, last written first, each with its number.", NoArguments, (agentToken) =>
 			api.agentListDrafts(agentToken),

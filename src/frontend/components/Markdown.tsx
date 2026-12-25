@@ -97,18 +97,21 @@ function TaskMentionLink({ taskId, hash, children }: { taskId: number; hash?: st
  * source is the only way to edit. A link to a task on this site, `#42`, `/t/42`, or its full URL pasted, opens the
  * task in the app and, when it is the whole text of the link, shows the task's title. A link to a draft on this site,
  * `/t/new?draft=5`, as the agent of the chat writes it, opens the draft in the app. Any other link opens in a new
- * tab. `compact` tightens the paragraphs and lists, for an excerpt quoted in a feed.
+ * tab. `compact` tightens the paragraphs and lists, for an excerpt quoted in a feed. `noPictures` shows a picture as
+ * its description, or its address without one, and loads nothing.
  */
 export function Markdown({
 	children,
 	compact = false,
+	noPictures = false,
 	...props
-}: { children: string; compact?: boolean } & Omit<TypographyProps, "children">) {
+}: { children: string; compact?: boolean; noPictures?: boolean } & Omit<TypographyProps, "children">) {
 	return (
 		<Typography className={compact ? "markdown-compact" : undefined} {...props}>
 			<ReactMarkdown
 				remarkPlugins={[remarkGfm, remarkBreaks, remarkTaskMentions]}
 				components={{
+					...(noPictures ? { img: ({ alt, src }) => alt || (typeof src === "string" ? src : null) } : {}),
 					a: ({ node: _node, href, children, ...anchor }) => {
 						const draft = href === undefined ? null : parseDraftLink(href);
 						if (draft !== null)

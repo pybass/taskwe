@@ -1,7 +1,19 @@
 // Reference file: the contract of every operation, for a web route, a CLI, or a script that acts for a user.
 
 import type { Backup, SchemaDifferences } from "#shared/backup.ts";
-import type { Chat, NewChatMessage } from "#shared/chat.ts";
+import {
+	AGENT_PAGE_SIZE,
+	type AgentHistory,
+	type AgentHistoryQuery,
+	type AgentSearchResult,
+	type AgentTask,
+	type AgentTaskListQuery,
+	type AgentTaskPage,
+	type AgentTaskQuery,
+	type AgentTaskSearch,
+	type Chat,
+	type NewChatMessage,
+} from "#shared/chat.ts";
 import {
 	type AgentDraftPatch,
 	type AgentNewDraft,
@@ -31,6 +43,7 @@ import type { NewUser, PasswordChange, Setup, SetupState, User } from "#shared/u
 import type { Core } from "./core.ts";
 import { schemaDifferences } from "./db/structure.ts";
 import { ForbiddenError, InvalidOperationError, NotFoundError, UnauthorizedError } from "./errors.ts";
+import { TaskView } from "./features/chat/taskView.ts";
 
 /**
  * The checked door into Core. Every method but `login`, `logout`, `getSetupState`, `setup`, and those of the agent takes
@@ -57,7 +70,8 @@ import { ForbiddenError, InvalidOperationError, NotFoundError, UnauthorizedError
  *   record as it is after the write. Every method is synchronous but those of the chat that
  *   call aiwe and those of the dictation, which call voxo.
  * - The methods of the agent take the short token the chat gave the agent of a user with a message, not a session:
- *   the agent acts as that user, and only on the drafts and the reads listed there.
+ *   the agent acts as that user. It reads every task the user is a member of, with its comments and its history, and
+ *   writes only the drafts.
  */
 export class Api {
 	constructor(private readonly core: Core) {}
@@ -264,12 +278,11 @@ export class Api {
 	/**
 	 * The task behind a mention, `#42` or a `/t/42` URL in a body or a comment: its title and whether it is closed, for
 	 * the link a page renders. Any user may call. A task the user is not a member of and an id no task has are one
-	 * NotFoundError, so a mention tells a stranger nothing. The one read where a stranger gets no ForbiddenError.
+	 * NotFoundError, so a mention tells a stranger nothing. Only here and in the reads of the agent a stranger gets no
+	 * ForbiddenError.
 	 */
 	getTaskMention(token: string, taskId: number): TaskMention {
-		const user = this.ensureAuthenticated(token);
-		const task = this.core.services.task.getTask(taskId);
-		if (!hasTaskRole(user, task, "viewer")) throw new NotFoundError(`No task ${taskId}`);
+		const task = this.findReadableTask(this.ensureAuthenticated(token), taskId);
 		return { id: task.id, title: task.title, closedAt: task.closedAt };
 	}
 
@@ -502,8 +515,8 @@ export class Api {
 	}
 
 	// --- Chat ---
-	// Each user has one chat with their AI agent, which aiwe runs: only the user sees it. The agent makes and changes
-	// the user's drafts of new tasks, see Drafts below. The chat writes no events.
+	// Each user has one chat with their AI agent, which aiwe runs: only the user sees it. The agent answers questions about
+	// the user's tasks, and makes and changes the user's drafts of new tasks, see The agent below. The chat writes no events.
 
 	/**
 	 * The user's chat, `Chat` in chat.ts. Any user may call. When an answer is awaited, aiwe is asked for it first, and
@@ -625,12 +638,10 @@ export class Api {
 
 	/** The user the agent acts for. */
 	getAgentUser(agentToken: string): User {
-		const username = this.core.services.chat.getAgentUsername(agentToken);
-		if (username === null) throw new UnauthorizedError("The token of the agent has ended");
-		return this.core.services.user.getUser(username);
+		return this.ensureAgent(agentToken).user;
 	}
 
-	/** Every username, sorted: the people a draft may name. */
+	/** Every username, sorted: the people a task or a draft may name. */
 	agentListUsers(agentToken: string): string[] {
 		this.getAgentUser(agentToken);
 		return this.core.services.user.listUsers().map((user) => user.username);
@@ -640,6 +651,46 @@ export class Api {
 	agentListTags(agentToken: string): string[] {
 		this.getAgentUser(agentToken);
 		return this.core.services.tag.listTags().map((tag) => tag.name);
+	}
+
+	/**
+	 * One page of the tasks the user is a member of that match `query`, as short rows, `AgentTaskRow` in chat.ts. A page
+	 * past the end is empty, and so is a list for a user or a tag nobody has.
+	 */
+	agentListTasks(agentToken: string, query: AgentTaskListQuery): AgentTaskPage {
+		const { user, view } = this.ensureAgent(agentToken);
+		const { tags: tag, ...filters } = query;
+		const { tasks, open, closed } = this.core.services.task.listTasks(user.username, { ...filters, tag }, AGENT_PAGE_SIZE);
+		return { tasks: tasks.map((task) => view.row(task)), open, closed };
+	}
+
+	/** One page of the tasks the user is a member of that hold the words, as `searchTasks` finds them, as short rows. */
+	agentSearchTasks(agentToken: string, search: AgentTaskSearch): AgentTaskPage<AgentSearchResult> {
+		const { user, view } = this.ensureAgent(agentToken);
+		const { words: q, tags: tag, status, page } = search;
+		const query = { q, tag, status, page };
+		const { results, open, closed } = this.core.services.search.searchTasks(user.username, query, AGENT_PAGE_SIZE);
+		return { tasks: results.map((result) => view.searchResult(result)), open, closed };
+	}
+
+	/**
+	 * One task as it is now, with its newest comments, or those before `query.commentsBefore`, as many as fit in one
+	 * answer. A task the user is not a member of and an id no task has are one NotFoundError. The user's unread
+	 * notifications stay.
+	 */
+	agentGetTask(agentToken: string, query: AgentTaskQuery): AgentTask {
+		const { user, view } = this.ensureAgent(agentToken);
+		const task = this.findReadableTask(user, query.taskId);
+		return view.task(task, this.core.services.event.listTaskEvents(task.id), query);
+	}
+
+	/**
+	 * The newest events of a task, or those before `query.eventsBefore`, as many as fit in one answer, `AgentHistoryEntry`
+	 * in chat.ts. NotFoundError as `agentGetTask`.
+	 */
+	agentGetTaskHistory(agentToken: string, query: AgentHistoryQuery): AgentHistory {
+		const { user, view } = this.ensureAgent(agentToken);
+		return view.history(this.core.services.event.listTaskEvents(this.findReadableTask(user, query.taskId).id), query);
 	}
 
 	/** The user's drafts, last written first: those the user saved by hand too. */
@@ -687,6 +738,20 @@ export class Api {
 		const user = this.ensureAuthenticated(token);
 		if (!user.isAdmin) throw new ForbiddenError("Only an admin can do this");
 		return user;
+	}
+
+	/** The user a live token of an agent acts for, and the view that shapes the tasks for it; else an UnauthorizedError. */
+	private ensureAgent(agentToken: string): { user: User; view: TaskView } {
+		const caller = this.core.services.chat.getAgentCaller(agentToken);
+		if (caller === null) throw new UnauthorizedError("The token of the agent has ended");
+		return { user: this.core.services.user.getUser(caller.username), view: new TaskView(caller.timeZone) };
+	}
+
+	/** The task, for a member of it; a task of others and an id no task has are one NotFoundError. */
+	private findReadableTask(user: User, taskId: number): Task {
+		const task = this.core.services.task.getTask(taskId);
+		if (!hasTaskRole(user, task, "viewer")) throw new NotFoundError(`No task ${taskId}`);
+		return task;
 	}
 
 	/** The user and the task, for a member of the task with `minRole` or a higher role; anyone else gets a ForbiddenError. */

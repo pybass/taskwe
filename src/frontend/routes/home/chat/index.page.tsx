@@ -81,7 +81,7 @@ function ChatPage() {
 		setCannotDictate(false);
 		// What the user typed while the message was on its way stays in the box.
 		sendMutation.mutate(
-			{ text: sent, today: today() },
+			{ text: sent, today: today(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
 			{ onSuccess: () => setText((current) => (current === sent ? "" : current)) },
 		);
 	};
@@ -91,7 +91,8 @@ function ChatPage() {
 			<Stack gap="lg">
 				{chat.messages.length === 0 && (
 					<Text c="dimmed">
-						Write what needs doing, and the agent makes a draft of the task on the Drafts page. You create the task from it.
+						Ask about your tasks, and the agent answers. Or write what needs doing, and it makes a draft of the task on the Drafts
+						page. You create the task from it.
 					</Text>
 				)}
 				{chat.messages.map((message) => (
@@ -111,7 +112,11 @@ function ChatPage() {
 				<Textarea
 					ref={boxRef}
 					// Empty while the microphone starts: "Listening…" tells the user to speak, and words said earlier are lost.
-					placeholder={{ off: "Write a message", starting: "", listening: "Listening…", ending: "" }[dictation.state]}
+					placeholder={
+						{ off: "Ask about your tasks or describe a new one", starting: "", listening: "Listening…", ending: "" }[
+							dictation.state
+						]
+					}
 					readOnly={dictation.state !== "off"}
 					autosize
 					minRows={2}

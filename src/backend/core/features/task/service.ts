@@ -85,17 +85,24 @@ function patchChecklist(
 export class TaskService {
 	constructor(private readonly core: Core) {}
 
-	/** One page of the tasks `username` reads that match the query, in its order, with the counts of the open and the closed under its filters. */
-	listTasks(username: string, query: TaskListQuery): TaskPage {
-		const { author, assignee, tag } = query;
+	/**
+	 * One page of the tasks `username` reads that match the query, in its order, with the counts of the open and the closed
+	 * under its filters. `dueFrom` and `dueTo`, days, keep only the tasks due from the one to the other, both included.
+	 */
+	listTasks(username: string, query: TaskListQuery & { dueFrom?: string; dueTo?: string }, pageSize = TASK_PAGE_SIZE): TaskPage {
+		const { author, assignee, tag, dueFrom, dueTo } = query;
 		const where = [
 			`tasks.id IN (${READABLE_TASKS})`,
 			...(author === undefined ? [] : ["author = $author"]),
 			...(assignee === undefined ? [] : [assignee === "none" ? "assignee IS NULL" : "assignee = $assignee"]),
 			...(tag.length === 0 ? [] : [`tasks.id IN (${TAGGED_TASKS})`]),
+			...(dueFrom === undefined ? [] : ["due_date >= $dueFrom"]),
+			...(dueTo === undefined ? [] : ["due_date <= $dueTo"]),
 		].join(" AND ");
 		const params = {
 			username,
+			...(dueFrom === undefined ? {} : { dueFrom }),
+			...(dueTo === undefined ? {} : { dueTo }),
 			...(author === undefined ? {} : { author }),
 			...(assignee === undefined || assignee === "none" ? {} : { assignee }),
 			...(tag.length === 0 ? {} : { tags: JSON.stringify(tag) }),
@@ -115,7 +122,7 @@ export class TaskService {
 					.query(
 						`SELECT ${TASK_COLUMNS} FROM tasks WHERE ${where}${status} ORDER BY ${orderBy}, id DESC LIMIT $limit OFFSET $offset`,
 					)
-					.all({ ...params, limit: TASK_PAGE_SIZE, offset: (query.page - 1) * TASK_PAGE_SIZE }),
+					.all({ ...params, limit: pageSize, offset: (query.page - 1) * pageSize }),
 			);
 		return { tasks, ...this.countByStatus(where, params) };
 	}

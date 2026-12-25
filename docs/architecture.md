@@ -166,5 +166,5 @@ file is the source of truth.
 | `src/shared/notification.ts`     | The unread notifications of a user and the bodies that clear them.                               |
 | `src/shared/push.ts`             | Web Push on one device: the server's key, a device's push address, and what a push carries.      |
 | `src/shared/backup.ts`           | A backup file of the database, as the list of backups shows it.                                  |
-| `src/shared/chat.ts`             | The chat with the AI agent: a message, its answer and its state, and the send body.              |
+| `src/shared/chat.ts`             | The chat with the AI agent: a message, its answer, the send body, what the agent reads of tasks. |
 | `src/shared/draft.ts`            | A draft of a new task, written by its author or the agent of the chat, and the save body.        |

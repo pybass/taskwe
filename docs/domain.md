@@ -224,14 +224,20 @@ writes no event, stands in no task list, and can be deleted.
 
 ## Chat
 
-Each user has a chat with an AI agent, which helps write new tasks: from what the user writes, the agent makes a draft
-of a task, and the user corrects it in the new task form and creates the task. aiwe runs the agent; a username names the
-same person in both apps, and aiwe decides who has an agent. taskwe gives the agent its tools and writes its
-instructions.
+Each user has a chat with an AI agent. It answers questions about the user's tasks, such as "What do I have this week?"
+or "When was the pool last cleaned?", with links to the tasks. It also helps write new tasks: from what the user writes,
+the agent makes a draft of a task, and the user corrects it in the new task form and creates the task. aiwe runs the
+agent; a username names the same person in both apps, and aiwe decides who has an agent. taskwe gives the agent its
+tools and writes its instructions.
 
 - Only the user sees their chat. The agent acts as the user, with a short token that ends when taskwe
   learns that the answer ended, and after 5 minutes at the latest. It reads the usernames and the tag names and makes,
-  changes, and deletes the user's drafts, those saved by hand too; it cannot read or change a task.
+  changes, and deletes the user's drafts, those saved by hand too.
+- The agent reads all that the user sees of tasks, and nothing more: open and closed tasks, comments, and the history. A
+  task the user may not read is to it as one that does not exist. It cannot create or change a task, and what it reads
+  clears no notification. A day in an answer is in the time zone of the browser that sent the message, as on the task page.
+- An answer shows no picture, only its description, or its address without one. A browser loads a picture with no click,
+  so an address made up by an agent that a comment misled could leak what the agent has read.
 - One message at a time: the next one waits until the answer to the last one has ended. Each message goes with the last
   6 messages and the drafts as they are now, and aiwe starts a new session for it: the agent remembers nothing else.
   Only the newest 50 messages are kept.

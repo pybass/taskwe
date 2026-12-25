@@ -61,7 +61,7 @@ export class SearchService {
 	constructor(private readonly core: Core) {}
 
 	/** One page of the tasks `username` reads that match `query`; the rules are on `SearchQuery` and `SearchPage`. */
-	searchTasks(username: string, query: SearchQuery): SearchPage {
+	searchTasks(username: string, query: SearchQuery, pageSize = TASK_PAGE_SIZE): SearchPage {
 		const words = [...new Set(fold(query.q).match(WORD))];
 		if (words.length === 0) return { results: [], open: 0, closed: 0 };
 		// A word quoted is never FTS5 syntax, and it holds no quote; `*` after it matches the words it starts.
@@ -92,8 +92,8 @@ export class SearchService {
 					...params,
 					titleQuery: phrases.map((phrase) => `title : ${phrase}`).join(" AND "),
 					taskQuery: phrases.join(" AND "),
-					limit: TASK_PAGE_SIZE,
-					offset: (query.page - 1) * TASK_PAGE_SIZE,
+					limit: pageSize,
+					offset: (query.page - 1) * pageSize,
 				}),
 		);
 		const counts = this.core.services.task.countByStatus(where, params);

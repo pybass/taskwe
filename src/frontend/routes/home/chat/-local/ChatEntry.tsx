@@ -13,7 +13,8 @@ export function ChatEntry({ message, stopping, onStop }: { message: ChatMessage;
 			<Paper className="chat-entry-text" p="sm" radius="md" bg="var(--mantine-color-default-hover)">
 				{message.text}
 			</Paper>
-			{message.answer !== null && <Markdown>{message.answer}</Markdown>}
+			{/* A task text may trick the agent into putting private text into the address of a picture, which the browser would load. */}
+			{message.answer !== null && <Markdown noPictures>{message.answer}</Markdown>}
 			{message.error !== null && (
 				<Text size="sm" c="red">
 					{message.error}
