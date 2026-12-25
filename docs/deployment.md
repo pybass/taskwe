@@ -40,7 +40,7 @@ The target must match the host CPU: `uname -m` on the host says `x86_64` for `bu
 `bun-linux-arm64`. The script asks for the site's domain and the app's port only on a fresh host; an update keeps
 the current ones. Pick a port no other app on the host uses; the default is 3000. Then it:
 
-1. Compiles the server and the web app into one file of about 80 MB, `dist/taskwe` (`just build`).
+1. Compiles the server and the web app into one file of about 93 MB, `dist/taskwe` (`just build`).
 2. Installs Caddy from its own package repository when the host has none. Updating Caddy is the host owner's job, like
    the firewall: `apt-get update && apt-get install caddy`.
 3. Creates the user `taskwe` with a home. `chmod 700` on the home and `chown -R` on the binary and data folders run on

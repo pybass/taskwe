@@ -28,10 +28,8 @@ export function createServer(api: Api, hostname: string, secureCookie: boolean):
 	return Bun.serve({
 		// PORT comes from the environment, read by Bun.serve itself.
 		hostname,
-		// Always a production bundle. The dev-mode module runtime gives null for a module inside an import cycle, and
-		// @tanstack/router-core has one (router.js <-> load-client.js) that it reads at load time. `hmr: false` alone
-		// keeps that runtime. The page reloads by hand after a frontend change.
-		development: false,
+		// No `development`: Bun serves a production bundle, and a development one with hot reload under `bun --watch`,
+		// which only scripts/dev.ts uses.
 		routes: {
 			...createAuthRoutes(api, secureCookie),
 			...createUserRoutes(api),

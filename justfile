@@ -47,8 +47,7 @@ audit: env
 fix: env && pre-commit
     bunx biome check --write .
 
-# No browser hot reload: refresh the page by hand (see server.ts).
-# Start the dev server on the given port; restarts it on any change under src.
+# Start the dev server on the given port: a frontend change reaches the browser by itself, a backend one restarts the server.
 [group('run')]
 dev port="3000": env
     PORT={{port}} bun scripts/dev.ts
@@ -63,7 +62,7 @@ seed size="small" *flags: env
 [group('release')]
 build target="bun-linux-x64": env
     bunx --bun tsr generate
-    bun build --compile --minify --target={{target}} src/backend/main.ts --outfile dist/taskwe
+    bun build --compile --minify --trim --target={{target}} src/backend/main.ts --outfile dist/taskwe
 
 # Build, install Caddy, create the user taskwe, write the unit and the vhost, upload the binary to its home, swap it under the service.
 # Asks for domain and port only on a fresh host. See docs/deployment.md.

@@ -36,7 +36,8 @@ self.addEventListener("fetch", (event) => {
 	if (request.method !== "GET") return;
 	const url = new URL(request.url);
 	if (url.origin === location.origin) {
-		if (url.pathname.startsWith("/api/")) return;
+		// /_bun/ holds the development bundles: one more on every restart of the server, and none worth keeping.
+		if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/_bun/")) return;
 		// Every path is the same page, kept under one key. The bundle files carry a content hash in their name, so a
 		// cached one is right for good; the icons and the like do not, so they are asked for first.
 		if (request.mode === "navigate") event.respondWith(networkFirst(SHELL, request, "/"));

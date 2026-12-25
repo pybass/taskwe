@@ -14,12 +14,13 @@ One Bun process serves the API and the web app. The code is four folders:
 
 - `src/backend/`: the application and the HTTP server in front of it.
 - `src/frontend/`: a React single-page app. `Bun.serve` bundles it from `index.html` and serves it for every path
-  that is not `/api/*`. Always a production bundle: the dev runtime breaks on an import cycle inside TanStack Router,
-  so there is no hot reload, and the page is refreshed by hand.
+  that is not `/api/*`. Under `just dev` a change of a component or a style reaches the open page in place, and a change
+  of a route file reloads it.
 - `src/shared/`: the zod schemas both sides import, one file per entity: the JSON shapes, the request bodies, and the
   enums. A form in the browser and a route on the server validate with the same schema. This folder never imports
   Bun, the DOM, or React.
-- `scripts/`: `dev.ts` runs the server and restarts it on a change; `deploy.ts` builds and ships the binary.
+- `scripts/`: `dev.ts` runs the server, restarts it on a backend change, and keeps the route tree fresh; `deploy.ts`
+  builds and ships the binary.
 
 A request goes: browser → `web` route → `Api` → a service → SQLite. The rest explains the backend half of that path,
 from the inside out.

@@ -30,15 +30,16 @@ export const queryClient = new QueryClient({
 /**
  * Keeps a copy of the cache in localStorage, so the app opens with what it showed last, with no network too.
  * Resolves once the last copy is back in the cache; the app renders after it, so the loaders find it. The copy is
- * dropped after a week, and on a new build: `import.meta.url` is this bundle's hashed URL, and restored data skips
- * the schemas, so a copy from another build could carry shapes the code no longer reads. Past localStorage's quota,
- * the oldest queries are left out of the copy until it fits.
+ * dropped after a week, and on a new build: restored data skips the schemas, so a copy from another build could carry
+ * shapes the code no longer reads. The build is known by the hashed URL of the page's one script, not by
+ * `import.meta.url`, which never changes in development. Past localStorage's quota, the oldest queries are left out of
+ * the copy until it fits.
  */
 export const cacheRestored = persistQueryClient({
 	queryClient,
 	persister: createAsyncStoragePersister({ storage: localStorage, key: "taskwe-cache", retry: removeOldestQuery }),
 	maxAge: WEEK,
-	buster: import.meta.url,
+	buster: document.scripts[0]?.src,
 })[1];
 
 /**
