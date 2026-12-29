@@ -109,12 +109,17 @@ CREATE TABLE task_comments (
 	UNIQUE (task_id, number) -- also the comments of a task, and their count on every task read
 ) STRICT;
 
--- A group of tags: an icon and a place for the tags in it; see `TagGroup` in tag.ts. Owned by the tag service.
+-- A group of tags: an icon and a place for the tags in it, and two rules for them on a task; see `TagGroup` in tag.ts.
+-- Owned by the tag service.
 CREATE TABLE tag_groups (
 	name       TEXT    NOT NULL PRIMARY KEY, -- exact match
 	icon       TEXT    NOT NULL,             -- the name of a Tabler icon, not checked here; the code has the drawing
 	position   INTEGER NOT NULL,             -- the order of the groups; a delete leaves a gap
-	created_at TEXT    NOT NULL
+	created_at TEXT    NOT NULL,
+	-- The rules, booleans in the API. The task service applies them in a write of a task; the database checks nothing,
+	-- so a task may hold what a rule turned on later forbids.
+	one_per_task   INTEGER NOT NULL DEFAULT 0 CHECK (one_per_task IN (0, 1)),  -- a task holds at most one tag of the group
+	clear_on_close INTEGER NOT NULL DEFAULT 0 CHECK (clear_on_close IN (0, 1)) -- closing a task takes the group's tags off it
 ) STRICT, WITHOUT ROWID;
 
 -- A tag: a name with an optional color and an order, one list for every user; see tag.ts. Owned by the tag service, which also

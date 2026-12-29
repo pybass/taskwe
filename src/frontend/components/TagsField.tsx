@@ -14,6 +14,8 @@ type Props = {
 	clearable?: boolean;
 	/** Opens the picker as the field appears, for a field the user has just asked for. */
 	defaultOpened?: boolean;
+	/** The tags are those of a task, not of a filter: see `TagChecklist`. */
+	onePerTask?: boolean;
 } & GetInputPropsReturnType;
 
 /**
@@ -26,6 +28,7 @@ export function TagsField({
 	placeholder = "No tags",
 	clearable = false,
 	defaultOpened = false,
+	onePerTask = false,
 	value,
 	defaultValue,
 	onChange,
@@ -46,7 +49,7 @@ export function TagsField({
 				</Input>
 			</Popover.Target>
 			<Popover.Dropdown>
-				<TagChecklist names={names} value={tags} onChange={setTags} />
+				<TagChecklist names={names} value={tags} onChange={setTags} onePerTask={onePerTask} />
 			</Popover.Dropdown>
 		</Popover>
 	);

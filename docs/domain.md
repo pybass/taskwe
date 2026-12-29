@@ -38,7 +38,8 @@ This is the summary. Every rule lives in a reference file in the code, listed in
   of a repeating task and a removed done, and a new or edited comment go in one patch, so one press of the user is one
   change, with one event and one notification. A patch that changes nothing is rejected. Apart from it, a task is only
   created. A patch names the
-  tags added and removed, not the whole set, so two users' tag changes add up.
+  tags added and removed, not the whole set, so two users' tag changes add up. A rule of a group may take other tags
+  off in the same write, see Tags.
 - A checklist is a list of items, each one line of text with a tick, in an order the editors set; an item has no
   assignee and no due date. The text is the item's key: two items of one task never have the same text. The new task
   form adds items; the patch adds, renames, and removes them, naming only the items it changes, like tags, so two
@@ -118,10 +119,19 @@ list filtered by it.
 - Only an admin creates, renames, recolors, reorders, and deletes tags, on `/admin/tags`. A new database has none: the
   app creates no tag on its own.
 - A group holds tags of one kind, such as how soon to act or the areas of life. It has a name, an outline icon of Tabler
-  Icons, found by English words, and a place among the groups. It sets only the icon and the place of its tags, and no
-  rule, such as one tag of the group per task. A tag is in one group or in none. An admin makes the groups on
+  Icons, found by English words, and a place among the groups. It sets the icon and the place of its tags, and the two
+  optional rules below. A tag is in one group or in none. An admin makes the groups on
   `/admin/tags`. Their names show there and in the window that picks tags. Renaming a group keeps its tags in it;
   deleting it leaves them with no group, after the tags that had none.
+- A group has two optional rules, which an admin turns on in the form of the group. They hold tags that mark a state,
+  such as `started` and `paused`.
+  - One tag per task: a tag of the group added to a task takes the group's other tags off it in the same write, so of two
+    users' picks the last one stays. The tag picker of the task forms unticks them at the pick; the picker of the search
+    does not, so a search finds a task with two. A new task, a draft, or an update that names two tags of the group is
+    refused: nothing says which one to keep.
+  - Clear on close: closing a task takes the group's tags off it in the same write, one that write adds included.
+  - The history shows every tag a rule took off. A rule acts only in a write of a task and in the save of a draft: turning it on changes no task, a
+    Done of a repeating task clears nothing, and a tag added to a closed task stays.
 - An admin sets the order by dragging on `/admin/tags`: the groups among themselves, and a tag within its group or into
   another one. No form asks for a number. Tags sort by group, in the order of the groups, then by their order
   in the group. The tags with no group come last; a new tag goes last in its group, and a new group after the others.

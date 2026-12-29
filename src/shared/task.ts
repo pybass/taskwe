@@ -161,7 +161,7 @@ export const NotifyUsers = z
 /**
  * The create body. The caller is the new task's author and a manager of it, whatever `members` says; `members` adds
  * the other users with their roles. Rejected: an unknown user, an assignee who is not an editor or a manager of the
- * resulting list, and a tag that is not in the tag list.
+ * resulting list, a tag that is not in the tag list, and two tags of one group with `onePerTask`, `TagGroup` in tag.ts.
  */
 export const NewTask = z.object({
 	title: TaskTitle,
@@ -197,7 +197,9 @@ export const TaskPatch = z
 		// least one manager, no unknown user. An assignee the list leaves out or makes a viewer is cleared, unless
 		// `assignee` picks another.
 		members: TaskMembers.optional(),
-		// Applied to the names the task carries at the write, so two users' tag changes add up. A name added must be in
+		// Applied to the names the task carries at the write, so two users' tag changes add up, but in a group with
+		// `onePerTask`, `TagGroup` in tag.ts: a name added takes the group's other tags off the task, so of two users'
+		// picks there the last one stays, and two names of one such group added at once are rejected. A name added must be in
 		// the tag list unless the task carries it already, so one in grey is kept or removed, never added. A name added
 		// that the task carries, or removed that it does not, changes nothing. A name in both lists is rejected.
 		tags: z
@@ -236,7 +238,9 @@ export const TaskPatch = z
 				"An item is ticked, unticked, or removed, once",
 			)
 			.optional(),
-		closed: z.boolean().optional(), // true closes, false reopens; a task already so is rejected
+		// True closes, false reopens; a task already so is rejected. A close takes the tags of a group with `clearOnClose`
+		// off the task, one this patch adds included.
+		closed: z.boolean().optional(),
 		// Records a done by the caller on an open repeating task; `dueDate` is the next due day, which the browser
 		// suggests from the days and the user may change. The server never computes a date.
 		recordRepeatDone: z.literal(true).optional(),

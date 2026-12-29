@@ -78,12 +78,14 @@ export const COMMON_ICONS: readonly string[] = [
 ];
 
 /**
- * A group of tags of one kind, such as how soon to act or the areas of life. It sets only how its tags look: their
- * icon and their place in every list. It sets no rule, such as one tag of the group per task. One list for every user,
+ * A group of tags of one kind, such as how soon to act or the areas of life. It sets how its tags look, their icon and
+ * their place in every list, and two optional rules for them on a task, `onePerTask` and `clearOnClose`. One list for every user,
  * and every user may read it: the window that picks tags shows them under the names of their groups. Only an admin
  * creates, changes, and deletes groups. A new database has none. Every write of a group but a change of their order
  * records an event, see `AdminEvent`.
  * - A rename keeps the tags in the group. A delete leaves them with no group. Either way they get no event of their own.
+ * - A rule acts only in a write of a task, `Api.createTask` and `Api.updateTask`, and in the check of a draft. Turning
+ *   one on, or moving a tag into the group, changes no task: a task that breaks the rule stays so until a write adds a tag of the group to it or closes it.
  */
 export const TagGroup = z.object({
 	// The key, unique among the groups, exact match.
@@ -95,15 +97,25 @@ export const TagGroup = z.object({
 	drawing: IconDrawing.nullable(),
 	// The place among the groups: smaller first, ties by name. Set by `TagGroupOrder`, never typed.
 	position: z.int(),
+	// A task holds at most one tag of the group. A tag of the group added to a task takes the group's other tags off it
+	// in the same write, so of two users' picks the last one stays. A new task, a draft, or a patch that names two tags
+	// of the group is rejected: nothing says which one to keep.
+	onePerTask: z.boolean(),
+	// Closing a task takes the group's tags off it in the same write, one that write adds included. A done of a
+	// repeating task closes nothing, so it keeps them, and a tag added to a closed task stays.
+	clearOnClose: z.boolean(),
 	createdAt: Timestamp,
 });
 export type TagGroup = z.infer<typeof TagGroup>;
 
 /** The create body, admin only. A name another group has and an icon the library lacks are rejected. The group goes last. */
-export const NewTagGroup = z.object({ name: TagGroupName, icon: IconName });
+export const NewTagGroup = TagGroup.pick({ name: true, icon: true, onePerTask: true, clearOnClose: true });
 export type NewTagGroup = z.infer<typeof NewTagGroup>;
 
-/** Only the given fields change, admin only. A new name is applied to the group's tags too. A new name and a new icon are checked as in `NewTagGroup`. */
+/**
+ * Only the given fields change, admin only. A new name is applied to the group's tags too. A new name and a new icon are
+ * checked as in `NewTagGroup`. A changed rule changes no task.
+ */
 export const TagGroupPatch = NewTagGroup.partial();
 export type TagGroupPatch = z.infer<typeof TagGroupPatch>;
 
@@ -128,7 +140,8 @@ export type TagGroupOrder = z.infer<typeof TagGroupOrder>;
  *   one, and a tag of that name created later gives it a color and a place again.
  * - Renaming a tag renames it on every task and every user's draft that carries it, in the same write, under the tag's
  *   own event: the tasks get no event, and no `updatedAt` moves.
- * - A tag is in one group, `TagGroup`, or in none. The group gives it an icon and a place.
+ * - A tag is in one group, `TagGroup`, or in none. The group gives it an icon and a place, and may set a rule for it
+ *   on a task.
  * There is no priority field: tags such as `urgent` or `low`, in a group put first, do that.
  */
 export const Tag = z.object({

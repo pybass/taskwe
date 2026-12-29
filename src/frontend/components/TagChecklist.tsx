@@ -9,6 +9,11 @@ type Props = {
 	names: string[];
 	value: string[];
 	onChange: (names: string[]) => void;
+	/**
+	 * The tags are those of a task, not of a filter: picking a tag unticks the other tags of its group when the group has
+	 * `onePerTask`, as the write would take them off.
+	 */
+	onePerTask?: boolean;
 };
 
 /**
@@ -18,23 +23,24 @@ type Props = {
  * ticks or unticks it and clears the search, so a tag is picked by typing alone. The box carries `data-autofocus`, so
  * a popover that traps the focus puts it there. The list sets its own width, so the popover takes none.
  */
-export function TagChecklist({ names, value, onChange }: Props) {
+export function TagChecklist({ names, value, onChange, onePerTask = false }: Props) {
 	const [query, setQuery] = useState("");
 	const tags = api.cache.useTags();
 	const groups = api.cache.useTagGroups();
 	const text = query.trim().toLowerCase();
 	const found = names.filter((name) => name.toLowerCase().includes(text));
+	const groupOf = (name: string) => groups.find((group) => group.name === tags.find((tag) => tag.name === name)?.groupName);
 	// A name with no tag, or with a group the list of groups lacks, goes to the last row, so no name is left out.
 	const rows = [...groups, undefined]
-		.map((group) => ({
-			group,
-			names: found.filter(
-				(name) => groups.find((entry) => entry.name === tags.find((tag) => tag.name === name)?.groupName) === group,
-			),
-		}))
+		.map((group) => ({ group, names: found.filter((name) => groupOf(name) === group) }))
 		.filter((row) => row.names.length > 0);
 	const first = rows[0]?.names[0];
-	const toggle = (name: string) => onChange(value.includes(name) ? value.filter((entry) => entry !== name) : [...value, name]);
+	const toggle = (name: string) => {
+		if (value.includes(name)) return onChange(value.filter((entry) => entry !== name));
+		const group = groupOf(name);
+		const replaces = onePerTask && group?.onePerTask === true;
+		onChange([...value.filter((entry) => !(replaces && groupOf(entry) === group)), name]);
+	};
 	return (
 		<div className="tag-checklist">
 			<TextInput

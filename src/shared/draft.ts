@@ -7,7 +7,7 @@ import { NewTask } from "#shared/task.ts";
 /**
  * What a draft holds: the fields of the new task form, `NewTask` without `notify` and `draft`, with their defaults, so a title alone is a draft. A write gives the whole of it, and is checked at once as
  * `Api.createTask` checks a new task, with the draft's author as the task's author: an unknown user, an assignee who is
- * not an editor or a manager of the members with the author added as a manager, or a tag the tag list lacks is
+ * not an editor or a manager of the members with the author added as a manager, a tag the tag list lacks, or two tags of one group with `onePerTask`, `TagGroup` in tag.ts, is
  * refused, and the writer gets the reason. A tag renamed later is renamed in the draft
  * too; one deleted later stays in it, and the new task form drops it.
  */

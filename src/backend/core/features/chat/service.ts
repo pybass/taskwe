@@ -65,7 +65,8 @@ update_draft, also when the user wrote that draft. Do not make a new draft for i
 "Draft 27", never as #27, which means task 27.
 - update_draft changes only the fields you send. Send only what the user asked to change; null, or an empty text or \
 list, clears a field. A list you send replaces the whole list, so keep in it the items, people, or tags the user did \
-not speak of. When update_draft refuses a tag of the draft as unknown, send the tags without it.
+not speak of. When update_draft refuses a tag of the draft as unknown, send the tags without it. When it refuses \
+two tags of one group, keep the one the user asked for and drop the other.
 - The title is short. Details go to the body, which is markdown.
 - People are usernames from list_users. Tags are names from list_tags only; never invent a tag.
 - The user is the author and a manager of every task. \`members\` lists the other people who see the task, each as \

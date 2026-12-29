@@ -629,9 +629,9 @@ for (const username of USERS) core.services.user.createUser("admin", { username,
 
 // Only a state tag is colored; the areas stay plain.
 const STATE_TAGS: Record<string, string> = { urgent: "#d73a4a", paused: "#fbca04", cancelled: "#6a737d", waiting: "#1d76db" };
-core.services.tag.createTagGroup("admin", { name: "State", icon: "flame" });
-core.services.tag.createTagGroup("admin", { name: "Home", icon: "home" });
-core.services.tag.createTagGroup("admin", { name: "Work", icon: "briefcase" });
+core.services.tag.createTagGroup("admin", { name: "State", icon: "flame", onePerTask: false, clearOnClose: false });
+core.services.tag.createTagGroup("admin", { name: "Home", icon: "home", onePerTask: false, clearOnClose: false });
+core.services.tag.createTagGroup("admin", { name: "Work", icon: "briefcase", onePerTask: false, clearOnClose: false });
 for (const [name, color] of Object.entries(STATE_TAGS)) core.services.tag.createTag("admin", { name, groupName: "State", color });
 // The tags of the other themes have no group.
 const THEME_GROUPS: Partial<Record<Theme, string>> = { family: "Home", house: "Home", kids: "Home", work: "Work", ops: "Work" };

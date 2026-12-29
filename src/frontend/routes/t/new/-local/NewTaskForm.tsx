@@ -282,7 +282,7 @@ export function NewTaskForm({ initialTags, draft, pending, savingDraft, error, o
 							</PropertyChip>
 						</Popover.Target>
 						<Popover.Dropdown>
-							<TagChecklist names={tagList.map((tag) => tag.name)} value={tags} onChange={setTags} />
+							<TagChecklist names={tagList.map((tag) => tag.name)} value={tags} onChange={setTags} onePerTask />
 						</Popover.Dropdown>
 					</Popover>
 				)}

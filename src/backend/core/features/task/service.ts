@@ -192,6 +192,7 @@ export class TaskService {
 		this.assertUsersExist(members);
 		assertAssignee(members, input.assignee);
 		this.assertTagsKnown(input.tags);
+		this.assertOneTagPerGroup(input.tags);
 		return members;
 	}
 
@@ -290,9 +291,19 @@ export class TaskService {
 			assignee: nextAssignee,
 			closedAt: closed === undefined ? task.closedAt : closed ? now : null,
 		};
-		const added = normalizeTags((tagPatch?.added ?? []).filter((name) => !task.tags.includes(name)));
-		const removed = task.tags.filter((name) => tagPatch?.removed.includes(name));
-		this.assertTagsKnown(added);
+		this.assertOneTagPerGroup(tagPatch?.added ?? []);
+		const newTags = normalizeTags((tagPatch?.added ?? []).filter((name) => !task.tags.includes(name)));
+		this.assertTagsKnown(newTags);
+		// The rules of the groups, `TagGroup`: a close takes the tags of a `clearOnClose` group off, one the patch adds
+		// included, and a tag added takes the other tags of its `onePerTask` group off.
+		const groupOf = (name: string) => this.core.services.tag.findGroupOfTag(name);
+		const cleared = (name: string) => closed === true && groupOf(name)?.clearOnClose === true;
+		const added = newTags.filter((name) => !cleared(name));
+		const removed = task.tags.filter((name) => {
+			const group = groupOf(name);
+			const replaced = group?.onePerTask === true && added.some((other) => groupOf(other)?.name === group.name);
+			return tagPatch?.removed.includes(name) || cleared(name) || replaced;
+		});
 		const tags = normalizeTags([...task.tags.filter((name) => !removed.includes(name)), ...added]);
 		const checklist = checklistPatch === undefined ? undefined : patchChecklist(task.checklist, checklistPatch);
 		const data: z.infer<typeof TaskUpdatedData> = {};
@@ -385,6 +396,22 @@ export class TaskService {
 	private assertUsersExist(members: TaskMember[]): void {
 		const unknown = members.map((member) => member.username).filter((username) => !this.core.services.user.hasUser(username));
 		if (unknown.length > 0) throw new InvalidOperationError(`No user ${unknown.map((username) => `"${username}"`).join(", ")}`);
+	}
+
+	/**
+	 * A write names at most one tag of a group with `onePerTask`, `TagGroup`: nothing says which one to keep. A name the
+	 * tag list lacks is of no group.
+	 */
+	private assertOneTagPerGroup(names: string[]): void {
+		const unique = normalizeTags(names);
+		for (const group of this.core.services.tag.listTagGroups().filter((group) => group.onePerTask)) {
+			const tags = unique.filter((name) => this.core.services.tag.findGroupOfTag(name)?.name === group.name);
+			if (tags.length > 1) {
+				throw new InvalidOperationError(
+					`A task takes one tag of the group "${group.name}": pick one of ${tags.map((name) => `"${name}"`).join(", ")}`,
+				);
+			}
+		}
 	}
 
 	/** A tag a task gets must be in the tag list. */

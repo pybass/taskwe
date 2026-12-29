@@ -128,13 +128,17 @@ export const AdminEvent = z.discriminatedUnion("kind", [
 	// `Api.deleteTag`: the tasks keep the name.
 	adminEvent("tag.deleted", z.object({ name: TagName })),
 	// The icon in the events of a group is its name alone, which the library may have dropped since.
-	// `Api.createTagGroup`.
+	// `Api.createTagGroup`. The rules are off in an event written before there were rules.
 	adminEvent(
 		"tagGroup.created",
-		TagGroup.pick({ name: true, icon: true }).extend({ position: TagGroup.shape.position.optional() }),
+		TagGroup.pick({ name: true, icon: true }).extend({
+			position: TagGroup.shape.position.optional(),
+			onePerTask: TagGroup.shape.onePerTask.default(false),
+			clearOnClose: TagGroup.shape.clearOnClose.default(false),
+		}),
 	),
 	// `Api.updateTagGroup`: `name` is the name before the write, then the fields that differ, at least one. A rename also
-	// renames the group in its tags, under this event alone.
+	// renames the group in its tags, under this event alone. A changed rule changes no task.
 	adminEvent(
 		"tagGroup.updated",
 		z.object({
@@ -142,6 +146,8 @@ export const AdminEvent = z.discriminatedUnion("kind", [
 			renamedTo: TagGroupName.optional(),
 			icon: Change(IconName).optional(),
 			position: Change(TagGroup.shape.position).optional(),
+			onePerTask: Change(TagGroup.shape.onePerTask).optional(),
+			clearOnClose: Change(TagGroup.shape.clearOnClose).optional(),
 		}),
 	),
 	// `Api.deleteTagGroup`: its tags are left with no group, under this event alone.

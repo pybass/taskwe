@@ -167,7 +167,7 @@ export class Api {
 	// --- Tags ---
 	// One list for every user. A task carries its tags as names and keeps them after a delete; the list gives them a
 	// color and a place, and a name the list does not have shows in grey. A rename follows on the tasks and the drafts, no `updatedAt`.
-	// A group gives its tags an icon and a place, `TagGroup` in tag.ts. Every write of a tag or a group but a change of
+	// A group gives its tags an icon, a place, and two optional rules on a task, `TagGroup` in tag.ts. Every write of a tag or a group but a change of
 	// order records its event, `AdminEvent` in event.ts, and notifies nobody.
 
 	/** Every tag, in the order of `sortTags`: by group, then position, then name. Any user may call: every tag name shows to every user. */
@@ -223,7 +223,8 @@ export class Api {
 
 	/**
 	 * Add a group, after the others, with no tags in it: `updateTag` and `orderTags` put one in. Admin only. A name
-	 * another group has and an icon the library lacks are an InvalidOperationError.
+	 * another group has and an icon the library lacks are an InvalidOperationError. Its rules, `onePerTask` and
+	 * `clearOnClose`, act in `createTask`, `updateTask`, and the check of a draft.
 	 */
 	createTagGroup(token: string, input: NewTagGroup): TagGroup {
 		return this.core.services.tag.createTagGroup(this.ensureAdmin(token).username, input);
@@ -232,7 +233,8 @@ export class Api {
 	/**
 	 * Change the given fields of the group named `name`, exact match; the rest stay. Admin only. An unknown name is a
 	 * NotFoundError; a name another group has and a new icon the library lacks are an InvalidOperationError. A renamed group keeps its tags, under the group's
-	 * own event. A patch that changes nothing succeeds and records no event.
+	 * own event. A rule turned on or off changes no task: it acts from the next write of a task. A patch that changes
+	 * nothing succeeds and records no event.
 	 */
 	updateTagGroup(token: string, name: string, patch: TagGroupPatch): TagGroup {
 		return this.core.services.tag.updateTagGroup(this.ensureAdmin(token).username, name, patch);
@@ -312,7 +314,8 @@ export class Api {
 	 * Create a task with the next id. Any user may call: the user is its author and a manager of it, whatever
 	 * `input.members` says, and the other users listed are members with the roles listed. The fields left out take the
 	 * defaults of `NewTask` (task.ts). InvalidOperationError for an unknown user, an assignee who is not an editor or a
-	 * manager of the new task, or a tag name the tag list does not have. `notify` names who gets an unread notification
+	 * manager of the new task, a tag name the tag list does not have, or two tags of one group with `onePerTask`,
+	 * `TagGroup` in tag.ts. `notify` names who gets an unread notification
 	 * of this write: members of the task, never the user, else InvalidOperationError; the server adds nobody.
 	 * `draft` names the user's draft the task comes from, draft.ts, with its `createdAt` and `updatedAt` as the form read
 	 * them: the write deletes it. A draft written since, by the agent or from another device, is an
@@ -327,14 +330,17 @@ export class Api {
 	 * The one write of task `taskId`: apply `patch` in one transaction, at one time, as the user. An editor of the task,
 	 * on an open or a closed task; a `members` list that differs from the task's needs a manager, and the same list
 	 * sent again changes nothing. The fields given change, the rest stay: `tags` adds and removes names on the set the
-	 * task carries at the write, see `TaskPatch`; `dueDate: null` and `assignee: null` clear them; a new
+	 * task carries at the write, see `TaskPatch`: a name added takes the other tags of its group off the task when the
+	 * group has `onePerTask`, `TagGroup` in tag.ts, and two names of one such group added at once are an
+	 * InvalidOperationError; `dueDate: null` and `assignee: null` clear them; a new
 	 * `repeatDays` keeps the dones and null drops them. `members` replaces the member list: a list without a manager
 	 * or with an unknown user is an InvalidOperationError, and an assignee the new list leaves out or makes a viewer is
 	 * cleared in the same write, unless `assignee` picks another user; the current assignee sent again does not
 	 * keep them. A user taken off the list no longer reads the task, the caller included. A new assignee must be an
 	 * editor or a manager of the task after the write, else
 	 * InvalidOperationError. `closed: true` sets `closedAt` to the write's time and keeps every other field, the due
-	 * date and the repeat included; `closed: false` clears it; a task already so is an InvalidOperationError.
+	 * date and the repeat included, but the tags of a group with `clearOnClose`: it takes them off, one the same patch
+	 * adds included; `closed: false` clears it; a task already so is an InvalidOperationError.
 	 * `recordRepeatDone` adds a done by the user to `repeatDones`, keyed by the event of this write, and takes `dueDate`
 	 * as the next due day; a closed task or one that does not repeat is an InvalidOperationError. The done is at the
 	 * write's time, or at `repeatDoneAt`, an earlier time; a later one is an InvalidOperationError.
@@ -624,7 +630,7 @@ export class Api {
 	/**
 	 * Save a new draft of the user under the user's next draft number. Any user may call. The fields left out take the defaults of `DraftFields`, so a
 	 * title alone is enough. InvalidOperationError as `createTask` for an unknown user, an assignee who is not an editor
-	 * or a manager, and a tag the tag list lacks.
+	 * or a manager, a tag the tag list lacks, and two tags of one group with `onePerTask`.
 	 */
 	createDraft(token: string, fields: DraftFields): Draft {
 		return this.core.services.draft.createDraft(this.ensureAuthenticated(token).username, fields);
@@ -723,7 +729,8 @@ export class Api {
 
 	/**
 	 * A new draft of the user, who is its assignee when `fields` names none; null is nobody. InvalidOperationError as
-	 * `createTask` for an unknown user, an assignee who is not an editor or a manager, and a tag the tag list lacks.
+	 * `createTask` for an unknown user, an assignee who is not an editor or a manager, a tag the tag list lacks, and two
+	 * tags of one group with `onePerTask`.
 	 */
 	agentCreateDraft(agentToken: string, fields: AgentNewDraft): Draft {
 		const { username } = this.getAgentUser(agentToken);

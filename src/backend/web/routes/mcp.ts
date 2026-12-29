@@ -111,8 +111,8 @@ function createTools(api: Api): Tool[] {
 		tool(
 			"create_draft",
 			"Make a new draft of a task for the user and return it with its number. Without assignee the user is the assignee; null is " +
-				"nobody. An unknown user, an assignee who is not the user or a member with the role editor or manager, or a tag not " +
-				"in list_tags is an error.",
+				"nobody. An unknown user, an assignee who is not the user or a member with the role editor or manager, a tag not " +
+				"in list_tags, or two tags of a group that allows one per task is an error.",
 			AgentNewDraft,
 			(agentToken, fields) => api.agentCreateDraft(agentToken, fields),
 		),

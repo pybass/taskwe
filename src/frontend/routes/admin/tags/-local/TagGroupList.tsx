@@ -121,8 +121,20 @@ function TagRows({ names, empty, locked }: { names: string[]; empty: string; loc
 	);
 }
 
-/** The heading of a section: what it is, the number of its tags, and its buttons. */
-function Heading({ grip, mark, count, children }: { grip: ReactNode; mark: ReactNode; count: number; children: ReactNode }) {
+/** The heading of a section: what it is, the number of its tags, then the rules of a group, and its buttons. */
+function Heading({
+	grip,
+	mark,
+	count,
+	rules = [],
+	children,
+}: {
+	grip: ReactNode;
+	mark: ReactNode;
+	count: number;
+	rules?: string[];
+	children: ReactNode;
+}) {
 	return (
 		<div className="tag-group-list-heading">
 			{grip}
@@ -130,7 +142,7 @@ function Heading({ grip, mark, count, children }: { grip: ReactNode; mark: React
 				{mark}
 			</Text>
 			<Text span size="xs" c="dimmed">
-				{count === 1 ? "1 tag" : `${count} tags`}
+				{[count === 1 ? "1 tag" : `${count} tags`, ...rules].join(" · ")}
 			</Text>
 			<Group gap={4} ml="auto" wrap="nowrap">
 				{children}
@@ -157,6 +169,7 @@ function GroupSection({ group, names, locked }: { group: TagGroup; names: string
 				grip={<Grip ref={setActivatorNodeRef} listeners={listeners} />}
 				mark={<TagGroupMark name={group.name} />}
 				count={names.length}
+				rules={[...(group.onePerTask ? ["one per task"] : []), ...(group.clearOnClose ? ["cleared on close"] : [])]}
 			>
 				<NewTagButton groupName={group.name} />
 				<EditTagGroupButton group={group} />

@@ -16,7 +16,10 @@ import type { Core } from "../../core.ts";
 import { InvalidOperationError, NotFoundError } from "../../errors.ts";
 
 const COLUMNS = "name, group_name AS groupName, color, position, created_at AS createdAt";
-const GROUP_COLUMNS = "name, icon, position, created_at AS createdAt";
+const GROUP_COLUMNS = "name, icon, position, created_at AS createdAt, one_per_task AS onePerTask, clear_on_close AS clearOnClose";
+
+/** A boolean column, 0 or 1, as the boolean of the API. */
+const Flag = z.literal([0, 1]).transform((flag) => flag === 1);
 
 /**
  * Owner of the `tags` and `tag_groups` tables and of the names in `task_tags`: a rename of a tag rewrites them. Every write
@@ -35,7 +38,7 @@ export class TagService {
 	updateTagsCache(): void {
 		this.groups = sortByPosition(
 			z
-				.array(TagGroup.omit({ drawing: true }))
+				.array(TagGroup.omit({ drawing: true }).extend({ onePerTask: Flag, clearOnClose: Flag }))
 				.parse(this.core.db.query(`SELECT ${GROUP_COLUMNS} FROM tag_groups`).all())
 				.map((group) => ({ ...group, drawing: this.core.services.icon.getDrawing(group.icon) })),
 		);
@@ -52,6 +55,12 @@ export class TagService {
 		const tag = this.tags.find((tag) => tag.name === name);
 		if (tag === undefined) throw new NotFoundError(`No tag "${name}"`);
 		return tag;
+	}
+
+	/** The group of the tag named `name`, from the copies; undefined for a tag with no group and for a name the tag list lacks. */
+	findGroupOfTag(name: string): TagGroup | undefined {
+		const groupName = this.tags.find((tag) => tag.name === name)?.groupName;
+		return this.groups.find((group) => group.name === groupName);
 	}
 
 	/** Add a tag, last in its group. A name another tag has and an unknown group are an InvalidOperationError. */
@@ -178,8 +187,18 @@ export class TagService {
 		const now = new Date().toISOString();
 		this.core.db.transaction(() => {
 			this.core.db
-				.query("INSERT INTO tag_groups (name, icon, position, created_at) VALUES ($name, $icon, $position, $now)")
-				.run({ ...input, position: Math.max(0, ...this.groups.map((group) => group.position)) + 1, now });
+				.query(
+					`INSERT INTO tag_groups (name, icon, position, created_at, one_per_task, clear_on_close)
+					VALUES ($name, $icon, $position, $now, $onePerTask, $clearOnClose)`,
+				)
+				.run({
+					name: input.name,
+					icon: input.icon,
+					position: Math.max(0, ...this.groups.map((group) => group.position)) + 1,
+					now,
+					onePerTask: input.onePerTask ? 1 : 0,
+					clearOnClose: input.clearOnClose ? 1 : 0,
+				});
 			this.core.services.event.recordEvent({ kind: "tagGroup.created", taskId: null, actor, data: input, createdAt: now });
 		})();
 		this.updateTagsCache();
@@ -187,8 +206,9 @@ export class TagService {
 	}
 
 	/**
-	 * Change the given fields; the rest stay. The database applies a new name to the group's tags. A name another group has
-	 * and a new icon that is unknown are an InvalidOperationError. A patch that changes nothing writes nothing.
+	 * Change the given fields; the rest stay. The database applies a new name to the group's tags. A changed rule changes
+	 * no task. A name another group has and a new icon that is unknown are an InvalidOperationError. A patch that changes
+	 * nothing writes nothing.
 	 */
 	updateTagGroup(actor: string, name: string, patch: TagGroupPatch): TagGroup {
 		const group = this.getTagGroup(name);
@@ -199,11 +219,22 @@ export class TagService {
 		const data: Extract<AdminEvent, { kind: "tagGroup.updated" }>["data"] = { name: group.name };
 		if (next.name !== group.name) data.renamedTo = next.name;
 		if (next.icon !== group.icon) data.icon = { from: group.icon, to: next.icon };
+		if (next.onePerTask !== group.onePerTask) data.onePerTask = { from: group.onePerTask, to: next.onePerTask };
+		if (next.clearOnClose !== group.clearOnClose) data.clearOnClose = { from: group.clearOnClose, to: next.clearOnClose };
 		if (Object.keys(data).length === 1) return group;
 		this.core.db.transaction(() => {
 			this.core.db
-				.query("UPDATE tag_groups SET name = $next, icon = $icon WHERE name = $name")
-				.run({ next: next.name, icon: next.icon, name });
+				.query(
+					`UPDATE tag_groups SET name = $next, icon = $icon, one_per_task = $onePerTask, clear_on_close = $clearOnClose
+					WHERE name = $name`,
+				)
+				.run({
+					next: next.name,
+					icon: next.icon,
+					onePerTask: next.onePerTask ? 1 : 0,
+					clearOnClose: next.clearOnClose ? 1 : 0,
+					name,
+				});
 			this.core.services.event.recordEvent({
 				kind: "tagGroup.updated",
 				taskId: null,

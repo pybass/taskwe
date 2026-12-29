@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Group, Input, Modal, ScrollArea, Stack, Text, TextInput } from "@mantine/core";
+import { ActionIcon, Button, Checkbox, Group, Input, Modal, ScrollArea, Stack, Text, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useDebouncedValue } from "@mantine/hooks";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -92,6 +92,8 @@ function TagGroupForm({ group, pending, error, onSubmit }: Omit<Props, "opened" 
 		initialValues: {
 			name: group?.name ?? "",
 			icon: group?.icon ?? COMMON_ICONS.find((icon) => !groups.some((other) => other.icon === icon)) ?? "flame",
+			onePerTask: group?.onePerTask ?? false,
+			clearOnClose: group?.clearOnClose ?? false,
 		},
 		validate: zodResolver(NewTagGroup),
 	});
@@ -102,6 +104,18 @@ function TagGroupForm({ group, pending, error, onSubmit }: Omit<Props, "opened" 
 				<IconField
 					initial={{ name: form.getInitialValues().icon, drawing: group?.drawing ?? null }}
 					onChange={(icon) => form.setFieldValue("icon", icon)}
+				/>
+				<Checkbox
+					key={form.key("onePerTask")}
+					label="One tag per task"
+					description="A tag of the group added to a task takes the group's other tags off it."
+					{...form.getInputProps("onePerTask", { type: "checkbox" })}
+				/>
+				<Checkbox
+					key={form.key("clearOnClose")}
+					label="Clear on close"
+					description="Closing a task takes the group's tags off it."
+					{...form.getInputProps("clearOnClose", { type: "checkbox" })}
 				/>
 				<ErrorMessage error={error} />
 				<Group justify="flex-end">

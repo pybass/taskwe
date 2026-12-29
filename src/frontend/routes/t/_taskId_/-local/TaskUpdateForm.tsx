@@ -429,6 +429,7 @@ export function TaskUpdateForm({
 			<TagsField
 				key={form.key("tags")}
 				defaultOpened
+				onePerTask
 				names={[...new Set([...tagNames, ...task.tags])]}
 				{...form.getInputProps("tags")}
 			/>

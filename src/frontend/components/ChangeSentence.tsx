@@ -218,12 +218,14 @@ function describeAdmin(event: AdminEvent): Part[] {
 					node: (
 						<>
 							created the tag group <TagGroupMark name={event.data.name} />
+							{event.data.onePerTask && ", one tag per task"}
+							{event.data.clearOnClose && ", cleared on close"}
 						</>
 					),
 				},
 			];
 		case "tagGroup.updated": {
-			const { name, renamedTo, icon, position } = event.data;
+			const { name, renamedTo, icon, position, onePerTask, clearOnClose } = event.data;
 			const mark = <TagGroupMark name={renamedTo ?? name} />;
 			const parts: Part[] = [];
 			if (renamedTo !== undefined) {
@@ -251,6 +253,26 @@ function describeAdmin(event: AdminEvent): Part[] {
 					node: (
 						<>
 							moved the tag group {mark} from position {position.from} to {position.to}
+						</>
+					),
+				});
+			}
+			if (onePerTask !== undefined) {
+				parts.push({
+					key: "onePerTask",
+					node: (
+						<>
+							turned {onePerTask.to ? "on" : "off"} "one tag per task" for the tag group {mark}
+						</>
+					),
+				});
+			}
+			if (clearOnClose !== undefined) {
+				parts.push({
+					key: "clearOnClose",
+					node: (
+						<>
+							turned {clearOnClose.to ? "on" : "off"} "clear on close" for the tag group {mark}
 						</>
 					),
 				});
