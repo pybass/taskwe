@@ -118,13 +118,15 @@ list filtered by it.
 - Only an admin creates, renames, recolors, reorders, and deletes tags, on `/admin/tags`. A new database has none: the
   app creates no tag on its own.
 - A group holds tags of one kind, such as how soon to act or the areas of life. It has a name, an outline icon of Tabler
-  Icons, found by English words, and a position. It sets only the icon and the place of its tags, and no rule, such as
-  one tag of the group per task. A tag is in one group or in none. An admin makes the groups on `/admin/tags`, and only
-  the admin pages show their names. Renaming a group keeps its tags in it; deleting it leaves them with no group.
-- Every tag has a position in its group, any integer, typed by the admin. Tags sort by group, the groups by
-  position, then name, and within a group by position, then name. The tags with no group come last; a new tag without a
-  position goes last in its group. Every list of tags and the tags on a task follow this order, flat, with no group
-  headings.
+  Icons, found by English words, and a place among the groups. It sets only the icon and the place of its tags, and no
+  rule, such as one tag of the group per task. A tag is in one group or in none. An admin makes the groups on
+  `/admin/tags`, and only the admin pages show their names. Renaming a group keeps its tags in it; deleting it leaves them
+  with no group, after the tags that had none.
+- An admin sets the order by dragging on `/admin/tags`: the groups among themselves, and a tag within its group or into
+  another one. No form asks for a number. Tags sort by group, in the order of the groups, then by their order
+  in the group. The tags with no group come last; a new tag goes last in its group, and a new group after the others.
+  Every list of tags and the tags on a task follow this order, flat, with no group headings; only `/admin/tags` shows
+  the tags under their groups.
 - Renaming a tag renames it on every task and every user's draft that carries it, in the same write, under the tag's own
   event. Nothing else moves: no `updatedAt`, no task event.
 - There is no priority field. Tags such as `urgent` or `low`, in a group put first, do that.
@@ -140,9 +142,11 @@ succeeds.
 
 Everything is recorded but a short list: the sessions, the passwords (a change is recorded as a fact), the unread
 notifications, the push subscriptions and the server's key pair, the backup files (a restore is recorded), the
-search indexes, the chat, and the drafts with the last draft number of each user. A new kind of data is recorded unless
-added to the list. So every other row can be rebuilt from the events alone, in id order, the users without their
-passwords and last draft numbers, and with the usernames as they were before any rename by a script. The rows stay the
+search indexes, the chat, the drafts with the last draft number of each user, and the order of the tags and of their
+groups: a sorting is many drags, and the order changes no task. A tag dragged into another group is recorded, as a
+change of its group. A new kind of data is recorded unless added to the list. So every other row can be rebuilt from the
+events alone, in id order, the users without their passwords and last draft numbers, the tags and their groups without
+their order, and with the usernames as they were before any rename by a script. The rows stay the
 truth for every read; nothing replays the events. `Event` in `src/shared/event.ts` holds the list and the rule in full.
 
 A user changes a task only through two forms, each one write with one event and one notify list: the new task form,
@@ -329,7 +333,7 @@ days ("Sat 12"), else a day and a month ("10 Mar"), with the year when more than
 | `/t/new`         | A new task: the author is its manager and its assignee, and adds members there. The header's "New task" leads here from every page; the task list presets its tags. The form has Save draft beside Create; with `?draft={number}` it is filled from a draft, and has Delete draft.                                                                                                                                                                                                                              |
 | `/chat`          | The chat with the AI agent: the messages, oldest first, then the box for the next one.                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `/password`      | Change your own password.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `/admin/tags`    | The groups of tags and the tags, for an admin.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `/admin/tags`    | The tags by group, for an admin: each group with its tags under it, dragged into order.                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `/setup`         | The first admin of a database with no user; once a user exists, it leads to the login.                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `/admin/users`   | Users: add, set the admin flag, set a password.                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `/admin/events`  | The events of the tags and their groups, the users, and the restores, for an admin, newest first.                                                                                                                                                                                                                                                                                                                                                                                                               |

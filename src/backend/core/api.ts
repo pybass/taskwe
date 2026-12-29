@@ -26,7 +26,7 @@ import type { ActivityEntry, AdminEvent, TaskEvent } from "#shared/event.ts";
 import type { UnreadCount } from "#shared/notification.ts";
 import type { PushConfig, PushDevice } from "#shared/push.ts";
 import type { SearchPage, SearchQuery } from "#shared/search.ts";
-import type { Icon, NewTag, NewTagGroup, Tag, TagGroup, TagGroupPatch, TagPatch } from "#shared/tag.ts";
+import type { Icon, NewTag, NewTagGroup, Tag, TagGroup, TagGroupOrder, TagGroupPatch, TagOrder, TagPatch } from "#shared/tag.ts";
 import {
 	hasTaskRole,
 	type NewTask,
@@ -167,8 +167,8 @@ export class Api {
 	// --- Tags ---
 	// One list for every user. A task carries its tags as names and keeps them after a delete; the list gives them a
 	// color and a place, and a name the list does not have shows in grey. A rename follows on the tasks and the drafts, no `updatedAt`.
-	// A group gives its tags an icon and a place, `TagGroup` in tag.ts. Every write of a tag or a group records its event,
-	// `AdminEvent` in event.ts, and notifies nobody.
+	// A group gives its tags an icon and a place, `TagGroup` in tag.ts. Every write of a tag or a group but a change of
+	// order records its event, `AdminEvent` in event.ts, and notifies nobody.
 
 	/** Every tag, in the order of `sortTags`: by group, then position, then name. Any user may call: every tag name shows to every user. */
 	listTags(token: string): Tag[] {
@@ -177,8 +177,8 @@ export class Api {
 	}
 
 	/**
-	 * Add a tag. Admin only. A name another tag has and an unknown group are an InvalidOperationError. Without a position it
-	 * goes last in its group. Every task that carries the name shows this tag from now on, a name in grey included.
+	 * Add a tag, last in its group. Admin only. A name another tag has and an unknown group are an InvalidOperationError.
+	 * Every task that carries the name shows this tag from now on, a name in grey included.
 	 */
 	createTag(token: string, input: NewTag): Tag {
 		return this.core.services.tag.createTag(this.ensureAdmin(token).username, input);
@@ -188,10 +188,22 @@ export class Api {
 	 * Change the given fields of the tag named `name`, exact match; the rest stay. Admin only. An unknown name is a
 	 * NotFoundError; a name another tag has and an unknown group are an InvalidOperationError. A rename renames the tag on every task and
 	 * every user's draft that carries it, in the same write, under the tag's own event: the tasks get no event, and no
-	 * `updatedAt` moves. A patch that changes nothing succeeds and records no event.
+	 * `updatedAt` moves. A tag given another group goes last in it. A patch that changes nothing succeeds and records no
+	 * event.
 	 */
 	updateTag(token: string, name: string, patch: TagPatch): Tag {
 		return this.core.services.tag.updateTag(this.ensureAdmin(token).username, name, patch);
+	}
+
+	/**
+	 * Set the order of the tags of one group, or of the tags with no group, `TagOrder` in tag.ts, and give back every
+	 * tag in the new order. Admin only. The tags named come first in the group, in the order given, and the group's other
+	 * tags follow in their old order. A tag named that is in another group moves into this one, and only that move
+	 * records an event, the tag's `tag.updated`: the order records none. An unknown group, an unknown name, and a name
+	 * given twice are an InvalidOperationError.
+	 */
+	orderTags(token: string, order: TagOrder): Tag[] {
+		return this.core.services.tag.orderTags(this.ensureAdmin(token).username, order);
 	}
 
 	/**
@@ -210,8 +222,8 @@ export class Api {
 	}
 
 	/**
-	 * Add a group, with no tags in it: `updateTag` puts one in. Admin only. A name another group has and an icon the
-	 * library lacks are an InvalidOperationError. Without a position it goes last.
+	 * Add a group, after the others, with no tags in it: `updateTag` and `orderTags` put one in. Admin only. A name
+	 * another group has and an icon the library lacks are an InvalidOperationError.
 	 */
 	createTagGroup(token: string, input: NewTagGroup): TagGroup {
 		return this.core.services.tag.createTagGroup(this.ensureAdmin(token).username, input);
@@ -227,8 +239,18 @@ export class Api {
 	}
 
 	/**
+	 * Set the order of the groups, `TagGroupOrder` in tag.ts, and give back every group in the new order. Admin only.
+	 * The groups named come first, in the order given, and the others follow in their old order. Records no event. An
+	 * unknown name and a name given twice are an InvalidOperationError.
+	 */
+	orderTagGroups(token: string, order: TagGroupOrder): TagGroup[] {
+		this.ensureAdmin(token);
+		return this.core.services.tag.orderTagGroups(order);
+	}
+
+	/**
 	 * Delete the group named `name`, exact match. Admin only. An unknown name is a NotFoundError. Its tags stay, with no
-	 * group, and get no event of their own.
+	 * group, after the tags that had none, and get no event of their own.
 	 */
 	deleteTagGroup(token: string, name: string): void {
 		this.core.services.tag.deleteTagGroup(this.ensureAdmin(token).username, name);

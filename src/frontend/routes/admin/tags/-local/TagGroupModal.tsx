@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Group, Input, Modal, NumberInput, ScrollArea, Stack, Text, TextInput } from "@mantine/core";
+import { ActionIcon, Button, Group, Input, Modal, ScrollArea, Stack, Text, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useDebouncedValue } from "@mantine/hooks";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -86,13 +86,12 @@ function IconField({
 /** The fields of a group, mounted only while the modal is open, so every opening starts fresh. */
 function TagGroupForm({ group, pending, error, onSubmit }: Omit<Props, "opened" | "onClose">) {
 	const groups = api.cache.useTagGroups();
-	// A new group starts with a common icon no other group has, while there is one, and after the last position.
+	// A new group starts with a common icon no other group has, while there is one.
 	const form = useForm({
 		mode: "uncontrolled",
 		initialValues: {
 			name: group?.name ?? "",
 			icon: group?.icon ?? COMMON_ICONS.find((icon) => !groups.some((other) => other.icon === icon)) ?? "flame",
-			position: group?.position ?? Math.max(0, ...groups.map((other) => other.position)) + 1,
 		},
 		validate: zodResolver(NewTagGroup),
 	});
@@ -103,12 +102,6 @@ function TagGroupForm({ group, pending, error, onSubmit }: Omit<Props, "opened" 
 				<IconField
 					initial={{ name: form.getInitialValues().icon, drawing: group?.drawing ?? null }}
 					onChange={(icon) => form.setFieldValue("icon", icon)}
-				/>
-				<NumberInput
-					label="Position"
-					description="Smaller comes first; ties sort by name. Tags with no group come after every group."
-					allowDecimal={false}
-					{...form.getInputProps("position")}
 				/>
 				<ErrorMessage error={error} />
 				<Group justify="flex-end">

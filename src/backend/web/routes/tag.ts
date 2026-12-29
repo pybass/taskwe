@@ -1,4 +1,14 @@
-import { IconQuery, NewTag, NewTagGroup, TagGroupName, TagGroupPatch, TagName, TagPatch } from "#shared/tag.ts";
+import {
+	IconQuery,
+	NewTag,
+	NewTagGroup,
+	TagGroupName,
+	TagGroupOrder,
+	TagGroupPatch,
+	TagName,
+	TagOrder,
+	TagPatch,
+} from "#shared/tag.ts";
 import type { Api } from "../../core/api.ts";
 import { parseParam, readJson, readQuery, routes, withToken } from "../http.ts";
 
@@ -17,6 +27,13 @@ export function createTagRoutes(api: Api) {
 				api.deleteTag(token, parseParam(req.params.name, TagName, "tag name"));
 				return new Response(null, { status: 204 });
 			}),
+		},
+		// Not under `/api/tags/`: a tag may be named `order`.
+		"/api/tag-order": {
+			PUT: withToken(async (token, req) => Response.json(api.orderTags(token, await readJson(req, TagOrder)))),
+		},
+		"/api/tag-group-order": {
+			PUT: withToken(async (token, req) => Response.json(api.orderTagGroups(token, await readJson(req, TagGroupOrder)))),
 		},
 		"/api/icons": {
 			GET: withToken((token, req) => Response.json(api.searchIcons(token, readQuery(req, IconQuery).q))),

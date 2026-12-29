@@ -1,0 +1,45 @@
+/* The admin's list of tags by group: a section is a heading on a tinted band with the rows of its tags under it. */
+.tag-group-list-section + .tag-group-list-section {
+	border-top: 1px solid var(--mantine-color-gray-3); /* hairline */
+}
+.tag-group-list-heading {
+	display: flex;
+	align-items: center;
+	gap: var(--mantine-spacing-xs);
+	padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+	background: var(--mantine-color-gray-1);
+}
+.tag-group-list-row {
+	display: flex;
+	align-items: center;
+	gap: var(--mantine-spacing-xs);
+	/* The left side adds the width of a grip, the size of every ActionIcon, and the gap after it, so the grip of a tag
+	   stands under the icon of its group. */
+	padding: calc(var(--mantine-spacing-xs) / 2) var(--mantine-spacing-sm) calc(var(--mantine-spacing-xs) / 2)
+		calc(var(--mantine-spacing-sm) + 1.75rem * var(--mantine-scale) + var(--mantine-spacing-xs));
+	border-top: 1px solid var(--mantine-color-gray-2); /* hairline */
+}
+/* The line of a section with no tags, its text under the name of the group. */
+.tag-group-list-empty {
+	padding: var(--mantine-spacing-sm) var(--mantine-spacing-sm) var(--mantine-spacing-sm)
+		calc(var(--mantine-spacing-sm) + 1.75rem * var(--mantine-scale) + var(--mantine-spacing-xs));
+	border-top: 1px solid var(--mantine-color-gray-2); /* hairline */
+}
+/* A finger on the grip drags the row instead of scrolling the page. */
+.tag-group-list-grip {
+	cursor: grab;
+	touch-action: none;
+}
+/* The place a dragged row or section left: the copy under the pointer is the overlay. */
+.tag-group-list-row[data-dragging],
+.tag-group-list-section[data-dragging] {
+	opacity: 0.4;
+}
+/* The copy of a row or a heading that follows the pointer, laid out as the one it copies. */
+.tag-group-list-overlay {
+	border: 1px solid var(--mantine-color-gray-3); /* hairline */
+	border-radius: var(--mantine-radius-sm);
+	background: var(--mantine-color-white);
+	box-shadow: var(--mantine-shadow-md);
+	cursor: grabbing;
+}

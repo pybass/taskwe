@@ -1,10 +1,20 @@
 import { useMutation } from "@tanstack/react-query";
+import { z } from "zod";
 import { Backup, type BackupRename, type BackupUpload } from "#shared/backup.ts";
 import { Chat, type NewChatMessage } from "#shared/chat.ts";
 import { Draft, type DraftFields } from "#shared/draft.ts";
 import type { MarkTaskRead } from "#shared/notification.ts";
 import type { PushDevice } from "#shared/push.ts";
-import { type NewTag, type NewTagGroup, Tag, TagGroup, type TagGroupPatch, type TagPatch } from "#shared/tag.ts";
+import {
+	type NewTag,
+	type NewTagGroup,
+	Tag,
+	TagGroup,
+	type TagGroupOrder,
+	type TagGroupPatch,
+	type TagOrder,
+	type TagPatch,
+} from "#shared/tag.ts";
 import { type NewTask, Task, type TaskPatch } from "#shared/task.ts";
 import { type Credentials, type NewUser, type PasswordChange, type PasswordSet, type Setup, User } from "#shared/user.ts";
 import { subscribeToPush, unsubscribeFromPush } from "../utils/push.ts";
@@ -70,7 +80,7 @@ export function useCreateUser() {
 }
 
 // Tag writes are admin only. A write changes what the tasks show and a rename their names, so every tag write
-// invalidates the tags and the tasks; a rename reaches the drafts too.
+// but a change of order invalidates the tags and the tasks; a rename reaches the drafts too.
 
 /** Adds a tag to the list; a name another tag has is refused. */
 export function useCreateTag() {
@@ -82,7 +92,7 @@ export function useCreateTag() {
 
 // A tag name may hold spaces and `/`, so a path carries it encoded.
 
-/** Renames, recolors, or moves, in its group or to another one, the tag `name`; a new name is renamed on every task and draft that carries the old one. */
+/** Renames, recolors, or moves to another group the tag `name`; a new name is renamed on every task and draft that carries the old one. */
 export function useUpdateTag(name: string) {
 	return useMutation({
 		mutationFn: async (patch: TagPatch): Promise<Tag> =>
@@ -104,6 +114,17 @@ export function useDeleteTag() {
 	});
 }
 
+/**
+ * Puts the tags named first in a group, in the order given, a tag of another group moving into it. No task changes: a
+ * page orders the tags of a task by the tag list.
+ */
+export function useOrderTags() {
+	return useMutation({
+		mutationFn: async (order: TagOrder): Promise<Tag[]> => z.array(Tag).parse(await httpClient.put("/api/tag-order", order)),
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["tags"] }),
+	});
+}
+
 /** After a write of a group, admin only: the groups, and the tags, whose groups and order it changes. No task names a group. */
 function invalidateTagGroupQueries(): Promise<unknown> {
 	return Promise.all([
@@ -120,7 +141,16 @@ export function useCreateTagGroup() {
 	});
 }
 
-/** Renames or moves the group `name`, or gives it another icon; its tags stay in it. */
+/** Puts the groups named first, in the order given. */
+export function useOrderTagGroups() {
+	return useMutation({
+		mutationFn: async (order: TagGroupOrder): Promise<TagGroup[]> =>
+			z.array(TagGroup).parse(await httpClient.put("/api/tag-group-order", order)),
+		onSuccess: () => invalidateTagGroupQueries(),
+	});
+}
+
+/** Renames the group `name`, or gives it another icon; its tags stay in it. */
 export function useUpdateTagGroup(name: string) {
 	return useMutation({
 		mutationFn: async (patch: TagGroupPatch): Promise<TagGroup> =>

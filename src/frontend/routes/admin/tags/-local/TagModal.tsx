@@ -1,4 +1,4 @@
-import { Button, ColorInput, Group, Modal, NumberInput, Select, Stack, TextInput } from "@mantine/core";
+import { Button, ColorInput, Group, Modal, Select, Stack, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { NewTag, type Tag } from "#shared/tag.ts";
 import { api } from "@/api/index.ts";
@@ -29,6 +29,8 @@ const PALETTE = [
 type Props = {
 	/** The tag to edit; none for a new one. */
 	tag?: Tag;
+	/** The group a new tag starts in, null for none. */
+	groupName?: string | null;
 	opened: boolean;
 	onClose: () => void;
 	pending: boolean;
@@ -37,23 +39,20 @@ type Props = {
 };
 
 /** The form's values as the API takes them: an empty color field is no color. */
-function toNewTag(values: { name: string; groupName: string | null; color: string; position: number }): NewTag {
+function toNewTag(values: { name: string; groupName: string | null; color: string }): NewTag {
 	return { ...values, color: values.color === "" ? null : values.color };
 }
 
 /** The fields of a tag, mounted only while the modal is open, so every opening starts fresh. */
-function TagForm({ tag, pending, error, onSubmit }: Omit<Props, "opened" | "onClose">) {
-	const tags = api.cache.useTags();
+function TagForm({ tag, groupName, pending, error, onSubmit }: Omit<Props, "opened" | "onClose">) {
 	const groups = api.cache.useTagGroups();
-	// A new tag starts without a group, for the admin to pick, without a color, since most tags need none, and after the
-	// last position of the list.
+	// A new tag starts in the group of the section it was added in, and without a color, since most tags need none.
 	const form = useForm({
 		mode: "uncontrolled",
 		initialValues: {
 			name: tag?.name ?? "",
-			groupName: tag?.groupName ?? null,
+			groupName: tag === undefined ? (groupName ?? null) : tag.groupName,
 			color: tag?.color ?? "",
-			position: tag?.position ?? Math.max(0, ...tags.map((other) => other.position)) + 1,
 		},
 		validate: (values) => zodResolver(NewTag)(toNewTag(values)),
 		transformValues: toNewTag,
@@ -65,7 +64,7 @@ function TagForm({ tag, pending, error, onSubmit }: Omit<Props, "opened" | "onCl
 				<TextInput label="Name" autoComplete="off" data-autofocus {...form.getInputProps("name")} />
 				<Select
 					label="Group"
-					description="Gives the tag its icon and its place in the lists."
+					description={`Gives the tag its icon and its place in the lists.${tag === undefined ? "" : " In another group the tag goes last."}`}
 					placeholder="No group"
 					data={groups.map((group) => group.name)}
 					renderOption={({ option }) => <TagGroupMark name={option.value} />}
@@ -82,12 +81,6 @@ function TagForm({ tag, pending, error, onSubmit }: Omit<Props, "opened" | "onCl
 					swatches={PALETTE}
 					{...colorProps}
 					onChange={(value: string) => colorProps.onChange(value.toLowerCase())}
-				/>
-				<NumberInput
-					label="Position"
-					description="Within the group: smaller comes first; ties sort by name."
-					allowDecimal={false}
-					{...form.getInputProps("position")}
 				/>
 				<ErrorMessage error={error} />
 				<Group justify="flex-end">

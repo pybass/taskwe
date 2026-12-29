@@ -101,15 +101,20 @@ export type TaskEvent = z.infer<typeof TaskEvent>;
  * when each user changed their password; such an event notifies nobody.
  */
 export const AdminEvent = z.discriminatedUnion("kind", [
+	// `position` in an event of a tag or a group: only in one written while an admin typed the positions. The order
+	// writes no event now.
 	// `Api.createTag`.
 	// The group is null in an event written before there were groups.
 	adminEvent(
 		"tag.created",
-		Tag.pick({ name: true, color: true, position: true }).extend({ groupName: Tag.shape.groupName.default(null) }),
+		Tag.pick({ name: true, color: true }).extend({
+			groupName: Tag.shape.groupName.default(null),
+			position: Tag.shape.position.optional(),
+		}),
 	),
-	// `Api.updateTag`: `name` is the name before the write, then the fields that differ, at least one. A rename also
-	// renames the tag on every task and draft that carries it, under this event alone: the tasks get no event and keep
-	// their `updatedAt`.
+	// `Api.updateTag`, and `Api.orderTags` for a tag it moves into another group: `name` is the name before the write,
+	// then the fields that differ, at least one. A rename also renames the tag on every task and draft that carries it,
+	// under this event alone: the tasks get no event and keep their `updatedAt`.
 	adminEvent(
 		"tag.updated",
 		z.object({
@@ -124,7 +129,10 @@ export const AdminEvent = z.discriminatedUnion("kind", [
 	adminEvent("tag.deleted", z.object({ name: TagName })),
 	// The icon in the events of a group is its name alone, which the library may have dropped since.
 	// `Api.createTagGroup`.
-	adminEvent("tagGroup.created", TagGroup.pick({ name: true, icon: true, position: true })),
+	adminEvent(
+		"tagGroup.created",
+		TagGroup.pick({ name: true, icon: true }).extend({ position: TagGroup.shape.position.optional() }),
+	),
 	// `Api.updateTagGroup`: `name` is the name before the write, then the fields that differ, at least one. A rename also
 	// renames the group in its tags, under this event alone.
 	adminEvent(
@@ -158,9 +166,11 @@ export type AdminEvent = z.infer<typeof AdminEvent>;
  *   change; the unread notifications and their clearing; Web Push, the devices' subscriptions and the server's key
  *   pair; the backup files, made, uploaded, renamed, deleted, or downloaded, a restore apart; the search indexes,
  *   which the database derives from the rows; and the chat messages and the drafts, chat.ts and draft.ts, with the last
- *   draft number given to a user. A new kind of data is in the events unless added to this list.
+ *   draft number given to a user; and the order of the tags in a group and of the groups, which an admin sets by
+ *   dragging, many moves for one sorting. A new kind of data is in the events unless added to this list.
  * - So every other row can be rebuilt from the events alone: start from an empty database and apply each event in id
- *   order as its kind's shape says, the users without their passwords and their last draft number. A username rename, which only a script does,
+ *   order as its kind's shape says, the users without their passwords and their last draft number, the tags and their groups
+ *   without their order. A username rename, which only a script does,
  *   rewrites the rows and not the events, so a rebuild gives the usernames as they were before it. The author and the creation time of a task, a
  *   comment, a tag, a group of tags, or a user are the actor and the time of the event that made it; a tag rename renames the name on
  *   the tasks too. The rows stay the truth for every read; nothing replays the events.

@@ -7,7 +7,9 @@ import {
 	sortTags,
 	Tag,
 	TagGroup,
+	type TagGroupOrder,
 	type TagGroupPatch,
+	type TagOrder,
 	type TagPatch,
 } from "#shared/tag.ts";
 import type { Core } from "../../core.ts";
@@ -18,7 +20,8 @@ const GROUP_COLUMNS = "name, icon, position, created_at AS createdAt";
 
 /**
  * Owner of the `tags` and `tag_groups` tables and of the names in `task_tags`: a rename of a tag rewrites them. Every write
- * records its event, by the actor given. Reads come from copies of the two tables; see `updateTagsCache`.
+ * but a change of order records its event, by the actor given. Reads come from copies of the two tables; see
+ * `updateTagsCache`.
  */
 export class TagService {
 	/** Every tag, in the order of `sortTags`. */
@@ -51,19 +54,18 @@ export class TagService {
 		return tag;
 	}
 
-	/** Add a tag. A name another tag has and an unknown group are an InvalidOperationError. Without a position it goes last. */
+	/** Add a tag, last in its group. A name another tag has and an unknown group are an InvalidOperationError. */
 	createTag(actor: string, input: NewTag): Tag {
 		this.assertNameFree(input.name);
 		this.assertGroupKnown(input.groupName);
 		const now = new Date().toISOString();
-		const tag = { ...input, position: input.position ?? Math.max(0, ...this.tags.map((tag) => tag.position)) + 1 };
 		this.core.db.transaction(() => {
 			this.core.db
 				.query(
 					"INSERT INTO tags (name, group_name, color, position, created_at) VALUES ($name, $groupName, $color, $position, $now)",
 				)
-				.run({ ...tag, now });
-			this.core.services.event.recordEvent({ kind: "tag.created", taskId: null, actor, data: tag, createdAt: now });
+				.run({ ...input, position: this.lastPosition(input.groupName) + 1, now });
+			this.core.services.event.recordEvent({ kind: "tag.created", taskId: null, actor, data: input, createdAt: now });
 		})();
 		this.updateTagsCache();
 		return this.getTag(input.name);
@@ -71,19 +73,19 @@ export class TagService {
 
 	/**
 	 * Change the given fields; the rest stay. A new name is renamed on every task and draft that carries the old one, in the
-	 * same transaction, under the tag's event; their `updatedAt` stays. A name another tag has and an
-	 * unknown group are an InvalidOperationError. A patch that changes nothing writes nothing.
+	 * same transaction, under the tag's event; their `updatedAt` stays. A tag given another group goes last in it. A name
+	 * another tag has and an unknown group are an InvalidOperationError. A patch that changes nothing writes nothing.
 	 */
 	updateTag(actor: string, name: string, patch: TagPatch): Tag {
 		const tag = this.getTag(name);
 		const next = { ...tag, ...patch };
+		if (next.groupName !== tag.groupName) next.position = this.lastPosition(next.groupName) + 1;
 		if (next.name !== tag.name) this.assertNameFree(next.name);
 		this.assertGroupKnown(next.groupName);
 		const data: Extract<AdminEvent, { kind: "tag.updated" }>["data"] = { name: tag.name };
 		if (next.name !== tag.name) data.renamedTo = next.name;
 		if (next.groupName !== tag.groupName) data.groupName = { from: tag.groupName, to: next.groupName };
 		if (next.color !== tag.color) data.color = { from: tag.color, to: next.color };
-		if (next.position !== tag.position) data.position = { from: tag.position, to: next.position };
 		if (Object.keys(data).length === 1) return tag;
 		this.core.db.transaction(() => {
 			this.core.db
@@ -106,6 +108,39 @@ export class TagService {
 		})();
 		this.updateTagsCache();
 		return this.getTag(next.name);
+	}
+
+	/**
+	 * Put the tags named first in the group, in the order given, a tag of another group moving into it; the group's other
+	 * tags follow in their order. Each tag that changes its group gets its `tag.updated` event; the order writes none.
+	 * An unknown group, an unknown name, and a name given twice are an InvalidOperationError.
+	 */
+	orderTags(actor: string, { groupName, names }: TagOrder): Tag[] {
+		this.assertGroupKnown(groupName);
+		this.assertNamesOnce(names);
+		const named = names.map((name) => {
+			const tag = this.tags.find((tag) => tag.name === name);
+			if (tag === undefined) throw new InvalidOperationError(`No tag "${name}"`);
+			return tag;
+		});
+		const now = new Date().toISOString();
+		this.core.db.transaction(() => {
+			const update = this.core.db.query("UPDATE tags SET group_name = $groupName, position = $position WHERE name = $name");
+			const rest = this.tags.filter((tag) => tag.groupName === groupName && !names.includes(tag.name));
+			for (const [index, tag] of [...named, ...rest].entries()) {
+				update.run({ groupName, position: index + 1, name: tag.name });
+				if (tag.groupName === groupName) continue;
+				this.core.services.event.recordEvent({
+					kind: "tag.updated",
+					taskId: null,
+					actor,
+					data: { name: tag.name, groupName: { from: tag.groupName, to: groupName } },
+					createdAt: now,
+				});
+			}
+		})();
+		this.updateTagsCache();
+		return this.tags;
 	}
 
 	/** Delete the tag; the tasks keep its name, shown in grey from now on. */
@@ -136,17 +171,16 @@ export class TagService {
 		return group;
 	}
 
-	/** Add a group. A name another group has and an unknown icon are an InvalidOperationError. Without a position it goes last. */
+	/** Add a group, after the others. A name another group has and an unknown icon are an InvalidOperationError. */
 	createTagGroup(actor: string, input: NewTagGroup): TagGroup {
 		this.assertGroupNameFree(input.name);
 		this.assertIconKnown(input.icon);
 		const now = new Date().toISOString();
-		const group = { ...input, position: input.position ?? Math.max(0, ...this.groups.map((group) => group.position)) + 1 };
 		this.core.db.transaction(() => {
 			this.core.db
 				.query("INSERT INTO tag_groups (name, icon, position, created_at) VALUES ($name, $icon, $position, $now)")
-				.run({ ...group, now });
-			this.core.services.event.recordEvent({ kind: "tagGroup.created", taskId: null, actor, data: group, createdAt: now });
+				.run({ ...input, position: Math.max(0, ...this.groups.map((group) => group.position)) + 1, now });
+			this.core.services.event.recordEvent({ kind: "tagGroup.created", taskId: null, actor, data: input, createdAt: now });
 		})();
 		this.updateTagsCache();
 		return this.getTagGroup(input.name);
@@ -165,12 +199,11 @@ export class TagService {
 		const data: Extract<AdminEvent, { kind: "tagGroup.updated" }>["data"] = { name: group.name };
 		if (next.name !== group.name) data.renamedTo = next.name;
 		if (next.icon !== group.icon) data.icon = { from: group.icon, to: next.icon };
-		if (next.position !== group.position) data.position = { from: group.position, to: next.position };
 		if (Object.keys(data).length === 1) return group;
 		this.core.db.transaction(() => {
 			this.core.db
-				.query("UPDATE tag_groups SET name = $next, icon = $icon, position = $position WHERE name = $name")
-				.run({ next: next.name, icon: next.icon, position: next.position, name });
+				.query("UPDATE tag_groups SET name = $next, icon = $icon WHERE name = $name")
+				.run({ next: next.name, icon: next.icon, name });
 			this.core.services.event.recordEvent({
 				kind: "tagGroup.updated",
 				taskId: null,
@@ -183,10 +216,33 @@ export class TagService {
 		return this.getTagGroup(next.name);
 	}
 
-	/** Delete the group; the database leaves its tags with no group. */
+	/**
+	 * Put the groups named first, in the order given; the other groups follow in their order. Writes no event. An unknown
+	 * name and a name given twice are an InvalidOperationError.
+	 */
+	orderTagGroups({ names }: TagGroupOrder): TagGroup[] {
+		this.assertNamesOnce(names);
+		for (const name of names) {
+			if (!this.groups.some((group) => group.name === name)) throw new InvalidOperationError(`No tag group "${name}"`);
+		}
+		this.core.db.transaction(() => {
+			const update = this.core.db.query("UPDATE tag_groups SET position = $position WHERE name = $name");
+			const rest = this.groups.map((group) => group.name).filter((name) => !names.includes(name));
+			for (const [index, name] of [...names, ...rest].entries()) update.run({ position: index + 1, name });
+		})();
+		this.updateTagsCache();
+		return this.groups;
+	}
+
+	/** Delete the group; its tags go after the tags with no group, in their order, and the database clears their group. */
 	deleteTagGroup(actor: string, name: string): void {
 		this.getTagGroup(name);
 		this.core.db.transaction(() => {
+			const update = this.core.db.query("UPDATE tags SET position = $position WHERE name = $name");
+			const last = this.lastPosition(null);
+			for (const [index, tag] of this.tags.filter((tag) => tag.groupName === name).entries()) {
+				update.run({ position: last + index + 1, name: tag.name });
+			}
 			this.core.db.query("DELETE FROM tag_groups WHERE name = $name").run({ name });
 			this.core.services.event.recordEvent({
 				kind: "tagGroup.deleted",
@@ -197,6 +253,16 @@ export class TagService {
 			});
 		})();
 		this.updateTagsCache();
+	}
+
+	/** The highest position among the tags of the group, or of those with no group; 0 when it has none. */
+	private lastPosition(groupName: string | null): number {
+		return Math.max(0, ...this.tags.filter((tag) => tag.groupName === groupName).map((tag) => tag.position));
+	}
+
+	/** An order names each tag or group once. */
+	private assertNamesOnce(names: string[]): void {
+		if (new Set(names).size !== names.length) throw new InvalidOperationError("A name is given twice");
 	}
 
 	/** A tag's name is unique among the tags, exact match. */
