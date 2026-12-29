@@ -12,6 +12,8 @@ type Props = {
 	placeholder?: string;
 	/** Adds a button that unticks every tag at once. */
 	clearable?: boolean;
+	/** Opens the picker as the field appears, for a field the user has just asked for. */
+	defaultOpened?: boolean;
 } & GetInputPropsReturnType;
 
 /**
@@ -19,10 +21,18 @@ type Props = {
  * `value`, or spread `form.getInputProps(field)` from an uncontrolled form on it: the field then holds the names, and
  * the form hears every change.
  */
-export function TagsField({ names, placeholder = "No tags", clearable = false, value, defaultValue, onChange }: Props) {
+export function TagsField({
+	names,
+	placeholder = "No tags",
+	clearable = false,
+	defaultOpened = false,
+	value,
+	defaultValue,
+	onChange,
+}: Props) {
 	const [tags, setTags] = useUncontrolled<string[]>({ value, defaultValue, finalValue: [], onChange });
 	return (
-		<Popover position="bottom-start" width={260} shadow="md" trapFocus>
+		<Popover position="bottom-start" shadow="md" trapFocus defaultOpened={defaultOpened}>
 			<Popover.Target>
 				<Input
 					component="button"

@@ -1,0 +1,67 @@
+/* The picker sets its own width, so the popover around it needs none: room for a few chips beside a group's name, and
+   never wider than a phone's screen less the popover's padding and its margin. */
+.tag-checklist {
+	width: min(30rem, calc(100vw - 4 * var(--mantine-spacing-md)));
+}
+/* A row per group: its name, then its tags. The first column is as wide as the longest name, up to a limit past which a
+   name wraps. */
+.tag-checklist-rows {
+	--tag-checklist-line: calc(var(--mantine-font-size-sm) * 1.9);
+	display: grid;
+	grid-template-columns: fit-content(8rem) minmax(0, 1fr);
+	gap: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+}
+/* As tall as a chip and at the top of its row, so the name stands on the first line of the chips. */
+.tag-checklist-label {
+	display: flex;
+	align-self: start;
+	align-items: center;
+	gap: 0.3em;
+	min-height: var(--tag-checklist-line);
+	color: var(--mantine-color-dimmed);
+	font-size: var(--mantine-font-size-xs);
+	overflow-wrap: anywhere;
+}
+.tag-checklist-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+.tag-checklist-chip {
+	display: inline-flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	height: var(--tag-checklist-line);
+	padding: 0 0.7em;
+	border: 0;
+	border-radius: 99px;
+	background: none;
+	font-size: var(--mantine-font-size-sm);
+	white-space: nowrap;
+	cursor: pointer;
+}
+/* Inside the chip: the scrolled list would cut a ring around it. */
+.tag-checklist-chip:focus-visible {
+	outline: 2px solid var(--mantine-primary-color-filled);
+	outline-offset: -2px;
+}
+/* The name again in bold, with no height: a chip is always as wide as when picked, so picking one moves no other. */
+.tag-checklist-chip::after {
+	content: attr(data-name);
+	height: 0;
+	overflow: hidden;
+	visibility: hidden;
+	font-weight: 600;
+}
+.tag-checklist-chip:hover {
+	background: var(--mantine-color-gray-2);
+}
+.tag-checklist-chip[data-selected] {
+	background: var(--mantine-color-pine-1);
+	font-weight: 600;
+}
+/* The match Enter picks. */
+.tag-checklist-chip[data-first] {
+	box-shadow: inset 0 0 0 2px var(--mantine-primary-color-filled);
+}

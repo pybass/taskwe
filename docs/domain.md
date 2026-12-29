@@ -120,13 +120,13 @@ list filtered by it.
 - A group holds tags of one kind, such as how soon to act or the areas of life. It has a name, an outline icon of Tabler
   Icons, found by English words, and a place among the groups. It sets only the icon and the place of its tags, and no
   rule, such as one tag of the group per task. A tag is in one group or in none. An admin makes the groups on
-  `/admin/tags`, and only the admin pages show their names. Renaming a group keeps its tags in it; deleting it leaves them
-  with no group, after the tags that had none.
+  `/admin/tags`. Their names show there and in the window that picks tags. Renaming a group keeps its tags in it;
+  deleting it leaves them with no group, after the tags that had none.
 - An admin sets the order by dragging on `/admin/tags`: the groups among themselves, and a tag within its group or into
   another one. No form asks for a number. Tags sort by group, in the order of the groups, then by their order
   in the group. The tags with no group come last; a new tag goes last in its group, and a new group after the others.
-  Every list of tags and the tags on a task follow this order, flat, with no group headings; only `/admin/tags` shows
-  the tags under their groups.
+  Every list of tags and the tags on a task follow this order, flat, with no group headings. Two places show the tags
+  under their groups: `/admin/tags`, and the window that picks tags in the task forms and the search.
 - Renaming a tag renames it on every task and every user's draft that carries it, in the same write, under the tag's own
   event. Nothing else moves: no `updatedAt`, no task event.
 - There is no priority field. Tags such as `urgent` or `low`, in a group put first, do that.

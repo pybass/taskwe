@@ -424,8 +424,14 @@ export function TaskUpdateForm({
 			/>
 		),
 		tags: (
-			// The tag list plus the names the task carries in grey, so those can be kept or removed, not added.
-			<TagsField key={form.key("tags")} names={[...new Set([...tagNames, ...task.tags])]} {...form.getInputProps("tags")} />
+			// The tag list plus the names the task carries in grey, so those can be kept or removed, not added. The row is
+			// there only after its pick in the menu, so the picker opens with it.
+			<TagsField
+				key={form.key("tags")}
+				defaultOpened
+				names={[...new Set([...tagNames, ...task.tags])]}
+				{...form.getInputProps("tags")}
+			/>
 		),
 		members: <TaskMembersEditor value={members} onChange={changeMembers} />,
 		checklist: (

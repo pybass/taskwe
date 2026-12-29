@@ -80,9 +80,9 @@ export const COMMON_ICONS: readonly string[] = [
 /**
  * A group of tags of one kind, such as how soon to act or the areas of life. It sets only how its tags look: their
  * icon and their place in every list. It sets no rule, such as one tag of the group per task. One list for every user,
- * and every user may read it, but the pages show the name of a group only to an admin. Only an admin creates, changes,
- * and deletes groups. A new database has none. Every write of a group but a change of their order records an event,
- * see `AdminEvent`.
+ * and every user may read it: the window that picks tags shows them under the names of their groups. Only an admin
+ * creates, changes, and deletes groups. A new database has none. Every write of a group but a change of their order
+ * records an event, see `AdminEvent`.
  * - A rename keeps the tags in the group. A delete leaves them with no group. Either way they get no event of their own.
  */
 export const TagGroup = z.object({

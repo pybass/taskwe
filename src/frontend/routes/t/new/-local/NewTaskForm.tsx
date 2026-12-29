@@ -275,7 +275,7 @@ export function NewTaskForm({ initialTags, draft, pending, savingDraft, error, o
 				</Popover>
 
 				{tagList.length > 0 && (
-					<Popover position="bottom-start" width={260} shadow="md" trapFocus>
+					<Popover position="bottom-start" shadow="md" trapFocus>
 						<Popover.Target>
 							<PropertyChip empty={tags.length === 0} leftSection={tags.length === 0 ? <IconTag size={16} /> : undefined}>
 								{tags.length === 0 ? "Tags" : <TagMarks tags={tags} />}
