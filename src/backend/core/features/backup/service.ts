@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { type Backup, type BackupInfo, BackupName } from "#shared/models/backup.ts";
+import { type Backup, BackupFileName, type BackupInfo } from "#shared/models/backup.ts";
 import type { Core } from "../../core.ts";
 import { readSchemaVersion } from "../../db/db.ts";
 import { SCHEMA_VERSION } from "../../db/migrations.ts";
@@ -72,21 +72,22 @@ export class BackupService {
 
 	/**
 	 * Every backup file, newest last event first, then by name; files with no info last. A file in the folder whose name
-	 * is not a `BackupName` is left out.
+	 * is not a `BackupFileName` is left out.
 	 */
 	listBackups(): Backup[] {
 		const dir = this.backupsDir();
 		mkdirSync(dir, { recursive: true });
 		return readdirSync(dir)
-			.filter((name) => BackupName.safeParse(name).success)
+			.filter((name) => BackupFileName.safeParse(name).success)
 			.map((name) => readBackup(join(dir, name), name))
 			.sort((a, b) => (b.info?.lastEventAt ?? "").localeCompare(a.info?.lastEventAt ?? "") || a.name.localeCompare(b.name));
 	}
 
-	/** The path of the backup file `name`. `not_found` for a name that is not a `BackupName` or a file that is gone. */
+	/** The path of the backup file `name`. `not_found` for a name that is not a `BackupFileName` or a file that is gone. */
 	getBackupPath(name: string): string {
 		const path = join(this.backupsDir(), name);
-		if (!BackupName.safeParse(name).success || !existsSync(path)) throw new AppError("not_found", `Backup "${name}" not found`);
+		if (!BackupFileName.safeParse(name).success || !existsSync(path))
+			throw new AppError("not_found", `Backup "${name}" not found`);
 		return path;
 	}
 

@@ -1,7 +1,7 @@
 // Reference file: the chat of a user with their AI agent, which aiwe runs, and what a client sends to it.
 
 import { z } from "zod";
-import { Day, Id, Timestamp } from "#shared/base.ts";
+import { Day, Id, stored, Timestamp } from "#shared/base.ts";
 
 /**
  * Where the answer to a message is. `writing`: the agent works on it, 5 minutes at most. `done`: `answer` holds it.
@@ -17,7 +17,7 @@ export const ChatText = z.string().trim().min(1).max(4000);
 /** One message of the user and the answer of the agent to it. */
 export const ChatMessage = z.object({
 	id: Id, // the order of the chat
-	text: ChatText,
+	text: stored(ChatText),
 	createdAt: Timestamp,
 	status: AnswerStatus,
 	answer: z.string().nullable(), // markdown; set exactly when `done`

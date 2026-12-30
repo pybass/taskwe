@@ -1,7 +1,7 @@
 // Reference file: a comment on a task.
 
 import { z } from "zod";
-import { Id, Timestamp } from "#shared/base.ts";
+import { Id, stored, Timestamp } from "#shared/base.ts";
 import { Username } from "#shared/models/user.ts";
 
 /** The text of a comment: markdown, same rule as a task body in task.ts, but never empty. */
@@ -24,9 +24,9 @@ export const CommentNumber = z.int().min(1);
  */
 export const Comment = z.object({
 	taskId: Id,
-	number: CommentNumber,
-	author: Username, // never changes
-	body: CommentBody,
+	number: stored(CommentNumber),
+	author: stored(Username), // never changes
+	body: stored(CommentBody),
 	createdAt: Timestamp, // the task's `updatedAt` becomes this on add
 });
 export type Comment = z.infer<typeof Comment>;

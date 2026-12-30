@@ -1,8 +1,8 @@
 // Reference file: a draft of a new task, which its author or the agent of the chat writes and the author turns into a task.
 
 import { z } from "zod";
-import { Timestamp } from "#shared/base.ts";
-import { DraftNumber, NewTask } from "#shared/models/task.ts";
+import { stored, Timestamp } from "#shared/base.ts";
+import { ChecklistItemText, DraftNumber, NewTask, Task } from "#shared/models/task.ts";
 import { Username } from "#shared/models/user.ts";
 
 /**
@@ -21,9 +21,18 @@ export type DraftFields = z.infer<typeof DraftFields>;
  * for the author; each changes and deletes a draft the other made. It does not keep who is ticked for a notification.
  * Kept apart from the chat messages, so a draft stays when old messages go. Writes no event.
  */
-export const Draft = DraftFields.extend({
-	number: DraftNumber,
-	author: Username,
+export const Draft = Task.pick({
+	title: true,
+	body: true,
+	dueDate: true,
+	assignee: true,
+	members: true,
+	tags: true,
+	repeatDays: true,
+}).extend({
+	checklist: z.array(stored(ChecklistItemText)), // the items in order, all unchecked
+	number: stored(DraftNumber),
+	author: stored(Username),
 	createdAt: Timestamp, // never changes; a form sends it back to say which draft it opened, since a number comes back
 	updatedAt: Timestamp, // the last write, a tag rename apart; a form sends it back to say which version it read
 });

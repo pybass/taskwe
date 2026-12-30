@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { TagName } from "#shared/models/tag.ts";
 import { ChecklistItem, RepeatDone, Task, TaskMember } from "#shared/models/task.ts";
 import { jsonText } from "../../db/json.ts";
 
@@ -41,7 +40,7 @@ export const TASK_COLUMNS = `id, title, body, closed_at AS closedAt, due_date AS
 /** A row of `TASK_COLUMNS`; `members`, `tags`, `repeatDones`, and `checklist` are JSON text. */
 export const TaskRow = Task.extend({
 	members: jsonText.pipe(z.array(TaskMember)),
-	tags: jsonText.pipe(z.array(TagName)),
+	tags: jsonText.pipe(Task.shape.tags),
 	repeatDones: jsonText.pipe(z.array(RepeatDone)),
 	checklist: jsonText.pipe(z.array(ChecklistItem)),
 });

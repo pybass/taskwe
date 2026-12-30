@@ -15,7 +15,7 @@ import {
 } from "#shared/models/agent.ts";
 import type { Backup, SchemaDifferences } from "#shared/models/backup.ts";
 import type { Chat, NewChatMessage } from "#shared/models/chat.ts";
-import { type Draft, type DraftDelete, DraftFields, type DraftUpdate } from "#shared/models/draft.ts";
+import type { Draft, DraftDelete, DraftFields, DraftUpdate } from "#shared/models/draft.ts";
 import type { ActivityEntry, AdminEvent, TaskEvent } from "#shared/models/event.ts";
 import type { UnreadCount } from "#shared/models/notification.ts";
 import type { PushConfig, PushDevice } from "#shared/models/push.ts";
@@ -743,15 +743,15 @@ export class Api {
 	}
 
 	/**
-	 * Change the given fields of the user's draft `draftNumber`; the others stay as they are. The whole draft is then
-	 * checked as `createDraft`, so a tag deleted since is refused until `patch` drops it. A missing draft is a
-	 * `not_found`. No version is compared: the last write wins.
+	 * Change the given fields of the user's draft `draftNumber`; the others stay as they are, also one over a limit set
+	 * since. The users, the assignee, and the tags of the whole draft are then checked as `createDraft`, so a tag deleted
+	 * since is refused until `patch` drops it. A missing draft is a `not_found`. No version is compared: the last write
+	 * wins.
 	 */
 	agentUpdateDraft(agentToken: string, draftNumber: number, patch: AgentDraftPatch): Draft {
 		const { username } = this.getAgentUser(agentToken);
-		// The parse leaves only the fields: a draft has its number, author, and times too.
-		const fields = DraftFields.parse({ ...this.core.services.draft.getDraft(username, draftNumber), ...patch });
-		return this.core.services.draft.updateDraft(username, draftNumber, fields);
+		const { number: _, author, createdAt, updatedAt, ...fields } = this.core.services.draft.getDraft(username, draftNumber);
+		return this.core.services.draft.updateDraft(username, draftNumber, { ...fields, ...patch });
 	}
 
 	/** Delete the user's draft `draftNumber`. A missing one is a `not_found`. */

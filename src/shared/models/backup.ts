@@ -1,19 +1,23 @@
 // Reference file: a backup of the whole database, as the list of backups shows it.
 
 import { z } from "zod";
-import { Timestamp } from "#shared/base.ts";
+import { stored, Timestamp } from "#shared/base.ts";
 
 /**
- * A backup file name: 1–100 characters of letters, digits, dots, hyphens, and underscores, not starting with a dot,
- * ending in `.db`. A new backup is named by its UTC time, `taskwe-2026-09-12T10-30-00Z.db`. The one the app makes at
- * start before a migration adds `-before-v3`, v3 the first migration applied. An admin renames a backup to anything
- * that fits, see `Api.renameBackup`. A file in `backups/` with any other name is not a backup: the list leaves it out
- * and no route resolves it.
+ * What makes a file in `backups/` a backup: a name of letters, digits, dots, hyphens, and underscores, not starting with
+ * a dot, ending in `.db`. The list leaves any other file out and no route resolves it, so a name cannot lead out of the
+ * folder.
  */
-export const BackupName = z
+export const BackupFileName = z
 	.string()
-	.max(100)
 	.regex(/^[A-Za-z0-9][A-Za-z0-9._-]*\.db$/, "Letters, digits, dots, hyphens, and underscores, ending in .db");
+
+/**
+ * The name an admin gives a backup: a `BackupFileName`, 100 characters at most. A new backup is named by its UTC time,
+ * `taskwe-2026-09-12T10-30-00Z.db`. The one the app makes at start before a migration adds `-before-v3`, v3 the first
+ * migration applied. An admin renames a backup to anything that fits, see `Api.renameBackup`.
+ */
+export const BackupName = BackupFileName.max(100);
 
 /**
  * How a database differs from the schema of this build, one line each, empty when it matches: the live one on
@@ -45,7 +49,7 @@ export type BackupInfo = z.infer<typeof BackupInfo>;
  * that made it, so after a migration edit it restores only with that binary.
  */
 export const Backup = z.object({
-	name: BackupName,
+	name: stored(BackupName),
 	sizeBytes: z.int(),
 	info: BackupInfo.nullable(), // null when the file does not open as a database or a query fails: a damaged file, or a schema without these tables
 });

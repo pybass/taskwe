@@ -1,7 +1,7 @@
 // Reference file: a tag and a group of tags, and the bodies that create, change, and order them.
 
 import { z } from "zod";
-import { Timestamp } from "#shared/base.ts";
+import { stored, Timestamp } from "#shared/base.ts";
 
 /** `#rrggbb`, lowercase hex. */
 const TagColor = z.string().regex(/^#[0-9a-f]{6}$/);
@@ -35,7 +35,7 @@ export const IconDrawing = z.array(
 export type IconDrawing = z.infer<typeof IconDrawing>;
 
 /** An icon a group may have, as a search gives it. */
-export const Icon = z.object({ name: IconName, drawing: IconDrawing });
+export const Icon = z.object({ name: stored(IconName), drawing: IconDrawing });
 export type Icon = z.infer<typeof Icon>;
 
 /** A search for an icon, admin only: English words, each the start of a word in the icon's name or keywords. Empty: `COMMON_ICONS`. */
@@ -89,9 +89,9 @@ export const COMMON_ICONS: readonly string[] = [
  */
 export const TagGroup = z.object({
 	// The key, unique among the groups, exact match.
-	name: TagGroupName,
+	name: stored(TagGroupName),
 	// Two groups may have the same icon.
-	icon: IconName,
+	icon: stored(IconName),
 	// The icon's drawing, from the library of the running build; null when the library no longer has the icon, and the
 	// tags then show the plain tag icon.
 	drawing: IconDrawing.nullable(),
@@ -109,7 +109,7 @@ export const TagGroup = z.object({
 export type TagGroup = z.infer<typeof TagGroup>;
 
 /** The create body, admin only. A name another group has and an icon the library lacks are rejected. The group goes last. */
-export const NewTagGroup = TagGroup.pick({ name: true, icon: true, onePerTask: true, clearOnClose: true });
+export const NewTagGroup = TagGroup.pick({ onePerTask: true, clearOnClose: true }).extend({ name: TagGroupName, icon: IconName });
 export type NewTagGroup = z.infer<typeof NewTagGroup>;
 
 /**
@@ -124,7 +124,7 @@ export type TagGroupPatch = z.infer<typeof TagGroupPatch>;
  * a group not named, such as one another admin added meanwhile, follows, in its old order. An unknown name and a name
  * given twice are rejected. Writes no event: see `Event`.
  */
-export const TagGroupOrder = z.object({ names: z.array(TagGroupName) });
+export const TagGroupOrder = z.object({ names: z.array(stored(TagGroupName)) });
 export type TagGroupOrder = z.infer<typeof TagGroupOrder>;
 
 /**
@@ -146,11 +146,11 @@ export type TagGroupOrder = z.infer<typeof TagGroupOrder>;
  */
 export const Tag = z.object({
 	// The key, unique, exact match. Any text but `.` and `..`, spaces and `/` included: a path that names a tag encodes it.
-	name: TagName,
+	name: stored(TagName),
 	// `null`: no group; the tag has the plain tag icon and comes after the tags of every group.
-	groupName: TagGroupName.nullable(),
+	groupName: stored(TagGroupName).nullable(),
 	// `null`: a plain tag, no color.
-	color: TagColor.nullable(),
+	color: stored(TagColor).nullable(),
 	// The place among the tags of its group, or among those with no group: smaller first, ties by name. Set by
 	// `TagOrder`, never typed.
 	position: z.int(),
@@ -159,7 +159,7 @@ export const Tag = z.object({
 export type Tag = z.infer<typeof Tag>;
 
 /** The create body, admin only. A name another tag has and an unknown group are rejected. The tag goes last in its group. */
-export const NewTag = z.object({ name: TagName, groupName: TagGroupName.nullable(), color: TagColor.nullable() });
+export const NewTag = z.object({ name: TagName, groupName: stored(TagGroupName).nullable(), color: TagColor.nullable() });
 export type NewTag = z.infer<typeof NewTag>;
 
 /**
@@ -176,5 +176,5 @@ export type TagPatch = z.infer<typeof TagPatch>;
  * one, and that move writes its `tag.updated` event; the order writes none: see `Event`. An unknown group, an unknown
  * name, and a name given twice are rejected.
  */
-export const TagOrder = z.object({ groupName: TagGroupName.nullable(), names: z.array(TagName) });
+export const TagOrder = z.object({ groupName: stored(TagGroupName).nullable(), names: z.array(stored(TagName)) });
 export type TagOrder = z.infer<typeof TagOrder>;

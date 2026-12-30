@@ -2,7 +2,7 @@
 // queries of the task routes.
 
 import { z } from "zod";
-import { Day, Id, Timestamp } from "#shared/base.ts";
+import { Day, Id, stored, Timestamp } from "#shared/base.ts";
 import { CommentBody, CommentNumber } from "#shared/models/comment.ts";
 import { TagName } from "#shared/models/tag.ts";
 import { type User, Username } from "#shared/models/user.ts";
@@ -22,7 +22,7 @@ export type TaskRole = z.infer<typeof TaskRole>;
 export const TASK_ROLES = TaskRole.options;
 
 /** One entry of a task's member list. */
-export const TaskMember = z.object({ username: Username, role: TaskRole });
+export const TaskMember = z.object({ username: stored(Username), role: TaskRole });
 export type TaskMember = z.infer<typeof TaskMember>;
 
 /** A member list: each user once. */
@@ -44,7 +44,7 @@ export const RepeatDays = z.int().min(1);
 export const RepeatDone = z.object({
 	eventId: Id,
 	doneAt: Timestamp, // in UTC with milliseconds, as `Date.toISOString` gives, so it sorts as text
-	actor: Username, // the user who pressed
+	actor: stored(Username), // the user who pressed
 });
 export type RepeatDone = z.infer<typeof RepeatDone>;
 
@@ -68,12 +68,15 @@ export const ChecklistItemText = z
 	.refine((text) => !/[\r\n]/.test(text), "An item is one line");
 
 /** A list of item texts that names each text once. */
-const ChecklistItemTexts = z
-	.array(ChecklistItemText)
-	.refine((texts) => new Set(texts).size === texts.length, "An item is named once");
+const eachItemOnce = (text: z.ZodString) =>
+	z.array(text).refine((texts) => new Set(texts).size === texts.length, "An item is named once");
+/** The texts of new items. */
+const NewItems = eachItemOnce(ChecklistItemText);
+/** Items the task has, named by their texts. */
+const ItemNames = eachItemOnce(stored(ChecklistItemText));
 
 /** One item of a task's checklist: a line of text and a tick. Who checked it and when is in the events only. */
-export const ChecklistItem = z.object({ text: ChecklistItemText, checked: z.boolean() });
+export const ChecklistItem = z.object({ text: stored(ChecklistItemText), checked: z.boolean() });
 export type ChecklistItem = z.infer<typeof ChecklistItem>;
 
 /**
@@ -88,23 +91,23 @@ export const Task = z.object({
 	// #{id}. Never reused, and never changes, so links and mentions keep working. Guessable is fine: access is decided
 	// by membership, never by secrecy.
 	id: Id,
-	title: TaskTitle,
-	body: TaskBody,
+	title: stored(TaskTitle),
+	body: stored(TaskBody),
 	closedAt: Timestamp.nullable(), // null means open; set on close, cleared on reopen
 	dueDate: Day.nullable(), // kept on close
 	// An editor or a manager of the task when set. Taking the assignee off the list, or making them a viewer, clears it
 	// in the same write.
-	assignee: Username.nullable(),
-	author: Username, // never changes; a member only while the list holds them
+	assignee: stored(Username).nullable(),
+	author: stored(Username), // never changes; a member only while the list holds them
 	createdAt: Timestamp,
 	updatedAt: Timestamp, // last change to the task or its comments, a done included; lists sort by it, newest first
 	// The member list, sorted by username; always at least one manager.
 	members: z.array(TaskMember),
 	// Names, sorted, each once. A page shows the ones the tag list has in its order, then the others in grey: they
 	// stayed after a delete.
-	tags: z.array(TagName),
+	tags: z.array(stored(TagName)),
 	commentCount: z.int(), // counted on every read, not stored
-	repeatDays: RepeatDays.nullable(), // null: the task does not repeat
+	repeatDays: stored(RepeatDays).nullable(), // null: the task does not repeat
 	repeatDones: z.array(RepeatDone), // latest `doneAt` first; always empty when `repeatDays` is null. Removing the days drops them; closing keeps them
 	// The optional checklist, in the list's order: a new item goes at the end, and a patch's `order` moves them; empty
 	// when the task has none. An editor ticks an item and changes the list with the `checklist` of `TaskPatch`.
@@ -155,7 +158,7 @@ export type TaskMention = z.infer<typeof TaskMention>;
  * event lives until the user opens the task; the rest of the contract is in notification.ts.
  */
 export const NotifyUsers = z
-	.array(Username)
+	.array(stored(Username))
 	.refine((usernames) => new Set(usernames).size === usernames.length, "A user is named once")
 	.default([]);
 
@@ -178,11 +181,11 @@ export const NewTask = z.object({
 	title: TaskTitle,
 	body: TaskBody.default(""),
 	dueDate: Day.nullable().default(null),
-	assignee: Username.nullable().default(null),
+	assignee: stored(Username).nullable().default(null),
 	members: TaskMembers.default([]),
-	tags: z.array(TagName).default([]),
+	tags: z.array(stored(TagName)).default([]),
 	repeatDays: RepeatDays.nullable().default(null),
-	checklist: ChecklistItemTexts.default([]), // the items in order, all unchecked
+	checklist: NewItems.default([]), // the items in order, all unchecked
 	notify: NotifyUsers,
 	// The caller's draft the task comes from, draft.ts, with its times as the form read them: deleted in the same write.
 	// A draft written since is kept, and the task is refused; one that is gone, its number maybe given to another draft,
@@ -203,7 +206,7 @@ export const TaskPatch = z
 		title: TaskTitle.optional(),
 		body: TaskBody.optional(),
 		dueDate: Day.nullable().optional(), // null clears it
-		assignee: Username.nullable().optional(), // null clears it
+		assignee: stored(Username).nullable().optional(), // null clears it
 		// The whole new member list, for a manager of the task only: a user leaves by being left out. Each user once, at
 		// least one manager, no unknown user. An assignee the list leaves out or makes a viewer is cleared, unless
 		// `assignee` picks another.
@@ -214,7 +217,7 @@ export const TaskPatch = z
 		// the tag list unless the task carries it already, so one in grey is kept or removed, never added. A name added
 		// that the task carries, or removed that it does not, changes nothing. A name in both lists is rejected.
 		tags: z
-			.object({ added: z.array(TagName).default([]), removed: z.array(TagName).default([]) })
+			.object({ added: z.array(stored(TagName)).default([]), removed: z.array(stored(TagName)).default([]) })
 			.refine(({ added, removed }) => !added.some((name) => removed.includes(name)), "A tag is added or removed, not both")
 			.optional(),
 		// A new value keeps the task's dones; null drops them with it.
@@ -229,23 +232,23 @@ export const TaskPatch = z
 		// and never in `removed`.
 		checklist: z
 			.object({
-				added: ChecklistItemTexts.default([]),
-				renamed: z.array(z.object({ from: ChecklistItemText, to: ChecklistItemText })).default([]),
-				removed: ChecklistItemTexts.default([]),
-				checked: ChecklistItemTexts.default([]),
-				unchecked: ChecklistItemTexts.default([]),
+				added: NewItems.default([]),
+				renamed: z.array(z.object({ from: stored(ChecklistItemText), to: ChecklistItemText })).default([]),
+				removed: ItemNames.default([]),
+				checked: ItemNames.default([]),
+				unchecked: ItemNames.default([]),
 				// The items' texts, as they read after the write, in the order the list takes; the one key that names the
 				// whole list. The other changes apply first, then the named items move to the front in this order. An
 				// item it does not name, such as one another user added meanwhile, follows in its place, and a text the
 				// list lacks is skipped. The last write's order wins.
-				order: ChecklistItemTexts.optional(),
+				order: ItemNames.optional(),
 			})
 			.refine(
-				({ renamed, removed }) => ChecklistItemTexts.safeParse([...removed, ...renamed.map(({ from }) => from)]).success,
+				({ renamed, removed }) => ItemNames.safeParse([...removed, ...renamed.map(({ from }) => from)]).success,
 				"An item is renamed or removed, once",
 			)
 			.refine(
-				({ checked, unchecked, removed }) => ChecklistItemTexts.safeParse([...checked, ...unchecked, ...removed]).success,
+				({ checked, unchecked, removed }) => ItemNames.safeParse([...checked, ...unchecked, ...removed]).success,
 				"An item is ticked, unticked, or removed, once",
 			)
 			.optional(),
@@ -301,7 +304,10 @@ export const TaskListQuery = z.object({
 	assignee: z.coerce.string().optional(), // a username, or `none` for unassigned, a name no user can have
 	// Only the tasks that carry every one of these names; sent as `tag=music&tag=buy`. Any name goes, one the list
 	// does not have included; a name no task carries matches nothing.
-	tag: z.preprocess((value) => (value === undefined || Array.isArray(value) ? value : [value]), z.array(TagName).default([])),
+	tag: z.preprocess(
+		(value) => (value === undefined || Array.isArray(value) ? value : [value]),
+		z.array(stored(TagName)).default([]),
+	),
 	sort: TaskSort.default("updated"),
 	order: z.enum(["asc", "desc"]).optional(), // absent means `defaultTaskOrder(sort)`
 });
@@ -317,6 +323,6 @@ export type TaskPage = z.infer<typeof TaskPage>;
  */
 export const TaskCounts = z.object({
 	open: z.int(),
-	tags: z.array(z.object({ name: TagName, open: z.int() })),
+	tags: z.array(z.object({ name: stored(TagName), open: z.int() })),
 });
 export type TaskCounts = z.infer<typeof TaskCounts>;

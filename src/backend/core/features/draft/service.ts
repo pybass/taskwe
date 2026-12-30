@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Draft, DraftFields } from "#shared/models/draft.ts";
+import { Draft, type DraftFields } from "#shared/models/draft.ts";
 import type { Core } from "../../core.ts";
 import { jsonText } from "../../db/json.ts";
 import { AppError } from "../../errors.ts";
@@ -7,9 +7,10 @@ import { AppError } from "../../errors.ts";
 const DRAFT_COLUMNS = "number, author, data, created_at AS createdAt, updated_at AS updatedAt";
 
 /** A row of `DRAFT_COLUMNS`: the fields are JSON text in `data`. */
-const DraftRow = z
-	.object({ number: z.int(), author: z.string(), data: jsonText.pipe(DraftFields), createdAt: z.string(), updatedAt: z.string() })
-	.transform(({ data, ...row }) => Draft.parse({ ...data, ...row }));
+const DraftRow = Draft.pick({ number: true, author: true, createdAt: true, updatedAt: true })
+	.extend({ data: jsonText.pipe(z.record(z.string(), z.unknown())) })
+	.transform(({ data, ...row }) => ({ ...data, ...row }))
+	.pipe(Draft);
 
 /** The times of a draft as a form read them: `createdAt` says which draft it opened, `updatedAt` which version of it. */
 type OpenedDraft = Pick<Draft, "createdAt" | "updatedAt">;

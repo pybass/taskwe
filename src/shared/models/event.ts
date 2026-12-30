@@ -1,7 +1,7 @@
 // Reference file: the events, one per write of the data, each naming its kind and carrying what the write changed.
 
 import { z } from "zod";
-import { Day, Id, Timestamp } from "#shared/base.ts";
+import { Day, Id, stored, Timestamp } from "#shared/base.ts";
 import { BackupName } from "#shared/models/backup.ts";
 import { CommentBody, CommentNumber } from "#shared/models/comment.ts";
 import { IconName, Tag, TagGroup, TagGroupName, TagName } from "#shared/models/tag.ts";
@@ -13,14 +13,14 @@ const Change = <T extends z.ZodType>(value: T) => z.object({ from: value, to: va
 
 /** `Api.createTask`: the task as written, the author among the members, the checklist's items in order, all unchecked. */
 export const TaskCreatedData = z.object({
-	title: TaskTitle,
-	body: TaskBody,
-	assignee: Username.nullable(),
+	title: stored(TaskTitle),
+	body: stored(TaskBody),
+	assignee: stored(Username).nullable(),
 	members: z.array(TaskMember),
-	tags: z.array(TagName),
+	tags: z.array(stored(TagName)),
 	dueDate: Day.nullable(),
-	repeatDays: RepeatDays.nullable(),
-	checklist: z.array(ChecklistItemText),
+	repeatDays: stored(RepeatDays).nullable(),
+	checklist: z.array(stored(ChecklistItemText)),
 });
 
 /** A list of a change that the event holds only when the write changed something there: absent, never empty. */
@@ -35,35 +35,35 @@ const Some = <T extends z.ZodType>(item: T) => z.array(item).min(1).optional();
 export const TaskUpdatedData = z
 	.object({
 		closedAt: Change(Timestamp.nullable()).optional(), // `to` set: closed; null: reopened, `from` says when it was closed
-		title: Change(TaskTitle).optional(),
-		body: Change(TaskBody).optional(),
-		assignee: Change(Username.nullable()).optional(),
+		title: Change(stored(TaskTitle)).optional(),
+		body: Change(stored(TaskBody)).optional(),
+		assignee: Change(stored(Username).nullable()).optional(),
 		members: Change(z.array(TaskMember)).optional(), // the whole lists, sorted by username
 		dueDate: Change(Day.nullable()).optional(),
 		tags: z
-			.object({ added: Some(TagName), removed: Some(TagName) })
+			.object({ added: Some(stored(TagName)), removed: Some(stored(TagName)) })
 			.refine(({ added, removed }) => added !== undefined || removed !== undefined, "A tag change names a tag")
 			.optional(),
-		repeatDays: Change(RepeatDays.nullable()).optional(), // null drops the dones too; their events stay
+		repeatDays: Change(stored(RepeatDays).nullable()).optional(), // null drops the dones too; their events stay
 		// The items as the write changed them: ticked and unticked, then removed, then renamed in place, then added at
 		// the end, then put in `order` when the write moved any. The ticks and the renames name each item by its text
 		// before the write, so two items may swap names and a renamed item keeps its tick.
 		checklist: z
 			.object({
-				checked: Some(ChecklistItemText),
-				unchecked: Some(ChecklistItemText),
-				removed: Some(ChecklistItemText),
-				renamed: Some(Change(ChecklistItemText)),
-				added: Some(ChecklistItemText),
-				order: z.array(ChecklistItemText).optional(), // every item's text after the write, in the new order
+				checked: Some(stored(ChecklistItemText)),
+				unchecked: Some(stored(ChecklistItemText)),
+				removed: Some(stored(ChecklistItemText)),
+				renamed: Some(Change(stored(ChecklistItemText))),
+				added: Some(stored(ChecklistItemText)),
+				order: z.array(stored(ChecklistItemText)).optional(), // every item's text after the write, in the new order
 			})
 			.refine((checklist) => Object.values(checklist).some((value) => value !== undefined), "A checklist change names an item")
 			.optional(),
 		repeatDonesRemoved: Some(RepeatDone), // the dones taken off, as they were, latest first
 		repeatDoneRecorded: z.literal(true).optional(), // the done is the event: its id, its actor, and its time unless `repeatDoneAt`
 		repeatDoneAt: Timestamp.optional(), // the done's `doneAt` when the user gave one; absent, the event's time
-		commentAdded: z.object({ number: CommentNumber, body: CommentBody }).optional(), // the comment's number and the text as written
-		commentEdited: z.object({ number: CommentNumber, body: Change(CommentBody) }).optional(),
+		commentAdded: z.object({ number: stored(CommentNumber), body: stored(CommentBody) }).optional(), // the comment's number and the text as written
+		commentEdited: z.object({ number: stored(CommentNumber), body: Change(stored(CommentBody)) }).optional(),
 	})
 	.refine((data) => Object.values(data).some((value) => value !== undefined), "An update changes something")
 	.refine((data) => data.commentAdded === undefined || data.commentEdited === undefined, "A write adds a comment or edits one");
@@ -71,7 +71,7 @@ export const TaskUpdatedData = z
 /** The fields every event has, whatever its kind. */
 const EventFields = {
 	id: Id, // one order over every event, and the key of the done it recorded
-	actor: Username, // as written: a username rename later rewrites the rows, never the events
+	actor: stored(Username), // as written: a username rename later rewrites the rows, never the events
 	createdAt: Timestamp, // the write's time; the clock may step back, so the order is the id
 };
 
@@ -119,15 +119,15 @@ export const AdminEvent = z.discriminatedUnion("kind", [
 	adminEvent(
 		"tag.updated",
 		z.object({
-			name: TagName,
-			renamedTo: TagName.optional(),
+			name: stored(TagName),
+			renamedTo: stored(TagName).optional(),
 			groupName: Change(Tag.shape.groupName).optional(),
 			color: Change(Tag.shape.color).optional(),
 			position: Change(Tag.shape.position).optional(),
 		}),
 	),
 	// `Api.deleteTag`: the tasks keep the name.
-	adminEvent("tag.deleted", z.object({ name: TagName })),
+	adminEvent("tag.deleted", z.object({ name: stored(TagName) })),
 	// The icon in the events of a group is its name alone, which the library may have dropped since.
 	// `Api.createTagGroup`. The rules are off in an event written before there were rules.
 	adminEvent(
@@ -143,24 +143,24 @@ export const AdminEvent = z.discriminatedUnion("kind", [
 	adminEvent(
 		"tagGroup.updated",
 		z.object({
-			name: TagGroupName,
-			renamedTo: TagGroupName.optional(),
-			icon: Change(IconName).optional(),
+			name: stored(TagGroupName),
+			renamedTo: stored(TagGroupName).optional(),
+			icon: Change(stored(IconName)).optional(),
 			position: Change(TagGroup.shape.position).optional(),
 			onePerTask: Change(TagGroup.shape.onePerTask).optional(),
 			clearOnClose: Change(TagGroup.shape.clearOnClose).optional(),
 		}),
 	),
 	// `Api.deleteTagGroup`: its tags are left with no group, under this event alone.
-	adminEvent("tagGroup.deleted", z.object({ name: TagGroupName })),
+	adminEvent("tagGroup.deleted", z.object({ name: stored(TagGroupName) })),
 	// `Api.createUser`, and the first admin at `Api.setup`, who is the actor of their own creation.
-	adminEvent("user.created", z.object({ username: Username, isAdmin: z.boolean() })),
+	adminEvent("user.created", z.object({ username: stored(Username), isAdmin: z.boolean() })),
 	// `Api.setAdmin`.
-	adminEvent("user.updated", z.object({ username: Username, isAdmin: Change(z.boolean()) })),
+	adminEvent("user.updated", z.object({ username: stored(Username), isAdmin: Change(z.boolean()) })),
 	// `Api.changePassword` when the actor is the user, `Api.setPassword` otherwise. A fact: no password and no hash.
-	adminEvent("user.passwordChanged", z.object({ username: Username })),
+	adminEvent("user.passwordChanged", z.object({ username: stored(Username) })),
 	// `Api.restoreBackup`: the name of the file restored. Written into the restored database right after the swap.
-	adminEvent("backup.restored", z.object({ name: BackupName })),
+	adminEvent("backup.restored", z.object({ name: stored(BackupName) })),
 ]);
 export type AdminEvent = z.infer<typeof AdminEvent>;
 

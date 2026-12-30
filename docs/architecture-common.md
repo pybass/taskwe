@@ -123,10 +123,13 @@ A new app copies them from an existing one, with the two functions that use the 
 **Models.** Every model of the app is in `models/`, also one that only the server uses now. It is a zod schema, or a plain
 type when nothing parses it.
 
-- What a user sends is checked strictly: the length, the format, the allowed values. The form in the browser and the
-  server use the same schema.
+- A new value that a user sends is checked strictly: the length, the format, the allowed values. The form in the browser
+  and the server use the same schema.
 - What is stored is read with a loose schema, which checks only the types. So a limit can be made stricter later, and old
-  records still open.
+  records still open. The field still names its rule, `title: stored(NoteTitle)`, with `stored` from `base.ts`. Times,
+  days, and fixed lists of values are types here: they are checked in full.
+- What a user sends to name an existing record, such as a username in a path, is `stored` too: core looks it up.
+- A form that sends only the changed fields does not check the others.
 
 **Operations.** An operation of the API is described once, in `api/`: the method, the path, and the models that go in
 and out. The server and every client use this description, so the type check finds a call that does not match the

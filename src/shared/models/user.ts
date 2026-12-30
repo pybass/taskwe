@@ -1,7 +1,7 @@
 // Reference file: a user, the login body, the create body, and the setup of the first admin.
 
 import { z } from "zod";
-import { Timestamp } from "#shared/base.ts";
+import { stored, Timestamp } from "#shared/base.ts";
 
 /**
  * A user's key and name, fit for a URL. Trimmed; 1–32 characters of lowercase letters and digits, with single hyphens
@@ -23,7 +23,7 @@ export const Username = z
  * records an event, see `AdminEvent` in event.ts. This is the row without the password hash, which is never sent.
  */
 export const User = z.object({
-	username: Username, // the key; shown as the user's name everywhere; the same person has the same username in aiwe
+	username: stored(Username), // the key; shown as the user's name everywhere; the same person has the same username in aiwe
 	isAdmin: z.boolean(), // no role in any task: the admin pages, users, tags, backups, and events
 	createdAt: Timestamp,
 });

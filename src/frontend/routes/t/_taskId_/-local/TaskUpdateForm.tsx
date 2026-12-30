@@ -22,6 +22,7 @@ import {
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useReducer, useRef, useState } from "react";
 import { z } from "zod";
+import { stored } from "#shared/base.ts";
 import {
 	canBeAssignee,
 	hasTaskRole,
@@ -135,7 +136,13 @@ export function TaskUpdateForm({
 	const form = useForm({
 		mode: "uncontrolled",
 		initialValues: formValues(task),
-		validate: zodResolver(Values),
+		// An untouched title or body is not sent, so one that breaks today's rules must not stop the write: its row may be
+		// closed, and the error would not show.
+		validate: (values): Record<string, string> => {
+			const initial = form.getInitialValues();
+			const untouched = [values.title === initial.title && "title", values.body === initial.body && "body"];
+			return Object.fromEntries(Object.entries(zodResolver(Values)(values)).filter(([field]) => !untouched.includes(field)));
+		},
 		onValuesChange: tick,
 	});
 	const paperRef = useRef<HTMLDivElement>(null);
@@ -258,7 +265,9 @@ export function TaskUpdateForm({
 
 	const values = form.getValues();
 	const initial = form.getInitialValues();
-	const repeatDays = dueDate.repeatDays === null ? null : RepeatDays.safeParse(dueDate.repeatDays);
+	// Untouched repeat days are not sent either, so days that break today's rule must not stop the write.
+	const repeatRule = dueDate.repeatDays === saved.repeatDays ? stored(RepeatDays) : RepeatDays;
+	const repeatDays = dueDate.repeatDays === null ? null : repeatRule.safeParse(dueDate.repeatDays);
 	// What the user changed since the last save; an untouched field is not sent, so it cannot undo another's edit.
 	const changes: Omit<TaskPatch, "notify"> = {};
 	if (values.title !== initial.title) changes.title = values.title;

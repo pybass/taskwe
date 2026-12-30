@@ -1,7 +1,7 @@
 // Reference file: what the agent of the chat reads of the tasks of its user, and what it writes of a draft.
 
 import { z } from "zod";
-import { Day, Id } from "#shared/base.ts";
+import { Day, Id, stored } from "#shared/base.ts";
 import { CommentNumber } from "#shared/models/comment.ts";
 import { DraftFields } from "#shared/models/draft.ts";
 import type { TaskCreatedData, TaskUpdatedData } from "#shared/models/event.ts";
@@ -25,7 +25,7 @@ export const AgentTaskListQuery = z.object({
 	status: z.enum(["open", "closed"]).default("open"),
 	assignee: z.string().optional(), // a username, or `none` for unassigned
 	author: z.string().optional(), // a username
-	tags: z.array(TagName).default([]), // only the tasks that carry every one of these
+	tags: z.array(stored(TagName)).default([]), // only the tasks that carry every one of these
 	dueFrom: Day.optional(), // only the tasks due on this day or later
 	dueTo: Day.optional(), // only the tasks due on this day or earlier, the late ones included
 	sort: TaskSort.default("updated"),
@@ -38,7 +38,7 @@ export type AgentTaskListQuery = z.infer<typeof AgentTaskListQuery>;
 export const AgentTaskSearch = z.object({
 	words: z.string().trim().min(1).max(SEARCH_TEXT_MAX),
 	status: z.enum(["all", "open", "closed"]).default("all"),
-	tags: z.array(TagName).default([]), // only the tasks that carry every one of these
+	tags: z.array(stored(TagName)).default([]), // only the tasks that carry every one of these
 	page: z.int().min(1).default(1), // AGENT_PAGE_SIZE results each
 });
 export type AgentTaskSearch = z.infer<typeof AgentTaskSearch>;
@@ -119,12 +119,12 @@ export type AgentHistory = { entries: AgentHistoryEntry[]; olderEntries: number 
  * What the agent of the chat gives for a new draft: `DraftFields`, but a missing `assignee` is the draft's author, as
  * the new task form starts, and null is nobody.
  */
-export const AgentNewDraft = DraftFields.extend({ assignee: Username.nullable().optional() });
+export const AgentNewDraft = DraftFields.extend({ assignee: stored(Username).nullable().optional() });
 export type AgentNewDraft = z.infer<typeof AgentNewDraft>;
 
 /**
  * What the agent of the chat changes in a draft: a field left out stays as the draft has it, and null, or an empty
- * text or list, clears it. A list replaces the whole list. The draft with the change is checked as `DraftFields`.
+ * text or list, clears it. A list replaces the whole list. Each given field is checked as in `DraftFields`.
  */
 export const AgentDraftPatch = z.object({
 	// Not `DraftFields.partial()`: that keeps the defaults, so a missing field would reset.

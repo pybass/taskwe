@@ -7,13 +7,14 @@ first. What the app does is in [domain.md](domain.md).
 
 - **Components.** All shared components are in one folder, `src/frontend/components/`, without `ui/` and a folder per
   feature. They are not moved yet.
-- **Stored data.** Rows are read with the same strict schemas that check the input. They are not split yet.
 - **Login limit.** The limit of failed logins, 5 in 15 minutes, is in `web/routes/auth.ts`, not in core. So it holds only
   for clients that come over HTTP.
 - **Names.** Some features do not have one name in every layer. The login is `auth` in the API, `session` in core, and
   `user` in the models. The tools of the agent are in the models as `agent`, in the routes as `mcp`, and in core as
   `chat`. The icons have a service of their own, but their model and operation are with the tags.
 - **Chat messages.** A message has an `id`, not a number in the chat of its user.
+- **Events.** A stored event is read with more than the types: its schema also refuses an empty change. The same schema
+  checks an event before it is written, to catch a bug of ours. So these checks never become stricter.
 
 ## Backend
 

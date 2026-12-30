@@ -2,7 +2,7 @@ import { z } from "zod";
 import { Backup, BackupRename, SchemaDifferences } from "#shared/models/backup.ts";
 import { operations } from "#shared/operation.ts";
 
-// Not `BackupName`: a name that is not one is a backup that does not exist, a `not_found`, not a wrong request.
+// Not `BackupFileName`: a name that is not one is a backup that does not exist, a `not_found`, not a wrong request.
 const params = { name: z.string() };
 
 /** The backups, for an admin. The upload and the download of a file are not here: they are not JSON. */
