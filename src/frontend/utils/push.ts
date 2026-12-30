@@ -1,4 +1,4 @@
-import { PushDevice } from "#shared/push.ts";
+import { PushDevice } from "#shared/models/push.ts";
 
 /**
  * Whether this browser can receive push. False in an in-app browser, in Safari private mode, and in a Safari tab on

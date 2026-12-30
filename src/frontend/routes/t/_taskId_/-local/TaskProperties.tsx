@@ -1,7 +1,7 @@
 import { ActionIcon, Box, Group, Stack, Text } from "@mantine/core";
 import { IconChevronDown, IconChevronUp } from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
-import { TASK_ROLES, type Task } from "#shared/task.ts";
+import { TASK_ROLES, type Task } from "#shared/models/task.ts";
 import { DueDate } from "@/components/DueDate.tsx";
 import { TagMarks } from "@/components/TagMarks.tsx";
 import { Username } from "@/components/Username.tsx";

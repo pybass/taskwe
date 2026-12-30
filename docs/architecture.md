@@ -16,14 +16,44 @@ One Bun process serves the API and the web app. The code is four folders:
 - `src/frontend/`: a React single-page app. `Bun.serve` bundles it from `index.html` and serves it for every path
   that is not `/api/*`. Under `just dev` a change of a component or a style reaches the open page in place, and a change
   of a route file reloads it.
-- `src/shared/`: the zod schemas both sides import, one file per entity: the JSON shapes, the request bodies, and the
-  enums. A form in the browser and a route on the server validate with the same schema. This folder never imports
-  Bun, the DOM, or React.
+- `src/shared/`: every model of the app and the description of its API, for the server and all clients, see
+  [Shared](#shared). It never imports Bun, the DOM, or React.
 - `scripts/`: `dev.ts` runs the server, restarts it on a backend change, and keeps the route tree fresh; `deploy.ts`
   builds and ships the binary.
 
-A request goes: browser → `web` route → `Api` → a service → SQLite. The rest explains the backend half of that path,
-from the inside out.
+A request goes: browser → `web` route → `Api` → a service → SQLite. [Backend](#backend) explains the
+backend half of that path, from the inside out.
+
+## Shared
+
+`src/shared/` has three layers. `api/` imports `models/`, and both import the root:
+
+- The root holds what knows nothing about tasks: `base.ts`, the primitives of every model; `error.ts`, the error answer;
+  `operation.ts`, how an operation is described.
+- `models/`: every model of the app, one file per entity: the data, and every body and query. A model is a zod schema, or
+  a plain type when nothing parses it. A form in the browser and the server validate with the same schema.
+- `api/`: the operations, one file per entity: the method, the path, and the models that go in and out. `ops` in
+  `api/index.ts` holds them all.
+
+A model stands in `models/` also when only the server uses it now, as `Comment` or what the agent of the chat reads. There
+may be several clients, and nobody knows which model the next one needs. So all models have one place, and none moves when
+an operation starts to use it. A `models.ts` of a feature in core is about the rows of the database: their columns, and
+how a row becomes one of these models. Logic that one side uses stays on that side.
+
+Core never imports `api/` or `operation.ts`, so it knows no paths and no methods.
+
+An operation is described once, and both sides use the description. `serve` in `web/http.ts` makes its route: it checks
+the input, runs the handler, and sends the answer. `call` in `src/frontend/api/httpClient.ts` sends the request and
+checks the answer. The type check fails when an operation of `ops` has no handler, when an answer lacks a field, and when
+a call has a wrong input. To add an operation:
+
+1. Write its method in `Api`, with the contract.
+2. Describe it in `src/shared/api/` under the name of that method. A new file goes into `ops`.
+3. Give it a handler in `web/routes/`. A new file goes into `web/server.ts`.
+4. Call it in `src/frontend/api/`, in a query or a mutation.
+
+Not described: `/mcp`, whose format the MCP protocol sets, and what is not plain JSON: the upload and the download of a
+backup, the sound of a dictation, and the script of voxo. Their routes stand in `web/routes/` by path.
 
 ## Backend
 
@@ -90,10 +120,10 @@ a failure into a normal answer, such as a failed message of the chat, logs it it
 stderr is the journal, see [deployment.md](deployment.md).
 
 **Clients.** A client calls `Api` in-process and renders the result. `src/backend/web/` is the one client today: a
-`Bun.serve` server whose routes parse the params and the body with a shared schema, call one `Api` method, and
-return JSON. No other rule lives there. One of its routes, `/mcp` in `web/routes/mcp.ts`, is the MCP server the agent of
-the chat calls: each tool calls one method of the agent in `Api`. The tool names appear in the instructions the chat
-service writes for the agent. A CLI would be another client, at the cost of an adapter and nothing more.
+`Bun.serve` server whose routes check the input with the shared schemas, call one `Api` method, and return JSON. No
+other rule lives there. One of its routes, `/mcp` in `web/routes/mcp.ts`, is the MCP server the agent of the chat
+calls: each tool calls one method of the agent in `Api`. The tool names appear in the instructions the chat service
+writes for the agent. A CLI would be another client, at the cost of an adapter and nothing more.
 
 `main.ts` wires it: `new Api(new Core(DATA_PATH))`, then the server. `DATA_PATH` is the one folder of the app's files:
 `taskwe.db` and `backups/`. `Core` opens the database there, gives `dataPath` to the services that work on files, and
@@ -108,8 +138,8 @@ swaps the file in on a restore, so `core.db` is read at call time and never kept
   page and a `-shared/` folder those of its siblings, next to the pages that use them. A route file with local
   components gets its own folder, so a layout and the index page never share one `-local/` (`auth/`, `home/`).
 - `api/`: the one import for data. `api.queries.*` in loaders, `api.cache.*` and `api.mutations.*` in components.
-  Every response is parsed with the shared schema. A query key follows the API path where it can, so invalidating a
-  prefix refetches every query under it.
+  Every operation goes through `call`, which checks the answer. A query key follows the API path where it can, so
+  invalidating a prefix refetches every query under it.
 - `components/` and `utils/`: what more than one page uses.
 
 No accessibility work: no screen reader support, so no `aria-*` attributes and no hidden text for icon-only controls.
@@ -168,20 +198,21 @@ reference file. Elsewhere it is repeated in at most one line, and never with mor
 A pointer names a symbol, such as `Api.updateTask`, not a file. [domain.md](domain.md) is the summary; a reference
 file is the source of truth.
 
-| File                             | Holds                                                                                            |
-| -------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `src/backend/core/api.ts`        | Every operation: who may call it, what it does, its side effects, its errors.                    |
-| `src/backend/core/db/schema.sql` | The SQLite schema: what the database enforces, the cascades, the indexes.                        |
-| `src/shared/base.ts`             | The primitives: keys, ids, timestamps, days, usernames, and the conventions of every field.      |
-| `src/shared/error.ts`            | The error answer of the API: its body, each code with its status, and when to add a new one.     |
-| `src/shared/user.ts`             | A user, the login body, the create body, and the setup of the first admin.                       |
-| `src/shared/tag.ts`              | A tag and a group of tags, the bodies that change them, and the order both sides show.           |
-| `src/shared/task.ts`             | A task, its members, repeat, and checklist, the role check, the task routes' bodies and queries. |
-| `src/shared/comment.ts`          | A comment on a task, its number, and who adds and edits one.                                     |
-| `src/shared/event.ts`            | Every event, what each kind records, what is not recorded, and the rebuild rule.                 |
-| `src/shared/search.ts`           | A text search over the tasks: the query, what a word matches, and the ranked results.            |
-| `src/shared/notification.ts`     | The unread notifications of a user and the bodies that clear them.                               |
-| `src/shared/push.ts`             | Web Push on one device: the server's key, a device's push address, and what a push carries.      |
-| `src/shared/backup.ts`           | A backup file of the database, as the list of backups shows it.                                  |
-| `src/shared/chat.ts`             | The chat with the AI agent: a message, its answer, the send body, what the agent reads of tasks. |
-| `src/shared/draft.ts`            | A draft of a new task, written by its author or the agent of the chat, and the save body.        |
+| File                                | Holds                                                                                            |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `src/backend/core/api.ts`           | Every operation: who may call it, what it does, its side effects, its errors.                    |
+| `src/backend/core/db/schema.sql`    | The SQLite schema: what the database enforces, the cascades, the indexes.                        |
+| `src/shared/base.ts`                | The primitives: ids, timestamps, days, and the conventions of every field.                       |
+| `src/shared/error.ts`               | The error answer of the API: its body, each code with its status, and when to add a new one.     |
+| `src/shared/models/user.ts`         | A user and the username, the login body, the create body, and the setup of the first admin.      |
+| `src/shared/models/tag.ts`          | A tag and a group of tags, and the bodies that create, change, and order them.                   |
+| `src/shared/models/task.ts`         | A task, its members, repeat, and checklist, the role check, the task routes' bodies and queries. |
+| `src/shared/models/comment.ts`      | A comment on a task, its number, and who adds and edits one.                                     |
+| `src/shared/models/event.ts`        | Every event, what each kind records, what is not recorded, and the rebuild rule.                 |
+| `src/shared/models/search.ts`       | A text search over the tasks: the query, what a word matches, and the ranked results.            |
+| `src/shared/models/notification.ts` | The unread notifications of a user and the bodies that clear them.                               |
+| `src/shared/models/push.ts`         | Web Push on one device: the server's key, a device's push address, and what a push carries.      |
+| `src/shared/models/backup.ts`       | A backup file of the database, as the list of backups shows it.                                  |
+| `src/shared/models/chat.ts`         | The chat with the AI agent: a message, its answer, and the send body.                            |
+| `src/shared/models/agent.ts`        | What the agent of the chat reads of the tasks, and what it writes of a draft.                    |
+| `src/shared/models/draft.ts`        | A draft of a new task, written by its author or the agent of the chat, and the save body.        |

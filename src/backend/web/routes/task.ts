@@ -1,35 +1,17 @@
-import { MarkTaskRead } from "#shared/notification.ts";
-import { NewTask, TaskListQuery, TaskPatch } from "#shared/task.ts";
+import { ops } from "#shared/api/index.ts";
 import type { Api } from "../../core/api.ts";
-import { parseId, readJson, readQuery, routes, withToken } from "../http.ts";
+import { serve } from "../http.ts";
 
+/** The routes of the tasks. */
 export function createTaskRoutes(api: Api) {
-	return routes({
-		"/api/tasks": {
-			GET: withToken((token, req) => Response.json(api.listTasks(token, readQuery(req, TaskListQuery, ["tag"])))),
-			POST: withToken(async (token, req) => Response.json(api.createTask(token, await readJson(req, NewTask)), { status: 201 })),
-		},
-		"/api/tasks/counts": {
-			GET: withToken((token) => Response.json(api.countOpenTasks(token))),
-		},
-		"/api/tasks/mine": {
-			GET: withToken((token) => Response.json(api.listMyTasks(token))),
-		},
-		"/api/tasks/:taskId": {
-			GET: withToken((token, req) => Response.json(api.getTask(token, parseId(req.params.taskId)))),
-			PATCH: withToken(async (token, req) =>
-				Response.json(api.updateTask(token, parseId(req.params.taskId), await readJson(req, TaskPatch))),
-			),
-		},
-		"/api/tasks/:taskId/mention": {
-			GET: withToken((token, req) => Response.json(api.getTaskMention(token, parseId(req.params.taskId)))),
-		},
-		"/api/tasks/:taskId/read": {
-			POST: withToken(async (token, req) => {
-				const { upToEventId } = await readJson(req, MarkTaskRead);
-				api.markTaskRead(token, parseId(req.params.taskId), upToEventId);
-				return new Response(null, { status: 204 });
-			}),
-		},
+	return serve(ops.task, {
+		listTasks: (token, { query }) => api.listTasks(token, query),
+		createTask: (token, { body }) => api.createTask(token, body),
+		countOpenTasks: (token) => api.countOpenTasks(token),
+		listMyTasks: (token) => api.listMyTasks(token),
+		getTask: (token, { params }) => api.getTask(token, params.taskId),
+		updateTask: (token, { params, body }) => api.updateTask(token, params.taskId, body),
+		getTaskMention: (token, { params }) => api.getTaskMention(token, params.taskId),
+		markTaskRead: (token, { params, body }) => api.markTaskRead(token, params.taskId, body.upToEventId),
 	});
 }

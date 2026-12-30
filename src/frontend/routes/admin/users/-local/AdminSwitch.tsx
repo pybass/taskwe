@@ -1,6 +1,6 @@
 import { Switch } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import type { User } from "#shared/user.ts";
+import type { User } from "#shared/models/user.ts";
 import { api } from "@/api/index.ts";
 
 /** Sets the flag on change. The server's answer, not the switch, is the state: a refused change leaves it as it was. */

@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { type Backup, type BackupInfo, BackupName } from "#shared/backup.ts";
+import { type Backup, type BackupInfo, BackupName } from "#shared/models/backup.ts";
 import type { Core } from "../../core.ts";
 import { readSchemaVersion } from "../../db/db.ts";
 import { SCHEMA_VERSION } from "../../db/migrations.ts";

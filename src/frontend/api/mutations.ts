@@ -1,31 +1,22 @@
 import { useIsMutating, useMutation } from "@tanstack/react-query";
-import { z } from "zod";
-import { Backup, type BackupRename, type BackupUpload } from "#shared/backup.ts";
-import { Chat, type NewChatMessage } from "#shared/chat.ts";
-import { Draft, type DraftFields } from "#shared/draft.ts";
-import type { MarkTaskRead } from "#shared/notification.ts";
-import type { PushDevice } from "#shared/push.ts";
-import {
-	type NewTag,
-	type NewTagGroup,
-	Tag,
-	TagGroup,
-	type TagGroupOrder,
-	type TagGroupPatch,
-	type TagOrder,
-	type TagPatch,
-} from "#shared/tag.ts";
-import { type NewTask, Task, type TaskPatch } from "#shared/task.ts";
-import { type Credentials, type NewUser, type PasswordChange, type PasswordSet, type Setup, User } from "#shared/user.ts";
+import { ops } from "#shared/api/index.ts";
+import { Backup, type BackupRename, type BackupUpload } from "#shared/models/backup.ts";
+import type { NewChatMessage } from "#shared/models/chat.ts";
+import type { Draft, DraftFields } from "#shared/models/draft.ts";
+import type { MarkTaskRead } from "#shared/models/notification.ts";
+import type { PushDevice } from "#shared/models/push.ts";
+import type { NewTag, NewTagGroup, TagGroupOrder, TagGroupPatch, TagOrder, TagPatch } from "#shared/models/tag.ts";
+import type { NewTask, Task, TaskPatch } from "#shared/models/task.ts";
+import type { Credentials, NewUser, PasswordChange, PasswordSet, Setup } from "#shared/models/user.ts";
 import { subscribeToPush, unsubscribeFromPush } from "../utils/push.ts";
-import { httpClient } from "./httpClient.ts";
+import { call, postForm } from "./httpClient.ts";
 import { invalidateTaskQueries, queryClient } from "./queryClient.ts";
 
 // Query keys are written out here, not imported from queries.ts: the two modules stay independent.
 
 export function useLogin() {
 	return useMutation({
-		mutationFn: async (credentials: Credentials): Promise<User> => User.parse(await httpClient.post("/api/login", credentials)),
+		mutationFn: (credentials: Credentials) => call(ops.auth.login, { body: credentials }),
 		onSuccess: (user) => {
 			// Drop what a previous user left in the cache; nothing observes it on the login page. The login answer is the user.
 			queryClient.removeQueries();
@@ -36,7 +27,7 @@ export function useLogin() {
 
 export function useLogout() {
 	return useMutation({
-		mutationFn: () => httpClient.post("/api/logout"),
+		mutationFn: () => call(ops.auth.logout),
 		// Set to null rather than removed: the auth layout still observes this query, and forgets the rest on the null.
 		onSuccess: () => queryClient.setQueryData(["currentUser"], null),
 	});
@@ -45,7 +36,7 @@ export function useLogout() {
 /** Creates the first admin of an empty database and logs them in, as `useLogin` does. Refused once any user exists. */
 export function useSetup() {
 	return useMutation({
-		mutationFn: async (input: Setup): Promise<User> => User.parse(await httpClient.post("/api/setup", input)),
+		mutationFn: (input: Setup) => call(ops.auth.setup, { body: input }),
 		onSuccess: (user) => {
 			queryClient.removeQueries();
 			queryClient.setQueryData(["currentUser"], user);
@@ -55,26 +46,25 @@ export function useSetup() {
 
 /** Changes the current user's password; nothing cached changes, and this session stays. */
 export function useChangePassword() {
-	return useMutation({ mutationFn: (input: PasswordChange) => httpClient.put("/api/me/password", input) });
+	return useMutation({ mutationFn: (input: PasswordChange) => call(ops.auth.changePassword, { body: input }) });
 }
 
 /** Sets another user's admin flag; admin only. */
 export function useSetAdmin(username: string) {
 	return useMutation({
-		mutationFn: async (isAdmin: boolean): Promise<User> =>
-			User.parse(await httpClient.put(`/api/users/${username}/admin`, { isAdmin })),
+		mutationFn: (isAdmin: boolean) => call(ops.user.setAdmin, { params: { username }, body: { isAdmin } }),
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["users"] }),
 	});
 }
 
 /** Sets any user's password; admin only. That user is logged out everywhere. */
 export function useSetPassword(username: string) {
-	return useMutation({ mutationFn: (input: PasswordSet) => httpClient.put(`/api/users/${username}/password`, input) });
+	return useMutation({ mutationFn: (input: PasswordSet) => call(ops.user.setPassword, { params: { username }, body: input }) });
 }
 
 export function useCreateUser() {
 	return useMutation({
-		mutationFn: async (input: NewUser): Promise<User> => User.parse(await httpClient.post("/api/users", input)),
+		mutationFn: (input: NewUser) => call(ops.user.createUser, { body: input }),
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["users"] }),
 	});
 }
@@ -85,18 +75,15 @@ export function useCreateUser() {
 /** Adds a tag to the list; a name another tag has is refused. */
 export function useCreateTag() {
 	return useMutation({
-		mutationFn: async (input: NewTag): Promise<Tag> => Tag.parse(await httpClient.post("/api/tags", input)),
+		mutationFn: (input: NewTag) => call(ops.tag.createTag, { body: input }),
 		onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: ["tags"] }), invalidateTaskQueries()]),
 	});
 }
 
-// A tag name may hold spaces and `/`, so a path carries it encoded.
-
 /** Renames, recolors, or moves to another group the tag `name`; a new name is renamed on every task and draft that carries the old one. */
 export function useUpdateTag(name: string) {
 	return useMutation({
-		mutationFn: async (patch: TagPatch): Promise<Tag> =>
-			Tag.parse(await httpClient.patch(`/api/tags/${encodeURIComponent(name)}`, patch)),
+		mutationFn: (patch: TagPatch) => call(ops.tag.updateTag, { params: { name }, body: patch }),
 		onSuccess: () =>
 			Promise.all([
 				queryClient.invalidateQueries({ queryKey: ["tags"] }),
@@ -109,7 +96,7 @@ export function useUpdateTag(name: string) {
 /** Takes the tag of the name given off the list; the tasks keep its name, shown in grey. */
 export function useDeleteTag() {
 	return useMutation({
-		mutationFn: (name: string) => httpClient.delete(`/api/tags/${encodeURIComponent(name)}`),
+		mutationFn: (name: string) => call(ops.tag.deleteTag, { params: { name } }),
 		onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: ["tags"] }), invalidateTaskQueries()]),
 	});
 }
@@ -120,7 +107,7 @@ export function useDeleteTag() {
  */
 export function useOrderTags() {
 	return useMutation({
-		mutationFn: async (order: TagOrder): Promise<Tag[]> => z.array(Tag).parse(await httpClient.put("/api/tag-order", order)),
+		mutationFn: (order: TagOrder) => call(ops.tag.orderTags, { body: order }),
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["tags"] }),
 	});
 }
@@ -136,7 +123,7 @@ function invalidateTagGroupQueries(): Promise<unknown> {
 /** Adds a group with no tags in it; a name another group has is refused. */
 export function useCreateTagGroup() {
 	return useMutation({
-		mutationFn: async (input: NewTagGroup): Promise<TagGroup> => TagGroup.parse(await httpClient.post("/api/tag-groups", input)),
+		mutationFn: (input: NewTagGroup) => call(ops.tag.createTagGroup, { body: input }),
 		onSuccess: () => invalidateTagGroupQueries(),
 	});
 }
@@ -144,8 +131,7 @@ export function useCreateTagGroup() {
 /** Puts the groups named first, in the order given. */
 export function useOrderTagGroups() {
 	return useMutation({
-		mutationFn: async (order: TagGroupOrder): Promise<TagGroup[]> =>
-			z.array(TagGroup).parse(await httpClient.put("/api/tag-group-order", order)),
+		mutationFn: (order: TagGroupOrder) => call(ops.tag.orderTagGroups, { body: order }),
 		onSuccess: () => invalidateTagGroupQueries(),
 	});
 }
@@ -153,8 +139,7 @@ export function useOrderTagGroups() {
 /** Renames the group `name`, or gives it another icon; its tags stay in it. */
 export function useUpdateTagGroup(name: string) {
 	return useMutation({
-		mutationFn: async (patch: TagGroupPatch): Promise<TagGroup> =>
-			TagGroup.parse(await httpClient.patch(`/api/tag-groups/${encodeURIComponent(name)}`, patch)),
+		mutationFn: (patch: TagGroupPatch) => call(ops.tag.updateTagGroup, { params: { name }, body: patch }),
 		onSuccess: () => invalidateTagGroupQueries(),
 	});
 }
@@ -162,7 +147,7 @@ export function useUpdateTagGroup(name: string) {
 /** Deletes the group of the name given; its tags stay, with no group. */
 export function useDeleteTagGroup() {
 	return useMutation({
-		mutationFn: (name: string) => httpClient.delete(`/api/tag-groups/${encodeURIComponent(name)}`),
+		mutationFn: (name: string) => call(ops.tag.deleteTagGroup, { params: { name } }),
 		onSuccess: () => invalidateTagGroupQueries(),
 	});
 }
@@ -173,7 +158,7 @@ export function useDeleteTagGroup() {
  */
 export function useCreateTask() {
 	return useMutation({
-		mutationFn: async (input: NewTask): Promise<Task> => Task.parse(await httpClient.post("/api/tasks", input)),
+		mutationFn: (input: NewTask) => call(ops.task.createTask, { body: input }),
 		onSuccess: (_task, input) =>
 			Promise.all([
 				invalidateTaskQueries(),
@@ -198,7 +183,7 @@ export function useIsUpdatingTask(taskId: number): boolean {
 export function useUpdateTask(task: Task, caller: string) {
 	return useMutation({
 		mutationKey: [...UPDATE_TASK, task.id],
-		mutationFn: async (patch: TaskPatch): Promise<Task> => Task.parse(await httpClient.patch(`/api/tasks/${task.id}`, patch)),
+		mutationFn: (patch: TaskPatch) => call(ops.task.updateTask, { params: { taskId: task.id }, body: patch }),
 		onSuccess: (updated) => {
 			if (updated.members.some((member) => member.username === caller)) return invalidateTaskQueries();
 			return Promise.all([
@@ -217,7 +202,7 @@ export const MARK_TASK_READ = ["markTaskRead"];
 export function useMarkTaskRead(taskId: number) {
 	return useMutation({
 		mutationKey: MARK_TASK_READ,
-		mutationFn: (input: MarkTaskRead) => httpClient.post(`/api/tasks/${taskId}/read`, input),
+		mutationFn: (input: MarkTaskRead) => call(ops.task.markTaskRead, { params: { taskId }, body: input }),
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),
 	});
 }
@@ -225,7 +210,7 @@ export function useMarkTaskRead(taskId: number) {
 /** Clears every unread notification of the user. */
 export function useMarkAllNotificationsRead() {
 	return useMutation({
-		mutationFn: () => httpClient.post("/api/notifications/read-all"),
+		mutationFn: () => call(ops.notification.markAllNotificationsRead),
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),
 	});
 }
@@ -233,7 +218,7 @@ export function useMarkAllNotificationsRead() {
 /** Binds the browser's push subscription to the session. Nothing cached changes. */
 export function useSetPushSubscription() {
 	return useMutation({
-		mutationFn: (device: PushDevice) => httpClient.put("/api/push/subscription", device),
+		mutationFn: (device: PushDevice) => call(ops.push.setPushSubscription, { body: device }),
 	});
 }
 
@@ -248,14 +233,14 @@ export function useSetPushEnabled(vapidPublicKey: string) {
 	return useMutation({
 		mutationFn: async (on: boolean): Promise<void> => {
 			if (!on) {
-				await httpClient.delete("/api/push/subscription");
+				await call(ops.push.removePushSubscription);
 				await unsubscribeFromPush();
 				return;
 			}
 			// The first await after the tap must be this one, or iOS drops the user gesture and denies.
 			const result = await Notification.requestPermission();
 			if (result !== "granted") throw new Error("Notifications are blocked for this app in the browser's settings.");
-			await httpClient.put("/api/push/subscription", await subscribeToPush(vapidPublicKey));
+			await call(ops.push.setPushSubscription, { body: await subscribeToPush(vapidPublicKey) });
 		},
 	});
 }
@@ -263,7 +248,7 @@ export function useSetPushEnabled(vapidPublicKey: string) {
 /** Sends a message to the user's agent; the answer is the chat with the message in it, pending or failed at once. */
 export function useSendChatMessage() {
 	return useMutation({
-		mutationFn: async (input: NewChatMessage): Promise<Chat> => Chat.parse(await httpClient.post("/api/chat/messages", input)),
+		mutationFn: (input: NewChatMessage) => call(ops.chat.sendChatMessage, { body: input }),
 		onSuccess: (chat) => queryClient.setQueryData(["chat"], chat),
 	});
 }
@@ -271,7 +256,7 @@ export function useSendChatMessage() {
 /** Stops the answer the user awaits; aiwe ends it as failed in seconds, which the polled chat shows. */
 export function useStopChatAnswer() {
 	return useMutation({
-		mutationFn: async (): Promise<Chat> => Chat.parse(await httpClient.post("/api/chat/stop")),
+		mutationFn: () => call(ops.chat.stopChatAnswer),
 		onSuccess: (chat) => queryClient.setQueryData(["chat"], chat),
 	});
 }
@@ -283,16 +268,13 @@ export function useStopChatAnswer() {
  */
 export function useSaveDraft() {
 	return useMutation({
-		mutationFn: async ({ fields, opened }: { fields: DraftFields; opened?: Draft }): Promise<Draft> =>
-			Draft.parse(
-				opened === undefined
-					? await httpClient.post("/api/drafts", fields)
-					: await httpClient.put(`/api/drafts/${opened.number}`, {
-							...fields,
-							createdAt: opened.createdAt,
-							updatedAt: opened.updatedAt,
-						}),
-			),
+		mutationFn: ({ fields, opened }: { fields: DraftFields; opened?: Draft }) =>
+			opened === undefined
+				? call(ops.draft.createDraft, { body: fields })
+				: call(ops.draft.updateDraft, {
+						params: { draftNumber: opened.number },
+						body: { ...fields, createdAt: opened.createdAt, updatedAt: opened.updatedAt },
+					}),
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["drafts"], exact: true }),
 	});
 }
@@ -304,7 +286,7 @@ export function useSaveDraft() {
 export function useDeleteDraft() {
 	return useMutation({
 		mutationFn: (opened: Draft) =>
-			httpClient.delete(`/api/drafts/${opened.number}?createdAt=${encodeURIComponent(opened.createdAt)}`),
+			call(ops.draft.deleteDraft, { params: { draftNumber: opened.number }, query: { createdAt: opened.createdAt } }),
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["drafts"], exact: true }),
 	});
 }
@@ -312,7 +294,7 @@ export function useDeleteDraft() {
 /** Makes a backup file of the whole database; admin only. */
 export function useCreateBackup() {
 	return useMutation({
-		mutationFn: async (): Promise<Backup> => Backup.parse(await httpClient.post("/api/admin/backups")),
+		mutationFn: () => call(ops.backup.createBackup),
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "backups"] }),
 	});
 }
@@ -320,8 +302,7 @@ export function useCreateBackup() {
 /** Renames the backup `name`; admin only. */
 export function useRenameBackup(name: string) {
 	return useMutation({
-		mutationFn: async (input: BackupRename): Promise<Backup> =>
-			Backup.parse(await httpClient.patch(`/api/admin/backups/${name}`, input)),
+		mutationFn: (input: BackupRename) => call(ops.backup.renameBackup, { params: { name }, body: input }),
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "backups"] }),
 	});
 }
@@ -333,7 +314,7 @@ export function useUploadBackup() {
 			const body = new FormData();
 			body.append("file", input.file);
 			body.append("name", input.name);
-			return Backup.parse(await httpClient.post("/api/admin/backups/upload", body));
+			return Backup.parse(await postForm("/api/admin/backups/upload", body));
 		},
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "backups"] }),
 	});
@@ -342,7 +323,7 @@ export function useUploadBackup() {
 /** Removes the backup `name`; admin only. */
 export function useDeleteBackup() {
 	return useMutation({
-		mutationFn: (name: string) => httpClient.delete(`/api/admin/backups/${name}`),
+		mutationFn: (name: string) => call(ops.backup.deleteBackup, { params: { name } }),
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "backups"] }),
 	});
 }
@@ -354,8 +335,7 @@ export function useDeleteBackup() {
  */
 export function useRestoreBackup() {
 	return useMutation({
-		mutationFn: async (name: string): Promise<Backup> =>
-			Backup.parse(await httpClient.post(`/api/admin/backups/${name}/restore`)),
+		mutationFn: (name: string) => call(ops.backup.restoreBackup, { params: { name } }),
 		onSuccess: () => queryClient.setQueryData(["currentUser"], null),
 	});
 }

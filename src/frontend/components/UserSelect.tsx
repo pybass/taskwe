@@ -1,5 +1,5 @@
 import { Select, type SelectProps } from "@mantine/core";
-import type { User } from "#shared/user.ts";
+import type { User } from "#shared/models/user.ts";
 import { Username } from "@/components/Username.tsx";
 
 /**

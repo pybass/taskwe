@@ -1,8 +1,9 @@
 // Reference file: a draft of a new task, which its author or the agent of the chat writes and the author turns into a task.
 
 import { z } from "zod";
-import { DraftNumber, Timestamp, Username } from "#shared/base.ts";
-import { NewTask } from "#shared/task.ts";
+import { Timestamp } from "#shared/base.ts";
+import { DraftNumber, NewTask } from "#shared/models/task.ts";
+import { Username } from "#shared/models/user.ts";
 
 /**
  * What a draft holds: the fields of the new task form, `NewTask` without `notify` and `draft`, with their defaults, so a title alone is a draft. A write gives the whole of it, and is checked at once as
@@ -13,30 +14,6 @@ import { NewTask } from "#shared/task.ts";
  */
 export const DraftFields = NewTask.omit({ notify: true, draft: true });
 export type DraftFields = z.infer<typeof DraftFields>;
-
-/**
- * What the agent of the chat gives for a new draft: `DraftFields`, but a missing `assignee` is the draft's author, as
- * the new task form starts, and null is nobody.
- */
-export const AgentNewDraft = DraftFields.extend({ assignee: Username.nullable().optional() });
-export type AgentNewDraft = z.infer<typeof AgentNewDraft>;
-
-/**
- * What the agent of the chat changes in a draft: a field left out stays as the draft has it, and null, or an empty
- * text or list, clears it. A list replaces the whole list. The draft with the change is checked as `DraftFields`.
- */
-export const AgentDraftPatch = z.object({
-	// Not `DraftFields.partial()`: that keeps the defaults, so a missing field would reset.
-	title: DraftFields.shape.title.optional(),
-	body: DraftFields.shape.body.unwrap().optional(),
-	dueDate: DraftFields.shape.dueDate.unwrap().optional(),
-	assignee: DraftFields.shape.assignee.unwrap().optional(),
-	members: DraftFields.shape.members.unwrap().optional(),
-	tags: DraftFields.shape.tags.unwrap().optional(),
-	repeatDays: DraftFields.shape.repeatDays.unwrap().optional(),
-	checklist: DraftFields.shape.checklist.unwrap().optional(),
-});
-export type AgentDraftPatch = z.infer<typeof AgentDraftPatch>;
 
 /**
  * A draft of a new task. Only its author sees it, until it becomes a task through `NewTask.draft` or is deleted.

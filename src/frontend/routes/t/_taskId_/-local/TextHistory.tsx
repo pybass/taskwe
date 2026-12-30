@@ -1,6 +1,6 @@
 import { Anchor, Group, Modal, Paper, Stack, Text } from "@mantine/core";
 import { useState } from "react";
-import type { TaskEvent } from "#shared/event.ts";
+import type { TaskEvent } from "#shared/models/event.ts";
 import { Markdown } from "@/components/Markdown.tsx";
 import { Username } from "@/components/Username.tsx";
 import { formatShortDate } from "@/utils/format.ts";

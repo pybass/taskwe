@@ -2,10 +2,10 @@
 // queries of the task routes.
 
 import { z } from "zod";
-import { Day, DraftNumber, Id, Timestamp, Username } from "#shared/base.ts";
-import { CommentBody, CommentNumber } from "#shared/comment.ts";
-import { TagName } from "#shared/tag.ts";
-import type { User } from "#shared/user.ts";
+import { Day, Id, Timestamp } from "#shared/base.ts";
+import { CommentBody, CommentNumber } from "#shared/models/comment.ts";
+import { TagName } from "#shared/models/tag.ts";
+import { type User, Username } from "#shared/models/user.ts";
 
 /**
  * A member's role in a task, in rank order: a higher role may do everything a lower one may.
@@ -85,7 +85,8 @@ export type ChecklistItem = z.infer<typeof ChecklistItem>;
  */
 export const Task = z.object({
 	// The public number too, one sequence: shown as #{id}, the URL is /t/{id}, and a mention in a body or a comment is
-	// #{id}. Never reused, and never changes, so links and mentions keep working.
+	// #{id}. Never reused, and never changes, so links and mentions keep working. Guessable is fine: access is decided
+	// by membership, never by secrecy.
 	id: Id,
 	title: TaskTitle,
 	body: TaskBody,
@@ -157,6 +158,16 @@ export const NotifyUsers = z
 	.array(Username)
 	.refine((usernames) => new Set(usernames).size === usernames.length, "A user is named once")
 	.default([]);
+
+/**
+ * A draft's key among the drafts of its author, unique only together with the author. A new draft takes the next free
+ * number after the last one given, in a circle from 1 to 99; while all of these are in use, the smallest free number
+ * from 100. So a number comes back once its draft is gone, and an old link may open another draft: the number with the
+ * draft's `createdAt` tells one draft from a later one. A restore of a backup sets the last number given back too, so a
+ * number given since the backup may come again soon. Written "Draft 27", never "#27", which is task 27.
+ */
+// Not in draft.ts: that file is made from `NewTask`, and the two would import each other.
+export const DraftNumber = z.int().min(1);
 
 /**
  * The create body. The caller is the new task's author and a manager of it, whatever `members` says; `members` adds

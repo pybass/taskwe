@@ -1,6 +1,6 @@
 import { Button, Checkbox, Popover, Stack } from "@mantine/core";
 import { IconBell } from "@tabler/icons-react";
-import type { TaskMember } from "#shared/task.ts";
+import type { TaskMember } from "#shared/models/task.ts";
 import { api } from "@/api/index.ts";
 import "./notify-users-picker.css";
 

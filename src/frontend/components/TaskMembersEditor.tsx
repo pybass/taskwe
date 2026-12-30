@@ -1,5 +1,5 @@
 import { CloseButton, Group, Select, Stack, Text } from "@mantine/core";
-import { TASK_ROLES, type TaskMember, TaskRole } from "#shared/task.ts";
+import { TASK_ROLES, type TaskMember, TaskRole } from "#shared/models/task.ts";
 import { api } from "@/api/index.ts";
 import { Username } from "./Username.tsx";
 import { UserSelect } from "./UserSelect.tsx";

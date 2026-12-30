@@ -1,19 +1,12 @@
+import { ops } from "#shared/api/index.ts";
 import type { Api } from "../../core/api.ts";
-import { routes, withToken } from "../http.ts";
+import { serve } from "../http.ts";
 
+/** The routes of the unread notifications. */
 export function createNotificationRoutes(api: Api) {
-	return routes({
-		"/api/notifications": {
-			GET: withToken((token) => Response.json(api.listUnreadNotifications(token))),
-		},
-		"/api/notifications/count": {
-			GET: withToken((token) => Response.json(api.countUnreadTasks(token))),
-		},
-		"/api/notifications/read-all": {
-			POST: withToken((token) => {
-				api.markAllNotificationsRead(token);
-				return new Response(null, { status: 204 });
-			}),
-		},
+	return serve(ops.notification, {
+		listUnreadNotifications: (token) => api.listUnreadNotifications(token),
+		countUnreadTasks: (token) => api.countUnreadTasks(token),
+		markAllNotificationsRead: (token) => api.markAllNotificationsRead(token),
 	});
 }

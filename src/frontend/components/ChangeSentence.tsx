@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import type { z } from "zod";
-import type { AdminEvent, Event, TaskUpdatedData } from "#shared/event.ts";
-import type { TaskMember } from "#shared/task.ts";
+import type { AdminEvent, Event, TaskUpdatedData } from "#shared/models/event.ts";
+import type { TaskMember } from "#shared/models/task.ts";
 import { formatRepeat, formatShortDate } from "@/utils/format.ts";
 import { DueDate } from "./DueDate.tsx";
 import { TagGroupMark, TagMark, TagMarks } from "./TagMarks.tsx";

@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { SearchFound, SearchPage, SearchQuery, SnippetPart } from "#shared/search.ts";
-import { TASK_PAGE_SIZE } from "#shared/task.ts";
+import type { SearchFound, SearchPage, SearchQuery, SnippetPart } from "#shared/models/search.ts";
+import { TASK_PAGE_SIZE } from "#shared/models/task.ts";
 import type { Core } from "../../core.ts";
 import { READABLE_TASKS, TAGGED_TASKS, TASK_COLUMNS, TaskRow } from "../task/models.ts";
 

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AnswerStatus, type Chat, ChatMessage, type NewChatMessage } from "#shared/chat.ts";
+import { AnswerStatus, type Chat, ChatMessage, type NewChatMessage } from "#shared/models/chat.ts";
 import type { Core } from "../../core.ts";
 import { AppError } from "../../errors.ts";
 

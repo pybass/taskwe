@@ -2,7 +2,7 @@ import { CloseButton, Group, Pagination, Text } from "@mantine/core";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
 import { z } from "zod";
-import { TASK_PAGE_SIZE, type Task, TaskListQuery } from "#shared/task.ts";
+import { TASK_PAGE_SIZE, type Task, TaskListQuery } from "#shared/models/task.ts";
 import { api } from "@/api/index.ts";
 import { TagMark } from "@/components/TagMarks.tsx";
 import { TaskRow } from "@/components/TaskRow.tsx";

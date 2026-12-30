@@ -1,8 +1,8 @@
 import { ActionIcon, Box, Text } from "@mantine/core";
 import { IconPencil } from "@tabler/icons-react";
 import { useLocation } from "@tanstack/react-router";
-import type { TaskEvent } from "#shared/event.ts";
-import type { Task } from "#shared/task.ts";
+import type { TaskEvent } from "#shared/models/event.ts";
+import type { Task } from "#shared/models/task.ts";
 import { api } from "@/api/index.ts";
 import { ChangeSentence } from "@/components/ChangeSentence.tsx";
 import { Markdown } from "@/components/Markdown.tsx";

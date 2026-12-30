@@ -1,8 +1,8 @@
-import { Comment } from "#shared/comment.ts";
+import { Comment } from "#shared/models/comment.ts";
 import type { Core } from "../../core.ts";
 import { AppError } from "../../errors.ts";
 
-// The columns of a comment row, aliased to the JSON names, so every read parses with the shared schema. The internal
+// The columns of a comment row, aliased to the JSON names, so every read parses with `Comment`. The internal
 // `id` stays out: it is the search index's key only.
 const COLUMNS = "task_id AS taskId, number, author, body, created_at AS createdAt";
 

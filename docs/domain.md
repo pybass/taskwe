@@ -157,7 +157,7 @@ groups: a sorting is many drags, and the order changes no task. A tag dragged in
 change of its group. A new kind of data is recorded unless added to the list. So every other row can be rebuilt from the
 events alone, in id order, the users without their passwords and last draft numbers, the tags and their groups without
 their order, and with the usernames as they were before any rename by a script. The rows stay the
-truth for every read; nothing replays the events. `Event` in `src/shared/event.ts` holds the list and the rule in full.
+truth for every read; nothing replays the events. `Event` in `src/shared/models/event.ts` holds the list and the rule in full.
 
 A user changes a task only through two forms, each one write with one event and one notify list: the new task form,
 `task.created`, and the update form, `task.updated`. A tick, a removed done, and a comment edit are parts of the
@@ -207,7 +207,7 @@ can receive them, the installed app on iOS, and the phone shows each one while t
 pool", "alice commented: ...", the first 100 characters of a comment, one per task, and sets the app icon's badge to
 the unread task count. The subscription belongs to the session, so it ends with it: on logout, on a password change,
 or when the session expires. The server posts only to the push services of the known browsers, listed in
-`src/shared/push.ts`; a browser with another one cannot turn push on. The server's push key pair is made on first
+`src/shared/models/push.ts`; a browser with another one cannot turn push on. The server's push key pair is made on first
 use and kept in the database. A restored or seeded database brings other
 keys, and a phone then subscribes again on its next open. A push is sent after the write and may arrive late or
 never; the unread rows stay the truth, and the app sets the badge from them on every open.

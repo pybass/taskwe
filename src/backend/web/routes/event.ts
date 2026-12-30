@@ -1,16 +1,12 @@
+import { ops } from "#shared/api/index.ts";
 import type { Api } from "../../core/api.ts";
-import { parseId, routes, withToken } from "../http.ts";
+import { serve } from "../http.ts";
 
+/** The routes that read the events. */
 export function createEventRoutes(api: Api) {
-	return routes({
-		"/api/activity": {
-			GET: withToken((token) => Response.json(api.listActivity(token))),
-		},
-		"/api/admin/events": {
-			GET: withToken((token) => Response.json(api.listAdminEvents(token))),
-		},
-		"/api/tasks/:taskId/events": {
-			GET: withToken((token, req) => Response.json(api.listTaskEvents(token, parseId(req.params.taskId)))),
-		},
+	return serve(ops.event, {
+		listActivity: (token) => api.listActivity(token),
+		listTaskEvents: (token, { params }) => api.listTaskEvents(token, params.taskId),
+		listAdminEvents: (token) => api.listAdminEvents(token),
 	});
 }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Draft, DraftFields } from "#shared/draft.ts";
+import { Draft, DraftFields } from "#shared/models/draft.ts";
 import type { Core } from "../../core.ts";
 import { jsonText } from "../../db/json.ts";
 import { AppError } from "../../errors.ts";

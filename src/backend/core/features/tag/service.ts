@@ -1,17 +1,15 @@
 import { z } from "zod";
-import type { AdminEvent } from "#shared/event.ts";
+import type { AdminEvent } from "#shared/models/event.ts";
 import {
 	type NewTag,
 	type NewTagGroup,
-	sortByPosition,
-	sortTags,
 	Tag,
 	TagGroup,
 	type TagGroupOrder,
 	type TagGroupPatch,
 	type TagOrder,
 	type TagPatch,
-} from "#shared/tag.ts";
+} from "#shared/models/tag.ts";
 import type { Core } from "../../core.ts";
 import { AppError } from "../../errors.ts";
 
@@ -21,6 +19,11 @@ const GROUP_COLUMNS = "name, icon, position, created_at AS createdAt, one_per_ta
 /** A boolean column, 0 or 1, as the boolean of the API. */
 const Flag = z.literal([0, 1]).transform((flag) => flag === 1);
 
+/** Groups, or tags of one group, by position, then name. */
+function sortByPosition<T extends { name: string; position: number }>(items: T[]): T[] {
+	return [...items].sort((a, b) => a.position - b.position || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
 /**
  * Owner of the `tags` and `tag_groups` tables and of the names in `task_tags`: a rename of a tag rewrites them. Every write
  * but a change of order records its event, by the actor given.
@@ -28,9 +31,15 @@ const Flag = z.literal([0, 1]).transform((flag) => flag === 1);
 export class TagService {
 	constructor(private readonly core: Core) {}
 
-	/** Every tag, in the order of `sortTags`. */
+	/**
+	 * Every tag: by group, in the order of `listTagGroups`, then by position and name, the tags with no group last. Every
+	 * list of tags and the badges on a task follow this order.
+	 */
 	listTags(): Tag[] {
-		return sortTags(z.array(Tag).parse(this.core.db.query(`SELECT ${COLUMNS} FROM tags`).all()), this.listTagGroups());
+		const tags = z.array(Tag).parse(this.core.db.query(`SELECT ${COLUMNS} FROM tags`).all());
+		return [...this.listTagGroups().map((group) => group.name), null].flatMap((groupName) =>
+			sortByPosition(tags.filter((tag) => tag.groupName === groupName)),
+		);
 	}
 
 	/** The tag named `name`, exact match; an unknown name is a `not_found`. */

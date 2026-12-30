@@ -1,6 +1,7 @@
-import type { BunRequest, Serve } from "bun";
+import type { BunRequest, Server } from "bun";
 import { z } from "zod";
 import type { ErrorBody, ErrorCode } from "#shared/error.ts";
+import type { Operation, OperationAnswer, OperationInput } from "#shared/operation.ts";
 import { AppError } from "../core/errors.ts";
 import { BUILD } from "./build.ts";
 
@@ -16,13 +17,6 @@ const ERROR_STATUS: Record<ErrorCode, number> = {
 	internal: 500,
 };
 
-type Handler<Path extends string> = (req: BunRequest<Path>) => Response | Promise<Response>;
-
-/** Identity with a purpose: it types each handler's `req.params` from its path key, the way `Bun.serve` does. */
-export function routes<R extends string>(table: Serve.Routes<undefined, R>): Serve.Routes<undefined, R> {
-	return table;
-}
-
 /** The answer to a failed request: the code and the message as `ErrorBody`, with the status of the code. */
 function errorResponse(code: ErrorCode, message: string): Response {
 	return Response.json({ code, message } satisfies ErrorBody, { status: ERROR_STATUS[code] });
@@ -33,8 +27,8 @@ function errorResponse(code: ErrorCode, message: string): Response {
  * `internal`. A bug and a failure of another app are logged with the cause. Every answer names the build in `x-build`,
  * so an open page learns of a new one.
  */
-export function handle<Path extends string>(handler: Handler<Path>): Handler<Path> {
-	const respond = async (req: BunRequest<Path>) => {
+export function handle(handler: (req: BunRequest) => Response | Promise<Response>): RouteHandler {
+	const respond = async (req: BunRequest) => {
 		try {
 			return await handler(req);
 		} catch (e) {
@@ -51,51 +45,109 @@ export function handle<Path extends string>(handler: Handler<Path>): Handler<Pat
 	};
 }
 
-/** Like `handle`, for a route that needs a session: the handler gets the cookie's token, or "" when there is no cookie. */
-export function withToken<Path extends string>(
-	handler: (token: string, req: BunRequest<Path>) => Response | Promise<Response>,
-): Handler<Path> {
-	// A missing cookie and a dead token are the same `unauthorized` from Api, so the message has one source.
-	return handle<Path>((req) => handler(req.cookies.get(SESSION_COOKIE) ?? "", req));
+/** The session token of the request, or "" without the cookie: a missing one and a dead one are the same `unauthorized` from Api. */
+export function sessionToken(req: BunRequest): string {
+	return req.cookies.get(SESSION_COOKIE) ?? "";
 }
 
-/** A route parameter as an integer; anything else is an `invalid_request` that names it, `id` unless told otherwise. */
-export function parseId(param: string, name = "id"): number {
-	const result = z.coerce.number().int().safeParse(param);
-	if (!result.success) throw new AppError("invalid_request", `The ${name} is not a number.`);
-	return result.data;
+/** A handler of one route, as `handle` makes it; `server` is there to change the limits of a request. */
+type RouteHandler = (req: BunRequest, server: Server<undefined>) => Response | Promise<Response>;
+
+/** The handlers of the API by path, then by method. */
+export type RouteTable = Record<string, Partial<Record<Operation["method"], RouteHandler>>>;
+
+/**
+ * What runs an operation: it gets the session token, "" without one, and the checked params, query, and body, and
+ * returns the answer. `headers` are those of the response, for a handler that sets a cookie.
+ */
+type OperationHandler<O extends Operation> = (
+	token: string,
+	input: OperationInput<O> & { headers: Headers },
+) => OperationAnswer<O> | Promise<OperationAnswer<O>>;
+
+/**
+ * The routes of a group of operations, a handler for each. What a handler gets has passed the schemas of the operation; a
+ * failure is an `invalid_request`. The answer is sent as JSON with a 200, and none as a 204.
+ */
+export function serve<const T extends Record<string, Operation>>(
+	group: T,
+	handlers: { [K in keyof T]: OperationHandler<T[K]> },
+): RouteTable;
+// The types of a handler and its operation are tied by name, which the signature above checks and a loop cannot.
+export function serve(
+	group: Record<string, Operation>,
+	handlers: Record<string, (token: string, input: { headers: Headers }) => unknown>,
+): RouteTable {
+	return mergeRoutes(
+		...Object.entries(group).map(([name, operation]) => ({
+			[operation.path]: {
+				[operation.method]: handle(async (req: BunRequest) => {
+					const headers = new Headers();
+					const input = { ...(await readInput(operation, req)), headers };
+					const answer = await handlers[name]?.(sessionToken(req), input);
+					return operation.answer === undefined
+						? new Response(null, { status: 204, headers })
+						: Response.json(answer, { headers });
+				}),
+			},
+		})),
+	);
 }
 
-/** A route parameter checked by `schema`, such as a username or a tag name; a failure is an `invalid_request` that names it. */
-export function parseParam<T>(param: string, schema: z.ZodType<T>, name: string): T {
-	const result = schema.safeParse(param);
-	if (!result.success) throw new AppError("invalid_request", `The ${name} is not valid.`);
-	return result.data;
+/**
+ * One table of all the routes given: a path in several tables keeps the methods of each, which a spread would lose. Throws
+ * when two routes have the same method and path, so such a mistake stops the start of the server.
+ */
+export function mergeRoutes(...tables: RouteTable[]): RouteTable {
+	const merged: RouteTable = {};
+	for (const table of tables) {
+		for (const [path, methods] of Object.entries(table)) {
+			const twice = Object.keys(methods).find((method) => method in (merged[path] ?? {}));
+			if (twice !== undefined) throw new Error(`Two routes for ${twice} ${path}`);
+			merged[path] = { ...merged[path], ...methods };
+		}
+	}
+	return merged;
 }
 
-/** Parse the search params with `schema`, a repeated param as a list when `lists` names it; a failure is an `invalid_request`. */
-export function readQuery<T>(req: Request, schema: z.ZodType<T>, lists: string[] = []): T {
-	const params = new URL(req.url).searchParams;
-	const result = schema.safeParse({
-		...Object.fromEntries(params),
-		...Object.fromEntries(lists.map((name) => [name, params.getAll(name)])),
-	});
+/** The params, the query, and the body of a request, each checked by its schema in `operation`; a failure is an `invalid_request`. */
+async function readInput(operation: Operation, req: BunRequest) {
+	const { params = {}, query, lists = [], body } = operation;
+	const values: Record<string, string | undefined> = req.params;
+	const search = new URL(req.url).searchParams;
+	return {
+		params: Object.fromEntries(
+			Object.entries(params).map(([name, schema]) => {
+				const result = schema.safeParse(values[name]);
+				if (!result.success) throw new AppError("invalid_request", `The ${name} in the address is not valid.`);
+				return [name, result.data];
+			}),
+		),
+		query:
+			query &&
+			check(query, {
+				...Object.fromEntries(search),
+				...Object.fromEntries(lists.map((name) => [name, search.getAll(name)])),
+			}),
+		body: body && check(body, await readJson(req)),
+	};
+}
+
+/** `value` as `schema` gives it; a failure is an `invalid_request` that lists what is wrong. */
+function check(schema: z.ZodType, value: unknown): unknown {
+	const result = schema.safeParse(value);
 	if (!result.success) throw new AppError("invalid_request", z.prettifyError(result.error));
 	return result.data;
 }
 
-/** Parse a JSON body with `schema`. A wrong content type, unreadable JSON, and a schema failure are an `invalid_request`. */
-export async function readJson<T>(req: Request, schema: z.ZodType<T>): Promise<T> {
+/** The JSON body of a request, unchecked. A wrong content type and unreadable JSON are an `invalid_request`. */
+async function readJson(req: Request): Promise<unknown> {
 	if (req.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
 		throw new AppError("invalid_request", "Expected Content-Type: application/json.");
 	}
-	let body: unknown;
 	try {
-		body = await req.json();
+		return await req.json();
 	} catch (e) {
 		throw new AppError("invalid_request", "The body is not valid JSON.", { cause: e });
 	}
-	const result = schema.safeParse(body);
-	if (!result.success) throw new AppError("invalid_request", z.prettifyError(result.error));
-	return result.data;
 }

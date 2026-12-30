@@ -4,7 +4,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound, rootRouteId, stripSearchParams, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
-import { hasTaskRole } from "#shared/task.ts";
+import { hasTaskRole } from "#shared/models/task.ts";
 import { ApiError, api } from "@/api/index.ts";
 import { Markdown } from "@/components/Markdown.tsx";
 import { useActivityOrder } from "./-local/ActivityMenu.tsx";

@@ -1,5 +1,5 @@
 import { IconCircleCheck } from "@tabler/icons-react";
-import type { Task } from "#shared/task.ts";
+import type { Task } from "#shared/models/task.ts";
 import "./task-title.css";
 
 /**

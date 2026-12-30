@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ActivityEntry } from "#shared/event.ts";
+import type { ActivityEntry } from "#shared/models/event.ts";
 import type { Core } from "../../core.ts";
 import { ACTIVITY_COLUMNS, ActivityRow } from "../event/models.ts";
 import { READABLE_TASKS } from "../task/models.ts";
@@ -8,7 +8,7 @@ import { READABLE_TASKS } from "../task/models.ts";
 const UNREAD_FROM = `FROM notifications n JOIN events ON events.id = n.event_id JOIN tasks t ON t.id = events.task_id
 	WHERE n.username = $username AND t.id IN (${READABLE_TASKS})`;
 
-/** Owner of the `notifications` table: one row per user and event while unread. The rules are in notification.ts. */
+/** Owner of the `notifications` table: one row per user and event while unread. The rules are in models/notification.ts. */
 export class NotificationService {
 	constructor(private readonly core: Core) {}
 

@@ -7,7 +7,7 @@ import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import type { NewTask, Task, TaskMember, TaskPatch, TaskRole } from "#shared/task.ts";
+import type { NewTask, Task, TaskMember, TaskPatch, TaskRole } from "#shared/models/task.ts";
 import { Core } from "../src/backend/core/core.ts";
 
 const PRESETS = {

@@ -1,7 +1,7 @@
 import { ActionIcon, Text } from "@mantine/core";
 import { IconTrash } from "@tabler/icons-react";
-import type { TaskEvent } from "#shared/event.ts";
-import type { Task } from "#shared/task.ts";
+import type { TaskEvent } from "#shared/models/event.ts";
+import type { Task } from "#shared/models/task.ts";
 
 /**
  * The dones the user marked for removal on the task page and has not sent yet, by the id of the event that recorded

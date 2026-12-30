@@ -1,4 +1,5 @@
 import { ErrorBody, ErrorCode } from "#shared/error.ts";
+import { type Operation, type OperationAnswer, type OperationInput, operationPath } from "#shared/operation.ts";
 import { checkBuild } from "./build.ts";
 import { setOffline } from "./connection.ts";
 
@@ -66,10 +67,24 @@ async function request(method: string, path: string, body?: unknown): Promise<un
 	return res.status === 204 ? undefined : await res.json();
 }
 
-export const httpClient = {
-	get: (path: string) => request("GET", path),
-	post: (path: string, body?: unknown) => request("POST", path, body),
-	put: (path: string, body: unknown) => request("PUT", path, body),
-	patch: (path: string, body: unknown) => request("PATCH", path, body),
-	delete: (path: string) => request("DELETE", path),
-};
+/**
+ * Call an operation of the API and return its answer, checked by its schema. The input holds the params, the query, and
+ * the body the operation has; one with none of them takes no input. Rejects with an ApiError or a NetworkError.
+ */
+export function call<O extends Operation>(
+	operation: O,
+	...input: unknown extends OperationInput<O> ? [] : [OperationInput<O>]
+): Promise<OperationAnswer<O>>;
+// The type of the answer is tied to its schema by the signature above, which the body of a generic function cannot show.
+export async function call(
+	operation: Operation,
+	input: { params?: Record<string, unknown>; query?: Record<string, unknown>; body?: unknown } = {},
+): Promise<unknown> {
+	const answer = await request(operation.method, operationPath(operation, input), input.body);
+	return operation.answer?.parse(answer);
+}
+
+/** Send a multipart form to `path` with a POST and return the JSON answer unparsed: for a file, which no `Operation` takes. */
+export function postForm(path: string, form: FormData): Promise<unknown> {
+	return request("POST", path, form);
+}

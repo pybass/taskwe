@@ -2,7 +2,7 @@ import { ActionIcon } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { IconPencil } from "@tabler/icons-react";
-import type { TagGroup } from "#shared/tag.ts";
+import type { TagGroup } from "#shared/models/tag.ts";
 import { api } from "@/api/index.ts";
 import { TagGroupModal } from "./TagGroupModal.tsx";
 

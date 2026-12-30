@@ -1,6 +1,6 @@
 import { Anchor, CloseButton, Group, type MantineSize, NumberInput, Stack, Text } from "@mantine/core";
 import { useState } from "react";
-import { RepeatDays } from "#shared/task.ts";
+import { RepeatDays } from "#shared/models/task.ts";
 import { addDays, today } from "@/utils/format.ts";
 import { DayInput } from "./DayInput.tsx";
 

@@ -1,16 +1,9 @@
 import { queryOptions } from "@tanstack/react-query";
-import { z } from "zod";
-import { Backup, SchemaDifferences } from "#shared/backup.ts";
-import { Chat } from "#shared/chat.ts";
-import { Draft } from "#shared/draft.ts";
-import { ActivityEntry, AdminEvent, TaskEvent } from "#shared/event.ts";
-import { UnreadCount } from "#shared/notification.ts";
-import { PushConfig } from "#shared/push.ts";
-import { SearchPage, type SearchQuery } from "#shared/search.ts";
-import { Icon, Tag, TagGroup } from "#shared/tag.ts";
-import { Task, TaskCounts, type TaskListQuery, TaskMention, TaskPage } from "#shared/task.ts";
-import { SetupState, User } from "#shared/user.ts";
-import { ApiError, httpClient } from "./httpClient.ts";
+import { ops } from "#shared/api/index.ts";
+import type { SearchQuery } from "#shared/models/search.ts";
+import type { TaskListQuery, TaskMention } from "#shared/models/task.ts";
+import type { User } from "#shared/models/user.ts";
+import { ApiError, call } from "./httpClient.ts";
 
 // A query key follows the API path below /api where it can, so invalidating a prefix hits every query under it.
 
@@ -20,7 +13,7 @@ export function currentUser() {
 		queryKey: ["currentUser"],
 		queryFn: async (): Promise<User | null> => {
 			try {
-				return User.parse(await httpClient.get("/api/me"));
+				return await call(ops.auth.getCurrentUser);
 			} catch (e) {
 				if (e instanceof ApiError && e.code === "unauthorized") return null;
 				throw e;
@@ -38,7 +31,7 @@ export function currentUser() {
 export function getSetupState() {
 	return queryOptions({
 		queryKey: ["setup"],
-		queryFn: async () => SetupState.parse(await httpClient.get("/api/setup")),
+		queryFn: () => call(ops.auth.getSetupState),
 		gcTime: 0,
 	});
 }
@@ -46,7 +39,7 @@ export function getSetupState() {
 export function listUsers() {
 	return queryOptions({
 		queryKey: ["users"],
-		queryFn: async () => z.array(User).parse(await httpClient.get("/api/users")),
+		queryFn: () => call(ops.user.listUsers),
 	});
 }
 
@@ -54,14 +47,7 @@ export function listUsers() {
 export function listTasks(query: TaskListQuery) {
 	return queryOptions({
 		queryKey: ["tasks", "list", query],
-		queryFn: async () => {
-			const params = new URLSearchParams({ status: query.status, page: String(query.page), sort: query.sort });
-			if (query.order !== undefined) params.set("order", query.order);
-			if (query.author !== undefined) params.set("author", query.author);
-			if (query.assignee !== undefined) params.set("assignee", query.assignee);
-			for (const name of query.tag) params.append("tag", name);
-			return TaskPage.parse(await httpClient.get(`/api/tasks?${params}`));
-		},
+		queryFn: () => call(ops.task.listTasks, { query }),
 	});
 }
 
@@ -69,7 +55,7 @@ export function listTasks(query: TaskListQuery) {
 export function listTags() {
 	return queryOptions({
 		queryKey: ["tags"],
-		queryFn: async () => z.array(Tag).parse(await httpClient.get("/api/tags")),
+		queryFn: () => call(ops.tag.listTags),
 	});
 }
 
@@ -77,7 +63,7 @@ export function listTags() {
 export function listTagGroups() {
 	return queryOptions({
 		queryKey: ["tag-groups"],
-		queryFn: async () => z.array(TagGroup).parse(await httpClient.get("/api/tag-groups")),
+		queryFn: () => call(ops.tag.listTagGroups),
 	});
 }
 
@@ -88,7 +74,7 @@ export function listTagGroups() {
 export function searchIcons(q: string) {
 	return queryOptions({
 		queryKey: ["icons", q],
-		queryFn: async () => z.array(Icon).parse(await httpClient.get(`/api/icons?${new URLSearchParams({ q })}`)),
+		queryFn: () => call(ops.tag.searchIcons, { query: { q } }),
 		staleTime: Number.POSITIVE_INFINITY,
 		gcTime: 0,
 	});
@@ -98,7 +84,7 @@ export function searchIcons(q: string) {
 export function getTaskCounts() {
 	return queryOptions({
 		queryKey: ["tasks", "counts"],
-		queryFn: async () => TaskCounts.parse(await httpClient.get("/api/tasks/counts")),
+		queryFn: () => call(ops.task.countOpenTasks),
 	});
 }
 
@@ -106,7 +92,7 @@ export function getTaskCounts() {
 export function listMyTasks() {
 	return queryOptions({
 		queryKey: ["tasks", "mine"],
-		queryFn: async () => z.array(Task).parse(await httpClient.get("/api/tasks/mine")),
+		queryFn: () => call(ops.task.listMyTasks),
 	});
 }
 
@@ -114,7 +100,7 @@ export function listMyTasks() {
 export function getTask(taskId: number) {
 	return queryOptions({
 		queryKey: ["tasks", taskId],
-		queryFn: async () => Task.parse(await httpClient.get(`/api/tasks/${taskId}`)),
+		queryFn: () => call(ops.task.getTask, { params: { taskId } }),
 	});
 }
 
@@ -127,7 +113,7 @@ export function getTaskMention(taskId: number) {
 		queryKey: ["tasks", taskId, "mention"],
 		queryFn: async (): Promise<TaskMention | null> => {
 			try {
-				return TaskMention.parse(await httpClient.get(`/api/tasks/${taskId}/mention`));
+				return await call(ops.task.getTaskMention, { params: { taskId } });
 			} catch (e) {
 				if (e instanceof ApiError && e.code === "not_found") return null;
 				throw e;
@@ -140,11 +126,7 @@ export function getTaskMention(taskId: number) {
 export function searchTasks(query: SearchQuery) {
 	return queryOptions({
 		queryKey: ["tasks", "search", query],
-		queryFn: async () => {
-			const params = new URLSearchParams({ q: query.q, status: query.status, page: String(query.page) });
-			for (const name of query.tag) params.append("tag", name);
-			return SearchPage.parse(await httpClient.get(`/api/search?${params}`));
-		},
+		queryFn: () => call(ops.search.searchTasks, { query }),
 	});
 }
 
@@ -152,7 +134,7 @@ export function searchTasks(query: SearchQuery) {
 export function listActivity() {
 	return queryOptions({
 		queryKey: ["tasks", "activity"],
-		queryFn: async () => z.array(ActivityEntry).parse(await httpClient.get("/api/activity")),
+		queryFn: () => call(ops.event.listActivity),
 	});
 }
 
@@ -160,7 +142,7 @@ export function listActivity() {
 export function listTaskEvents(taskId: number) {
 	return queryOptions({
 		queryKey: ["tasks", taskId, "events"],
-		queryFn: async () => z.array(TaskEvent).parse(await httpClient.get(`/api/tasks/${taskId}/events`)),
+		queryFn: () => call(ops.event.listTaskEvents, { params: { taskId } }),
 	});
 }
 
@@ -168,7 +150,7 @@ export function listTaskEvents(taskId: number) {
 export function listUnreadNotifications() {
 	return queryOptions({
 		queryKey: ["notifications"],
-		queryFn: async () => z.array(ActivityEntry).parse(await httpClient.get("/api/notifications")),
+		queryFn: () => call(ops.notification.listUnreadNotifications),
 	});
 }
 
@@ -176,7 +158,7 @@ export function listUnreadNotifications() {
 export function countUnreadTasks() {
 	return queryOptions({
 		queryKey: ["notifications", "count"],
-		queryFn: async () => UnreadCount.parse(await httpClient.get("/api/notifications/count")),
+		queryFn: () => call(ops.notification.countUnreadTasks),
 	});
 }
 
@@ -184,7 +166,7 @@ export function countUnreadTasks() {
 export function getPushConfig() {
 	return queryOptions({
 		queryKey: ["push", "config"],
-		queryFn: async () => PushConfig.parse(await httpClient.get("/api/push/config")),
+		queryFn: () => call(ops.push.getPushConfig),
 		staleTime: Number.POSITIVE_INFINITY,
 	});
 }
@@ -196,7 +178,7 @@ export function getPushConfig() {
 export function getChat() {
 	return queryOptions({
 		queryKey: ["chat"],
-		queryFn: async () => Chat.parse(await httpClient.get("/api/chat")),
+		queryFn: () => call(ops.chat.getChat),
 	});
 }
 
@@ -204,7 +186,7 @@ export function getChat() {
 export function listSpeechModels() {
 	return queryOptions({
 		queryKey: ["dictations", "models"],
-		queryFn: async () => z.array(z.string()).parse(await httpClient.get("/api/dictations/models")),
+		queryFn: () => call(ops.dictation.listSpeechModels),
 	});
 }
 
@@ -215,7 +197,7 @@ export function listSpeechModels() {
 export function listDrafts() {
 	return queryOptions({
 		queryKey: ["drafts"],
-		queryFn: async () => z.array(Draft).parse(await httpClient.get("/api/drafts")),
+		queryFn: () => call(ops.draft.listDrafts),
 	});
 }
 
@@ -223,7 +205,7 @@ export function listDrafts() {
 export function getDraft(draftNumber: number) {
 	return queryOptions({
 		queryKey: ["drafts", draftNumber],
-		queryFn: async () => Draft.parse(await httpClient.get(`/api/drafts/${draftNumber}`)),
+		queryFn: () => call(ops.draft.getDraft, { params: { draftNumber } }),
 	});
 }
 
@@ -231,7 +213,7 @@ export function getDraft(draftNumber: number) {
 export function listBackups() {
 	return queryOptions({
 		queryKey: ["admin", "backups"],
-		queryFn: async () => z.array(Backup).parse(await httpClient.get("/api/admin/backups")),
+		queryFn: () => call(ops.backup.listBackups),
 	});
 }
 
@@ -239,7 +221,7 @@ export function listBackups() {
 export function listAdminEvents() {
 	return queryOptions({
 		queryKey: ["admin", "events"],
-		queryFn: async () => z.array(AdminEvent).parse(await httpClient.get("/api/admin/events")),
+		queryFn: () => call(ops.event.listAdminEvents),
 	});
 }
 
@@ -247,6 +229,6 @@ export function listAdminEvents() {
 export function checkSchema() {
 	return queryOptions({
 		queryKey: ["admin", "schema"],
-		queryFn: async () => SchemaDifferences.parse(await httpClient.get("/api/admin/schema")),
+		queryFn: () => call(ops.backup.checkSchema),
 	});
 }

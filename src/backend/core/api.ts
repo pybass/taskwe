@@ -1,32 +1,36 @@
 // Reference file: the contract of every operation, for a web route, a CLI, or a script that acts for a user.
 
-import type { Backup, SchemaDifferences } from "#shared/backup.ts";
 import {
 	AGENT_PAGE_SIZE,
+	type AgentDraftPatch,
 	type AgentHistory,
 	type AgentHistoryQuery,
+	type AgentNewDraft,
 	type AgentSearchResult,
 	type AgentTask,
 	type AgentTaskListQuery,
 	type AgentTaskPage,
 	type AgentTaskQuery,
 	type AgentTaskSearch,
-	type Chat,
-	type NewChatMessage,
-} from "#shared/chat.ts";
-import {
-	type AgentDraftPatch,
-	type AgentNewDraft,
-	type Draft,
-	type DraftDelete,
-	DraftFields,
-	type DraftUpdate,
-} from "#shared/draft.ts";
-import type { ActivityEntry, AdminEvent, TaskEvent } from "#shared/event.ts";
-import type { UnreadCount } from "#shared/notification.ts";
-import type { PushConfig, PushDevice } from "#shared/push.ts";
-import type { SearchPage, SearchQuery } from "#shared/search.ts";
-import type { Icon, NewTag, NewTagGroup, Tag, TagGroup, TagGroupOrder, TagGroupPatch, TagOrder, TagPatch } from "#shared/tag.ts";
+} from "#shared/models/agent.ts";
+import type { Backup, SchemaDifferences } from "#shared/models/backup.ts";
+import type { Chat, NewChatMessage } from "#shared/models/chat.ts";
+import { type Draft, type DraftDelete, DraftFields, type DraftUpdate } from "#shared/models/draft.ts";
+import type { ActivityEntry, AdminEvent, TaskEvent } from "#shared/models/event.ts";
+import type { UnreadCount } from "#shared/models/notification.ts";
+import type { PushConfig, PushDevice } from "#shared/models/push.ts";
+import type { SearchPage, SearchQuery } from "#shared/models/search.ts";
+import type {
+	Icon,
+	NewTag,
+	NewTagGroup,
+	Tag,
+	TagGroup,
+	TagGroupOrder,
+	TagGroupPatch,
+	TagOrder,
+	TagPatch,
+} from "#shared/models/tag.ts";
 import {
 	hasTaskRole,
 	type NewTask,
@@ -38,8 +42,8 @@ import {
 	type TaskPage,
 	type TaskPatch,
 	type TaskRole,
-} from "#shared/task.ts";
-import type { NewUser, PasswordChange, Setup, SetupState, User } from "#shared/user.ts";
+} from "#shared/models/task.ts";
+import type { NewUser, PasswordChange, Setup, SetupState, User } from "#shared/models/user.ts";
 import type { Core } from "./core.ts";
 import { schemaDifferences } from "./db/structure.ts";
 import { AppError } from "./errors.ts";
@@ -51,7 +55,7 @@ import { TaskView } from "./features/chat/taskView.ts";
  * a service. Core trusts its caller; Api trusts nobody. The access rules are stated on each method and checked by the
  * private methods at the end; they live here and nowhere else.
  *
- * - Each task has its own members, each with a role, `TaskRole` in task.ts; roles rank viewer < editor < manager: a
+ * - Each task has its own members, each with a role, `TaskRole` in models/task.ts; roles rank viewer < editor < manager: a
  *   role may do all a lower one may. On a method, "a member" is any role and "an editor" an editor or a manager. A
  *   read over many tasks, a list, a search, the activity, covers only the tasks the user is a member of. The admin
  *   flag gives no role in any task: the methods marked "admin only" are the whole of what it adds.
@@ -60,13 +64,13 @@ import { TaskView } from "./features/chat/taskView.ts";
  *   names nothing; `invalid_request` when the operation would break a rule of the model, listed per method. The record
  *   an access rule is checked on is looked up first, so an unknown key is a `not_found` even for a stranger.
  *   `external_service` comes only from the dictation: a failure of aiwe is recorded in the chat.
- * - A body arrives parsed by its schema in src/shared, which owns the format, length, and default rules; Api does not
+ * - A body arrives parsed by its schema in src/shared/models, which owns the format, length, and default rules; Api does not
  *   check them again.
  * - A write is one transaction: an error leaves nothing behind. Every write of data records one event with the user
- *   as actor, `Event` in event.ts, which says what each kind records and lists the writes that record none. A user
+ *   as actor, `Event` in models/event.ts, which says what each kind records and lists the writes that record none. A user
  *   changes a task only through `createTask` and `updateTask`: each moves the task's `updatedAt` to the write's time,
  *   and records an unread notification for each user the body's `notify` names, then sends each of them a push per
- *   subscribed device, push.ts, without waiting for it. No other write notifies anyone. Every method returns the
+ *   subscribed device, models/push.ts, without waiting for it. No other write notifies anyone. Every method returns the
  *   record as it is after the write. Every method is synchronous but those of the chat that
  *   call aiwe and those of the dictation, which call voxo.
  * - The methods of the agent take the short token the chat gave the agent of a user with a message, not a session:
@@ -97,7 +101,7 @@ export class Api {
 		return this.ensureAuthenticated(token);
 	}
 
-	/** Whether the database has no user yet, `SetupState` in user.ts. Anyone may call, logged in or not. */
+	/** Whether the database has no user yet, `SetupState` in models/user.ts. Anyone may call, logged in or not. */
 	getSetupState(): SetupState {
 		return { needed: this.core.services.user.isEmpty() };
 	}
@@ -167,10 +171,10 @@ export class Api {
 	// --- Tags ---
 	// One list for every user. A task carries its tags as names and keeps them after a delete; the list gives them a
 	// color and a place, and a name the list does not have shows in grey. A rename follows on the tasks and the drafts, no `updatedAt`.
-	// A group gives its tags an icon, a place, and two optional rules on a task, `TagGroup` in tag.ts. Every write of a tag or a group but a change of
-	// order records its event, `AdminEvent` in event.ts, and notifies nobody.
+	// A group gives its tags an icon, a place, and two optional rules on a task, `TagGroup` in models/tag.ts. Every write of a tag or a group but a change of
+	// order records its event, `AdminEvent` in models/event.ts, and notifies nobody.
 
-	/** Every tag, in the order of `sortTags`: by group, then position, then name. Any user may call: every tag name shows to every user. */
+	/** Every tag: by group, then position, then name, those with no group last. Any user may call: every tag name shows to every user. */
 	listTags(token: string): Tag[] {
 		this.ensureAuthenticated(token);
 		return this.core.services.tag.listTags();
@@ -196,7 +200,7 @@ export class Api {
 	}
 
 	/**
-	 * Set the order of the tags of one group, or of the tags with no group, `TagOrder` in tag.ts, and give back every
+	 * Set the order of the tags of one group, or of the tags with no group, `TagOrder` in models/tag.ts, and give back every
 	 * tag in the new order. Admin only. The tags named come first in the group, in the order given, and the group's other
 	 * tags follow in their old order. A tag named that is in another group moves into this one, and only that move
 	 * records an event, the tag's `tag.updated`: the order records none. An unknown group, an unknown name, and a name
@@ -241,7 +245,7 @@ export class Api {
 	}
 
 	/**
-	 * Set the order of the groups, `TagGroupOrder` in tag.ts, and give back every group in the new order. Admin only.
+	 * Set the order of the groups, `TagGroupOrder` in models/tag.ts, and give back every group in the new order. Admin only.
 	 * The groups named come first, in the order given, and the others follow in their old order. Records no event. An
 	 * unknown name and a name given twice are an `invalid_request`.
 	 */
@@ -259,7 +263,7 @@ export class Api {
 	}
 
 	/**
-	 * The icons for a group that match `query`, `IconQuery` in tag.ts, the best first, at most 60; `COMMON_ICONS` when it is
+	 * The icons for a group that match `query`, `IconQuery` in models/tag.ts, the best first, at most 60; `COMMON_ICONS` when it is
 	 * empty. Admin only.
 	 */
 	searchIcons(token: string, query: string): Icon[] {
@@ -313,11 +317,11 @@ export class Api {
 	/**
 	 * Create a task with the next id. Any user may call: the user is its author and a manager of it, whatever
 	 * `input.members` says, and the other users listed are members with the roles listed. The fields left out take the
-	 * defaults of `NewTask` (task.ts). `invalid_request` for an unknown user, an assignee who is not an editor or a
+	 * defaults of `NewTask` (models/task.ts). `invalid_request` for an unknown user, an assignee who is not an editor or a
 	 * manager of the new task, a tag name the tag list does not have, or two tags of one group with `onePerTask`,
-	 * `TagGroup` in tag.ts. `notify` names who gets an unread notification
+	 * `TagGroup` in models/tag.ts. `notify` names who gets an unread notification
 	 * of this write: members of the task, never the user, else `invalid_request`; the server adds nobody.
-	 * `draft` names the user's draft the task comes from, draft.ts, with its `createdAt` and `updatedAt` as the form read
+	 * `draft` names the user's draft the task comes from, models/draft.ts, with its `createdAt` and `updatedAt` as the form read
 	 * them: the write deletes it. A draft written since, by the agent or from another device, is an
 	 * `invalid_request`, and no task is created. A draft that is gone changes nothing, and another draft that got its
 	 * number stays.
@@ -331,7 +335,7 @@ export class Api {
 	 * on an open or a closed task; a `members` list that differs from the task's needs a manager, and the same list
 	 * sent again changes nothing. The fields given change, the rest stay: `tags` adds and removes names on the set the
 	 * task carries at the write, see `TaskPatch`: a name added takes the other tags of its group off the task when the
-	 * group has `onePerTask`, `TagGroup` in tag.ts, and two names of one such group added at once are an
+	 * group has `onePerTask`, `TagGroup` in models/tag.ts, and two names of one such group added at once are an
 	 * `invalid_request`; `dueDate: null` and `assignee: null` clear them; a new
 	 * `repeatDays` keeps the dones and null drops them. `members` replaces the member list: a list without a manager
 	 * or with an unknown user is an `invalid_request`, and an assignee the new list leaves out or makes a viewer is
@@ -367,7 +371,7 @@ export class Api {
 	}
 
 	/**
-	 * One page of the tasks the user is a member of that match `query`, `SearchQuery` in search.ts. Any user may call.
+	 * One page of the tasks the user is a member of that match `query`, `SearchQuery` in models/search.ts. Any user may call.
 	 * Searches the current title, body, and comments, never the history in the events. A page past the end is empty.
 	 */
 	searchTasks(token: string, query: SearchQuery): SearchPage {
@@ -377,7 +381,7 @@ export class Api {
 	// --- Events ---
 
 	/**
-	 * The events of task `taskId`, `TaskEvent` in event.ts, oldest first, no paging. A member of the task. The comments
+	 * The events of task `taskId`, `TaskEvent` in models/event.ts, oldest first, no paging. A member of the task. The comments
 	 * are read through them: no operation returns a comment row.
 	 */
 	listTaskEvents(token: string, taskId: number): TaskEvent[] {
@@ -387,14 +391,14 @@ export class Api {
 
 	/**
 	 * The Activity page: the newest 300 events over the tasks the user is a member of, each with its task as
-	 * it is now, `ActivityEntry` in event.ts, newest first. Any user may call.
+	 * it is now, `ActivityEntry` in models/event.ts, newest first. Any user may call.
 	 */
 	listActivity(token: string): ActivityEntry[] {
 		return this.core.services.event.listActivity(this.ensureAuthenticated(token).username);
 	}
 
 	/**
-	 * The events of the tags and their groups, the users, and the restores, `AdminEvent` in event.ts, newest first, no paging. Admin
+	 * The events of the tags and their groups, the users, and the restores, `AdminEvent` in models/event.ts, newest first, no paging. Admin
 	 * only. No task event: the admin flag gives no access to a task.
 	 */
 	listAdminEvents(token: string): AdminEvent[] {
@@ -406,7 +410,7 @@ export class Api {
 
 	/**
 	 * The user's unread notifications: the events others chose to tell them about, `notify` on `createTask` and
-	 * `updateTask`, each with its task as it is now, `ActivityEntry` in event.ts, newest first, no paging. Only over the
+	 * `updateTask`, each with its task as it is now, `ActivityEntry` in models/event.ts, newest first, no paging. Only over the
 	 * tasks the user is a member of now: taken off a task's list, the user loses its rows from view until added back.
 	 * Any user may call.
 	 */
@@ -414,7 +418,7 @@ export class Api {
 		return this.core.services.notification.listUnreadNotifications(this.ensureAuthenticated(token).username);
 	}
 
-	/** How many tasks `listUnreadNotifications` would show, `UnreadCount` in notification.ts. Any user may call. */
+	/** How many tasks `listUnreadNotifications` would show, `UnreadCount` in models/notification.ts. Any user may call. */
 	countUnreadTasks(token: string): UnreadCount {
 		return { tasks: this.core.services.notification.countUnreadTasks(this.ensureAuthenticated(token).username) };
 	}
@@ -437,7 +441,7 @@ export class Api {
 
 	/**
 	 * A backup of the whole database: `VACUUM INTO` a new file in `backups/` under the data path, named by the current
-	 * UTC second, `Backup` in backup.ts. Admin only. Consistent while the server runs: a write waits for the copy.
+	 * UTC second, `Backup` in models/backup.ts. Admin only. Consistent while the server runs: a write waits for the copy.
 	 * Nothing in the database changes. `invalid_request` on an in-memory database. `invalid_request` too for a second
 	 * backup within the same second: the name is taken. `restoreBackup` puts a backup back.
 	 */
@@ -447,8 +451,8 @@ export class Api {
 	}
 
 	/**
-	 * Save `content` as the backup file `name`, a `BackupName` in backup.ts, and list it as any other. Admin only. The
-	 * file is read first, `BackupInfo` in backup.ts: one that gives no info is refused and not kept. `invalid_request` for a refused file, a name that is taken, or an in-memory database.
+	 * Save `content` as the backup file `name`, a `BackupName` in models/backup.ts, and list it as any other. Admin only. The
+	 * file is read first, `BackupInfo` in models/backup.ts: one that gives no info is refused and not kept. `invalid_request` for a refused file, a name that is taken, or an in-memory database.
 	 */
 	uploadBackup(token: string, name: string, content: Uint8Array): Backup {
 		this.ensureAdmin(token);
@@ -474,7 +478,7 @@ export class Api {
 	}
 
 	/**
-	 * Rename the backup file `name` from `listBackups` to `newName`, a `BackupName` in backup.ts. Admin only. The old
+	 * Rename the backup file `name` from `listBackups` to `newName`, a `BackupName` in models/backup.ts. Admin only. The old
 	 * name stops resolving. The answer is the renamed backup.
 	 * `not_found` for a name not in the list. `invalid_request` when a file named `newName` exists, or on an
 	 * in-memory database.
@@ -491,7 +495,7 @@ export class Api {
 	 * restored database, right after the swap. Every session ends, this one and those in the file included, and the
 	 * users log in again with the passwords of the file. `not_found` for a name not in the list.
 	 * `invalid_request` for a file that is not a SQLite database, fails its integrity check, or has a schema version
-	 * or a schema other than this build's, `SchemaDifferences` in backup.ts; nothing is changed then, and no backup is
+	 * or a schema other than this build's, `SchemaDifferences` in models/backup.ts; nothing is changed then, and no backup is
 	 * made.
 	 */
 	restoreBackup(token: string, name: string): Backup {
@@ -505,7 +509,7 @@ export class Api {
 	}
 
 	/**
-	 * How the live database differs from the schema this build makes, `SchemaDifferences` in backup.ts, empty when it
+	 * How the live database differs from the schema this build makes, `SchemaDifferences` in models/backup.ts, empty when it
 	 * matches: the version, and every table, index, trigger, or constraint missing, extra, or different, after a
 	 * migration or an edit by hand on the host. Admin only. Read on each call from the database's catalog; the rows
 	 * are not read.
@@ -517,14 +521,14 @@ export class Api {
 
 	// --- Push ---
 
-	/** The server's VAPID public key, `PushConfig` in push.ts, to subscribe with. Any user may call. */
+	/** The server's VAPID public key, `PushConfig` in models/push.ts, to subscribe with. Any user may call. */
 	getPushConfig(token: string): PushConfig {
 		this.ensureAuthenticated(token);
 		return { vapidPublicKey: this.core.services.push.getVapidKeys().publicKey };
 	}
 
 	/**
-	 * Bind the browser's push subscription, `PushDevice` in push.ts, to the caller's session, over any earlier one: a
+	 * Bind the browser's push subscription, `PushDevice` in models/push.ts, to the caller's session, over any earlier one: a
 	 * session holds at most one, and it goes with the session, on logout, a password change, or expiry, or earlier
 	 * through `removePushSubscription`. Sent on every load of the app, so a new session gets the browser's
 	 * subscription. Any user may call.
@@ -545,7 +549,7 @@ export class Api {
 	// the user's tasks, and makes and changes the user's drafts of new tasks, see The agent below. The chat writes no events.
 
 	/**
-	 * The user's chat, `Chat` in chat.ts. Any user may call. When an answer is awaited, aiwe is asked for it first, and
+	 * The user's chat, `Chat` in models/chat.ts. Any user may call. When an answer is awaited, aiwe is asked for it first, and
 	 * an answer that has ended is recorded: done, or failed with the reason. aiwe unreachable fails the answer.
 	 */
 	async getChat(token: string): Promise<Chat> {
@@ -613,9 +617,9 @@ export class Api {
 	}
 
 	// --- Drafts ---
-	// A draft of a new task, `Draft` in draft.ts: its author saves it from the new task form, and the agent of the chat
+	// A draft of a new task, `Draft` in models/draft.ts: its author saves it from the new task form, and the agent of the chat
 	// writes it for them. Only the author sees it; `createTask` turns it into a task. A draft is named by its number,
-	// `DraftNumber` in base.ts, among the caller's own drafts, so nobody reaches another user's. The drafts write no events.
+	// `DraftNumber` in models/task.ts, among the caller's own drafts, so nobody reaches another user's. The drafts write no events.
 
 	/** The user's drafts, last written first. Any user may call. */
 	listDrafts(token: string): Draft[] {
@@ -680,7 +684,7 @@ export class Api {
 	}
 
 	/**
-	 * One page of the tasks the user is a member of that match `query`, as short rows, `AgentTaskRow` in chat.ts. A page
+	 * One page of the tasks the user is a member of that match `query`, as short rows, `AgentTaskRow` in models/agent.ts. A page
 	 * past the end is empty, and so is a list for a user or a tag nobody has.
 	 */
 	agentListTasks(agentToken: string, query: AgentTaskListQuery): AgentTaskPage {
@@ -715,7 +719,7 @@ export class Api {
 
 	/**
 	 * The newest events of a task, or those before `query.eventsBefore`, as many as fit in one answer, `AgentHistoryEntry`
-	 * in chat.ts. `not_found` as `agentGetTask`.
+	 * in models/agent.ts. `not_found` as `agentGetTask`.
 	 */
 	agentGetTaskHistory(agentToken: string, query: AgentHistoryQuery): AgentHistory {
 		const { user, view } = this.ensureAgent(agentToken);

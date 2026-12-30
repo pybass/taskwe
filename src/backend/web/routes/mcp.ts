@@ -3,13 +3,19 @@
 // needs: initialize, ping, tools/list, and tools/call; any other is "method not found", which a client skips.
 
 import { z } from "zod";
-import { DraftNumber } from "#shared/base.ts";
-import { AgentHistoryQuery, AgentTaskListQuery, AgentTaskQuery, AgentTaskSearch } from "#shared/chat.ts";
-import { AgentDraftPatch, AgentNewDraft } from "#shared/draft.ts";
+import {
+	AgentDraftPatch,
+	AgentHistoryQuery,
+	AgentNewDraft,
+	AgentTaskListQuery,
+	AgentTaskQuery,
+	AgentTaskSearch,
+} from "#shared/models/agent.ts";
+import { DraftNumber } from "#shared/models/task.ts";
 import pkg from "../../../../package.json";
 import type { Api } from "../../core/api.ts";
 import { AppError } from "../../core/errors.ts";
-import { handle, routes } from "../http.ts";
+import { handle, type RouteTable } from "../http.ts";
 
 /**
  * The versions of the protocol this server answers in, newest last: the methods it has are the same in each. A client
@@ -142,9 +148,10 @@ function rpcError(id: string | number | null, code: number, message: string): Re
 	return Response.json({ jsonrpc: "2.0", id, error: { code, message } });
 }
 
-export function createMcpRoutes(api: Api) {
+/** The one route of the MCP server, with the tools of the agent. */
+export function createMcpRoutes(api: Api): RouteTable {
 	const tools = createTools(api);
-	return routes({
+	return {
 		"/mcp": {
 			// No stream from the server: every answer comes with its request.
 			GET: () => new Response(null, { status: 405, headers: { allow: "POST" } }),
@@ -192,5 +199,5 @@ export function createMcpRoutes(api: Api) {
 				}
 			}),
 		},
-	});
+	};
 }

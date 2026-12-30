@@ -15,7 +15,7 @@ import {
 } from "@tabler/icons-react";
 import { Link, useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
-import type { User } from "#shared/user.ts";
+import type { User } from "#shared/models/user.ts";
 import { api, queryClient, UPDATE_TASK } from "@/api/index.ts";
 import { CustomLink } from "@/components/CustomLink.tsx";
 import { LinkActionIcon } from "@/components/LinkActionIcon.tsx";

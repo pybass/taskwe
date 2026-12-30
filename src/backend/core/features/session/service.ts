@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { PushDevice } from "#shared/push.ts";
-import type { User } from "#shared/user.ts";
+import type { PushDevice } from "#shared/models/push.ts";
+import type { User } from "#shared/models/user.ts";
 import type { Core } from "../../core.ts";
 
 export const SESSION_MS = 30 * 24 * 60 * 60 * 1000; // a session lasts this long from its last use; the cookie's Max-Age

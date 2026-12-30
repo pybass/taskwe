@@ -1,7 +1,8 @@
 // Reference file: a comment on a task.
 
 import { z } from "zod";
-import { Id, Timestamp, Username } from "#shared/base.ts";
+import { Id, Timestamp } from "#shared/base.ts";
+import { Username } from "#shared/models/user.ts";
 
 /** The text of a comment: markdown, same rule as a task body in task.ts, but never empty. */
 export const CommentBody = z.string().trim().min(1).max(10_000);

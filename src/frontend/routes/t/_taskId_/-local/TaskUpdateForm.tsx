@@ -31,7 +31,7 @@ import {
 	type Task,
 	type TaskMember,
 	type TaskPatch,
-} from "#shared/task.ts";
+} from "#shared/models/task.ts";
 import { api, forgetTask } from "@/api/index.ts";
 import { type ChecklistDraftItem, ChecklistEditor, checklistChange, checklistDraft } from "@/components/ChecklistEditor.tsx";
 import { DayInput } from "@/components/DayInput.tsx";

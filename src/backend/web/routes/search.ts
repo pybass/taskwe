@@ -1,11 +1,8 @@
-import { SearchQuery } from "#shared/search.ts";
+import { ops } from "#shared/api/index.ts";
 import type { Api } from "../../core/api.ts";
-import { readQuery, routes, withToken } from "../http.ts";
+import { serve } from "../http.ts";
 
+/** The route of the text search. */
 export function createSearchRoutes(api: Api) {
-	return routes({
-		"/api/search": {
-			GET: withToken((token, req) => Response.json(api.searchTasks(token, readQuery(req, SearchQuery, ["tag"])))),
-		},
-	});
+	return serve(ops.search, { searchTasks: (token, { query }) => api.searchTasks(token, query) });
 }

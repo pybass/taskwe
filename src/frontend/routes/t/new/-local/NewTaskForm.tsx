@@ -14,8 +14,8 @@ import {
 import { useForm } from "@mantine/form";
 import { IconCalendar, IconCheck, IconListCheck, IconLock, IconRepeat, IconTag, IconUser, IconUsers } from "@tabler/icons-react";
 import { type Ref, useState } from "react";
-import type { DraftFields } from "#shared/draft.ts";
-import { canBeAssignee, NewTask, RepeatDays, type TaskMember } from "#shared/task.ts";
+import type { DraftFields } from "#shared/models/draft.ts";
+import { canBeAssignee, NewTask, RepeatDays, type TaskMember } from "#shared/models/task.ts";
 import { api } from "@/api/index.ts";
 import { type ChecklistDraftItem, ChecklistEditor, checklistDraft, checklistTexts } from "@/components/ChecklistEditor.tsx";
 import { DueDateFields, type DueDateValue } from "@/components/DueDateEditor.tsx";

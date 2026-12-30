@@ -1,9 +1,9 @@
 // Reference file: a text search over the tasks, its query and its answer.
 
 import { z } from "zod";
-import { Username } from "#shared/base.ts";
-import { CommentNumber } from "#shared/comment.ts";
-import { Task, TaskListQuery } from "#shared/task.ts";
+import { CommentNumber } from "#shared/models/comment.ts";
+import { Task, TaskListQuery } from "#shared/models/task.ts";
+import { Username } from "#shared/models/user.ts";
 
 /** The longest query text, in characters. */
 export const SEARCH_TEXT_MAX = 200;

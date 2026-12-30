@@ -1,17 +1,12 @@
-import { NewChatMessage } from "#shared/chat.ts";
+import { ops } from "#shared/api/index.ts";
 import type { Api } from "../../core/api.ts";
-import { readJson, routes, withToken } from "../http.ts";
+import { serve } from "../http.ts";
 
+/** The routes of the chat with the agent. */
 export function createChatRoutes(api: Api) {
-	return routes({
-		"/api/chat": {
-			GET: withToken(async (token) => Response.json(await api.getChat(token))),
-		},
-		"/api/chat/messages": {
-			POST: withToken(async (token, req) => Response.json(await api.sendChatMessage(token, await readJson(req, NewChatMessage)))),
-		},
-		"/api/chat/stop": {
-			POST: withToken(async (token) => Response.json(await api.stopChatAnswer(token))),
-		},
+	return serve(ops.chat, {
+		getChat: (token) => api.getChat(token),
+		sendChatMessage: (token, { body }) => api.sendChatMessage(token, body),
+		stopChatAnswer: (token) => api.stopChatAnswer(token),
 	});
 }

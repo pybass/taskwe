@@ -3,7 +3,7 @@ import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } 
 import { ActionIcon, CloseButton, Group, Stack, TextInput } from "@mantine/core";
 import { IconGripVertical } from "@tabler/icons-react";
 import { type ReactNode, useRef, useState } from "react";
-import type { TaskPatch } from "#shared/task.ts";
+import type { TaskPatch } from "#shared/models/task.ts";
 
 /**
  * One row of a checklist being edited: `id` keeps the row's identity through a drag and while its text is typed; `from`

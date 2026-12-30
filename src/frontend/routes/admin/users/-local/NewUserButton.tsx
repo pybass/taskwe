@@ -2,7 +2,7 @@ import { Button, Checkbox, Group, Modal, PasswordInput, Stack, TextInput } from 
 import { useForm } from "@mantine/form";
 import { useDisclosure } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
-import { NewUser } from "#shared/user.ts";
+import { NewUser } from "#shared/models/user.ts";
 import { api } from "@/api/index.ts";
 import { ErrorMessage } from "@/components/ErrorMessage.tsx";
 import { zodResolver } from "@/utils/form.ts";

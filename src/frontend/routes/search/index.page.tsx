@@ -1,8 +1,8 @@
 import { Box, Flex, Pagination, Text } from "@mantine/core";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, stripSearchParams, useNavigate } from "@tanstack/react-router";
-import { SearchQuery } from "#shared/search.ts";
-import { TASK_PAGE_SIZE } from "#shared/task.ts";
+import { SearchQuery } from "#shared/models/search.ts";
+import { TASK_PAGE_SIZE } from "#shared/models/task.ts";
 import { api } from "@/api/index.ts";
 import { SearchInput } from "@/components/SearchInput.tsx";
 import { TabCount, TabLink } from "@/components/TabLink.tsx";

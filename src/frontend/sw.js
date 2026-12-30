@@ -124,7 +124,7 @@ async function cacheFirst(name, request) {
 	return response;
 }
 
-// The payload is `PushPayload` in src/shared/push.ts. The worker is stopped after the handler's promise settles, so
+// The payload is `PushPayload` in src/shared/models/push.ts. The worker is stopped after the handler's promise settles, so
 // everything goes through waitUntil.
 self.addEventListener("push", (event) => {
 	const { taskId, title, body, unreadTaskCount } = event.data.json();

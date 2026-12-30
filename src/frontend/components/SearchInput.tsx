@@ -1,7 +1,7 @@
 import { Box, type BoxProps, CloseButton, TextInput } from "@mantine/core";
 import { IconSearch } from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
-import { SEARCH_TEXT_MAX } from "#shared/search.ts";
+import { SEARCH_TEXT_MAX } from "#shared/models/search.ts";
 
 /**
  * The search box. Enter opens the results for its text, or the task for a number alone, `42` or `#42`; a new search

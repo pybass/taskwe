@@ -1,7 +1,7 @@
 import { isLightColor, useMantineTheme } from "@mantine/core";
 import { IconTag } from "@tabler/icons-react";
 import { Fragment } from "react";
-import type { TagGroup } from "#shared/tag.ts";
+import type { TagGroup } from "#shared/models/tag.ts";
 import { api } from "@/api/index.ts";
 import { IconSvg } from "./IconSvg.tsx";
 import "./tag-marks.css";

@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import type { Tag, TagGroup } from "#shared/tag.ts";
-import type { User } from "#shared/user.ts";
+import type { Tag, TagGroup } from "#shared/models/tag.ts";
+import type { User } from "#shared/models/user.ts";
 import { currentUser, listTagGroups, listTags, listUsers } from "./queries.ts";
 
 // Only what the auth route's loader put in the cache, so any page under it reads these without a request.

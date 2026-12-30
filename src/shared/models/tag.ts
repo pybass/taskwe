@@ -1,4 +1,4 @@
-// Reference file: a tag and a group of tags, the bodies that create and change them, and the order both sides show.
+// Reference file: a tag and a group of tags, and the bodies that create, change, and order them.
 
 import { z } from "zod";
 import { Timestamp } from "#shared/base.ts";
@@ -178,19 +178,3 @@ export type TagPatch = z.infer<typeof TagPatch>;
  */
 export const TagOrder = z.object({ groupName: TagGroupName.nullable(), names: z.array(TagName) });
 export type TagOrder = z.infer<typeof TagOrder>;
-
-/** Groups, or tags of one group, by position, then name. */
-export function sortByPosition<T extends { name: string; position: number }>(items: T[]): T[] {
-	return [...items].sort((a, b) => a.position - b.position || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-}
-
-/**
- * The tags by their group, in the order of `sortByPosition`, then by position and name within it, and the tags with no
- * group last: the order every list of tags and the badges on a task follow. The names a task carries that the list does
- * not have come after it, sorted. `groups` is every group, in any order.
- */
-export function sortTags(tags: Tag[], groups: TagGroup[]): Tag[] {
-	return [...sortByPosition(groups).map((group) => group.name), null].flatMap((groupName) =>
-		sortByPosition(tags.filter((tag) => tag.groupName === groupName)),
-	);
-}

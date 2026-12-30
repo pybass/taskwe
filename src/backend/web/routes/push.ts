@@ -1,21 +1,12 @@
-import { PushDevice } from "#shared/push.ts";
+import { ops } from "#shared/api/index.ts";
 import type { Api } from "../../core/api.ts";
-import { readJson, routes, withToken } from "../http.ts";
+import { serve } from "../http.ts";
 
+/** The routes of Web Push on the caller's device. */
 export function createPushRoutes(api: Api) {
-	return routes({
-		"/api/push/config": {
-			GET: withToken((token) => Response.json(api.getPushConfig(token))),
-		},
-		"/api/push/subscription": {
-			PUT: withToken(async (token, req) => {
-				api.setPushSubscription(token, await readJson(req, PushDevice));
-				return new Response(null, { status: 204 });
-			}),
-			DELETE: withToken((token) => {
-				api.removePushSubscription(token);
-				return new Response(null, { status: 204 });
-			}),
-		},
+	return serve(ops.push, {
+		getPushConfig: (token) => api.getPushConfig(token),
+		setPushSubscription: (token, { body }) => api.setPushSubscription(token, body),
+		removePushSubscription: (token) => api.removePushSubscription(token),
 	});
 }

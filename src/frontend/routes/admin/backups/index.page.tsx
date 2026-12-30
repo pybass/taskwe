@@ -4,7 +4,7 @@ import { notifications } from "@mantine/notifications";
 import { IconAlertTriangle, IconCheck, IconDownload, IconRestore } from "@tabler/icons-react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import type { Backup, BackupInfo } from "#shared/backup.ts";
+import type { Backup, BackupInfo } from "#shared/models/backup.ts";
 import { api } from "@/api/index.ts";
 import { DeleteButton } from "@/components/DeleteButton.tsx";
 import { PageHeader } from "@/components/PageHeader.tsx";

@@ -1,7 +1,7 @@
 import ICONS from "@tabler/icons/icons.json";
 import OUTLINES from "@tabler/icons/tabler-nodes-outline.json";
 import { z } from "zod";
-import { COMMON_ICONS, type Icon, IconDrawing } from "#shared/tag.ts";
+import { COMMON_ICONS, type Icon, IconDrawing } from "#shared/models/tag.ts";
 
 /** An icon ready for a search. */
 type Entry = Icon & { nameWords: string[]; keywords: string[] };

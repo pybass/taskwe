@@ -18,7 +18,7 @@
 -- restore keeps the counters at the higher of the two databases' (Core.replaceDatabase), so a task id in a link never
 -- names a second task.
 
--- A user; see user.ts. Never renamed and never deleted by the app: every author, member, and assignee column below,
+-- A user; see models/user.ts. Never renamed and never deleted by the app: every author, member, and assignee column below,
 -- and task_repeat_dones.actor, point here without a cascade, so a script that renames or deletes a user must first rewrite or delete the
 -- rows that refer to it. The events keep the usernames as written and have no key here, so a rename leaves them alone.
 -- A new database has no user: the first one is the admin made at /setup.
@@ -36,7 +36,7 @@ CREATE TABLE users (
 -- A login session, never exposed by the API. Created at login and deleted at logout; the expired ones of every user
 -- are deleted at each login, and a password change deletes the user's other sessions. A browser holds at most one
 -- push subscription per site, and a session is one browser, so the subscription is three columns here and ends with
--- the session; see push.ts.
+-- the session; see models/push.ts.
 CREATE TABLE sessions (
 	token_hash    TEXT    PRIMARY KEY, -- SHA-256 hex of the cookie token; the token itself is never stored
 	username      TEXT    NOT NULL REFERENCES users (username),
@@ -54,7 +54,7 @@ CREATE INDEX sessions_username ON sessions (username);
 -- An endpoint is one browser, so it belongs to one session: a login there takes it off the old session row.
 CREATE UNIQUE INDEX sessions_push_endpoint ON sessions (push_endpoint) WHERE push_endpoint IS NOT NULL;
 
--- A task; see task.ts. The id is the task's public number. The app never deletes a row; the cascades below serve a
+-- A task; see models/task.ts. The id is the task's public number. The app never deletes a row; the cascades below serve a
 -- script that does.
 CREATE TABLE tasks (
 	id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -72,7 +72,7 @@ CREATE TABLE tasks (
 -- The open tasks of an assignee, the Mine tab of the task list. Partial: the closed ones are never listed this way.
 CREATE INDEX tasks_assignee_open ON tasks (assignee) WHERE closed_at IS NULL;
 
--- The members of a task with their roles, one row each; `members` in task.ts. Every read of a task, a list, a search,
+-- The members of a task with their roles, one row each; `members` in models/task.ts. Every read of a task, a list, a search,
 -- or an activity is limited to the tasks whose rows name the reader. The "at least one manager" rule is the app's.
 CREATE TABLE task_members (
 	task_id  INTEGER NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
@@ -84,7 +84,7 @@ CREATE TABLE task_members (
 -- The tasks a user reads: every list starts here.
 CREATE INDEX task_members_username ON task_members (username, task_id);
 
--- The tag names on a task, one row each; `tags` in task.ts. A name `tags` has is a known tag, any other one in grey:
+-- The tag names on a task, one row each; `tags` in models/task.ts. A name `tags` has is a known tag, any other one in grey:
 -- no foreign key, so a deleted tag leaves its name here.
 CREATE TABLE task_tags (
 	task_id INTEGER NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
@@ -95,7 +95,7 @@ CREATE TABLE task_tags (
 -- The tasks carrying a name: the tag filter of a list, a rename, and the counts per tag.
 CREATE INDEX task_tags_name ON task_tags (name, task_id);
 
--- A comment; see comment.ts. Its key is the task and the number, 1 for the first comment of the task, then the
+-- A comment; see models/comment.ts. Its key is the task and the number, 1 for the first comment of the task, then the
 -- highest plus one. A row goes only with its task.
 CREATE TABLE task_comments (
 	-- Internal: the stable integer key the search index `comment_search` needs, since a VACUUM may renumber a rowid
@@ -109,7 +109,7 @@ CREATE TABLE task_comments (
 	UNIQUE (task_id, number) -- also the comments of a task, and their count on every task read
 ) STRICT;
 
--- A group of tags: an icon and a place for the tags in it, and two rules for them on a task; see `TagGroup` in tag.ts.
+-- A group of tags: an icon and a place for the tags in it, and two rules for them on a task; see `TagGroup` in models/tag.ts.
 -- Owned by the tag service.
 CREATE TABLE tag_groups (
 	name       TEXT    NOT NULL PRIMARY KEY, -- exact match
@@ -122,7 +122,7 @@ CREATE TABLE tag_groups (
 	clear_on_close INTEGER NOT NULL DEFAULT 0 CHECK (clear_on_close IN (0, 1)) -- closing a task takes the group's tags off it
 ) STRICT, WITHOUT ROWID;
 
--- A tag: a name with an optional color and an order, one list for every user; see tag.ts. Owned by the tag service, which also
+-- A tag: a name with an optional color and an order, one list for every user; see models/tag.ts. Owned by the tag service, which also
 -- writes the names in task_tags. Tasks and drafts name tags, they do not reference this table: a rename
 -- rewrites task_tags and drafts.data in the same transaction, a delete leaves the name on the tasks and in the drafts.
 CREATE TABLE tags (
@@ -135,16 +135,16 @@ CREATE TABLE tags (
 	group_name TEXT REFERENCES tag_groups (name) ON UPDATE CASCADE ON DELETE SET NULL
 ) STRICT, WITHOUT ROWID;
 
--- One write of the data, one row, of a task or of anything else; see event.ts, which also lists what writes none.
+-- One write of the data, one row, of a task or of anything else; see models/event.ts, which also lists what writes none.
 -- Rows are never updated. Written by the app inside the transaction of the change, never by a trigger: SQLite cannot
 -- know who acted. `data` is JSON: its keys vary with the kind, it is read whole, and no query filters on its
 -- content. The id is global: the activity and the notifications need one order over every task.
 CREATE TABLE events (
 	id         INTEGER PRIMARY KEY AUTOINCREMENT, -- the order of the events; the id of a done that the event recorded
-	kind       TEXT    NOT NULL,                  -- the subject and the verb in the past, `task.updated`; `kind` in event.ts
+	kind       TEXT    NOT NULL,                  -- the subject and the verb in the past, `task.updated`; `kind` in models/event.ts
 	task_id    INTEGER REFERENCES tasks (id) ON DELETE CASCADE, -- set on a task's event, NULL on any other
 	actor      TEXT    NOT NULL,                  -- a username as written; no key, so a rename of the user leaves it
-	data       TEXT    NOT NULL CHECK (json_valid(data) AND json_type(data) = 'object'), -- `data` in event.ts
+	data       TEXT    NOT NULL CHECK (json_valid(data) AND json_type(data) = 'object'), -- `data` in models/event.ts
 	created_at TEXT    NOT NULL,                  -- the write's time
 	-- A kind names its subject: every event of a task starts with `task.`, and no other one does.
 	CHECK ((task_id IS NOT NULL) = (kind LIKE 'task.%'))
@@ -154,7 +154,7 @@ CREATE TABLE events (
 -- task, the admin's events page, are its NULL part, newest first. Unique for the key of task_repeat_dones.
 CREATE UNIQUE INDEX events_task ON events (task_id, id);
 
--- One press of Done on a repeating task; `repeatDones` in task.ts. Keyed by the event that recorded it, an event of
+-- One press of Done on a repeating task; `repeatDones` in models/task.ts. Keyed by the event that recorded it, an event of
 -- the same task, whose actor the row repeats: the state of a task never reads from its events. `done_at` is the
 -- event's time or an earlier one the user gave. The app deletes a task's rows when it drops the days; a removed done
 -- goes, its event stays.
@@ -169,7 +169,7 @@ CREATE TABLE task_repeat_dones (
 -- The dones of a task, in the order they were recorded; a read sorts them by `done_at`.
 CREATE INDEX task_repeat_dones_task ON task_repeat_dones (task_id, event_id DESC);
 
--- One item of a task's checklist; `checklist` in task.ts. Keyed by its text: two items of one task never share one.
+-- One item of a task's checklist; `checklist` in models/task.ts. Keyed by its text: two items of one task never share one.
 -- Who checked an item and when lives only in the events.
 CREATE TABLE task_checklist_items (
 	task_id  INTEGER NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
@@ -191,7 +191,7 @@ CREATE TABLE notifications (
 -- The cascade from the event.
 CREATE INDEX notifications_event ON notifications (event_id);
 
--- The server's VAPID key pair for Web Push, one row at most, made on first use; see push.ts. A subscription is bound to
+-- The server's VAPID key pair for Web Push, one row at most, made on first use; see models/push.ts. A subscription is bound to
 -- the key it was made with, so the keys stay with the subscriptions through every backup.
 CREATE TABLE push_keys (
 	id          INTEGER PRIMARY KEY CHECK (id = 1), -- the one row
@@ -199,7 +199,7 @@ CREATE TABLE push_keys (
 	private_key TEXT    NOT NULL                    -- the private scalar, base64url; never leaves core
 ) STRICT;
 
--- One message of a user to their AI agent and the answer to it; see chat.ts. Only the newest messages of a user are
+-- One message of a user to their AI agent and the answer to it; see models/chat.ts. Only the newest messages of a user are
 -- kept: the chat service deletes the older ones on each send. A message has no answer and no error while the agent
 -- writes; then exactly one of them is set, with the time. Writes no event.
 CREATE TABLE chat_messages (
@@ -217,13 +217,13 @@ CREATE TABLE chat_messages (
 -- The chat of a user, newest first, and the one message whose answer is awaited.
 CREATE INDEX chat_messages_username ON chat_messages (username, id);
 
--- A draft of a new task, written by its author or by the agent of the chat; see draft.ts. Deleted when it becomes a
+-- A draft of a new task, written by its author or by the agent of the chat; see models/draft.ts. Deleted when it becomes a
 -- task or by its author or the agent. Writes no event. The key also finds the drafts of a user, too few to need an
 -- index for their order.
 CREATE TABLE drafts (
 	author     TEXT    NOT NULL REFERENCES users (username),
-	number     INTEGER NOT NULL CHECK (number >= 1), -- `DraftNumber` in base.ts; given again once the draft is gone
-	data       TEXT    NOT NULL CHECK (json_valid(data) AND json_type(data) = 'object'), -- `DraftFields` in draft.ts
+	number     INTEGER NOT NULL CHECK (number >= 1), -- `DraftNumber` in models/task.ts; given again once the draft is gone
+	data       TEXT    NOT NULL CHECK (json_valid(data) AND json_type(data) = 'object'), -- `DraftFields` in models/draft.ts
 	created_at TEXT    NOT NULL,
 	updated_at TEXT    NOT NULL,
 	PRIMARY KEY (author, number)

@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { IconDrawing } from "#shared/tag.ts";
+import type { IconDrawing } from "#shared/models/tag.ts";
 
 type Props = {
 	drawing: IconDrawing;

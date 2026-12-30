@@ -1,11 +1,12 @@
 // Reference file: the events, one per write of the data, each naming its kind and carrying what the write changed.
 
 import { z } from "zod";
-import { BackupName } from "#shared/backup.ts";
-import { Day, Id, Timestamp, Username } from "#shared/base.ts";
-import { CommentBody, CommentNumber } from "#shared/comment.ts";
-import { IconName, Tag, TagGroup, TagGroupName, TagName } from "#shared/tag.ts";
-import { ChecklistItemText, RepeatDays, RepeatDone, Task, TaskBody, TaskMember, TaskTitle } from "#shared/task.ts";
+import { Day, Id, Timestamp } from "#shared/base.ts";
+import { BackupName } from "#shared/models/backup.ts";
+import { CommentBody, CommentNumber } from "#shared/models/comment.ts";
+import { IconName, Tag, TagGroup, TagGroupName, TagName } from "#shared/models/tag.ts";
+import { ChecklistItemText, RepeatDays, RepeatDone, Task, TaskBody, TaskMember, TaskTitle } from "#shared/models/task.ts";
+import { Username } from "#shared/models/user.ts";
 
 /** The value before and after, in full, null included: the events are the edit history. */
 const Change = <T extends z.ZodType>(value: T) => z.object({ from: value, to: value });

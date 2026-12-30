@@ -2,7 +2,7 @@ import { Button, FileInput, Group, Stack, Text, TextInput } from "@mantine/core"
 import { useForm } from "@mantine/form";
 import { notifications } from "@mantine/notifications";
 import { useState } from "react";
-import { BackupUpload } from "#shared/backup.ts";
+import { BackupUpload } from "#shared/models/backup.ts";
 import { api } from "@/api/index.ts";
 import { ErrorMessage } from "@/components/ErrorMessage.tsx";
 import { zodResolver } from "@/utils/form.ts";
@@ -11,7 +11,11 @@ import { zodResolver } from "@/utils/form.ts";
 export function UploadBackupForm() {
 	const uploadMutation = api.mutations.useUploadBackup();
 	const [file, setFile] = useState<File | null>(null);
-	const form = useForm({ mode: "uncontrolled", initialValues: { name: "" }, validate: zodResolver(BackupUpload) });
+	const form = useForm({
+		mode: "uncontrolled",
+		initialValues: { name: "" },
+		validate: zodResolver(BackupUpload),
+	});
 	return (
 		<form
 			onSubmit={form.onSubmit((input) => {

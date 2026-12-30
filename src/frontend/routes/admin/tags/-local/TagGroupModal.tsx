@@ -3,7 +3,7 @@ import { useForm } from "@mantine/form";
 import { useDebouncedValue } from "@mantine/hooks";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { COMMON_ICONS, type IconDrawing, NewTagGroup, type TagGroup } from "#shared/tag.ts";
+import { COMMON_ICONS, type IconDrawing, NewTagGroup, type TagGroup } from "#shared/models/tag.ts";
 import { api } from "@/api/index.ts";
 import { ErrorMessage } from "@/components/ErrorMessage.tsx";
 import { IconSvg } from "@/components/IconSvg.tsx";

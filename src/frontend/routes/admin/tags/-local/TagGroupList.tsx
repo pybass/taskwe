@@ -15,7 +15,7 @@ import { ActionIcon, Group, Paper, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconGripVertical, IconTag } from "@tabler/icons-react";
 import { type ReactNode, type Ref, useState } from "react";
-import type { Tag, TagGroup } from "#shared/tag.ts";
+import type { Tag, TagGroup } from "#shared/models/tag.ts";
 import { api } from "@/api/index.ts";
 import { DeleteButton } from "@/components/DeleteButton.tsx";
 import { TagGroupMark, TagMark } from "@/components/TagMarks.tsx";

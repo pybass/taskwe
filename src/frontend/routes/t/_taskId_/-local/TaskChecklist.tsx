@@ -1,5 +1,5 @@
 import { Checkbox, Group, Stack, Text } from "@mantine/core";
-import type { ChecklistItem, Task } from "#shared/task.ts";
+import type { ChecklistItem, Task } from "#shared/models/task.ts";
 
 /**
  * The ticks the user clicked on the task page and has not sent yet: an item's text and the state the user wants. A

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type NewUser, User } from "#shared/user.ts";
+import { type NewUser, User } from "#shared/models/user.ts";
 import type { Core } from "../../core.ts";
 import { AppError } from "../../errors.ts";
 

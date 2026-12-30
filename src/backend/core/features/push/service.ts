@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import { sendNotification, WebPushError } from "web-push";
 import { z } from "zod";
-import type { PushPayload } from "#shared/push.ts";
+import type { PushPayload } from "#shared/models/push.ts";
 import type { Core } from "../../core.ts";
 import type { NewTaskEvent } from "../event/service.ts";
 
@@ -28,7 +28,7 @@ function describe(event: NewTaskEvent): string {
 	return "updated the task";
 }
 
-/** Owner of the `push_keys` table, and the one caller of the push services. The rules are in push.ts. */
+/** Owner of the `push_keys` table, and the one caller of the push services. The rules are in models/push.ts. */
 export class PushService {
 	constructor(private readonly core: Core) {}
 

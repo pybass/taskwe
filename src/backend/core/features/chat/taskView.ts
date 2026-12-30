@@ -1,5 +1,5 @@
 // The tasks as the agent of the chat reads them, made from the answers of the other services: the types and their rules
-// are in src/shared/chat.ts.
+// are in models/agent.ts.
 
 import type {
 	AgentComment,
@@ -12,10 +12,10 @@ import type {
 	AgentTaskQuery,
 	AgentTaskRow,
 	LocalTime,
-} from "#shared/chat.ts";
-import type { TaskEvent } from "#shared/event.ts";
-import type { SearchResult } from "#shared/search.ts";
-import type { RepeatDone, Task } from "#shared/task.ts";
+} from "#shared/models/agent.ts";
+import type { TaskEvent } from "#shared/models/event.ts";
+import type { SearchResult } from "#shared/models/search.ts";
+import type { RepeatDone, Task } from "#shared/models/task.ts";
 
 /** How much JSON one answer should take, in characters: the CLI that runs the agent may cut a longer one. */
 const ANSWER_CHARS = 20_000;

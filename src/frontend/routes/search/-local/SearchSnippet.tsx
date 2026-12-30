@@ -1,7 +1,7 @@
 import { Mark, Text } from "@mantine/core";
 import { IconMessage } from "@tabler/icons-react";
 import { Fragment } from "react";
-import type { SearchFound } from "#shared/search.ts";
+import type { SearchFound } from "#shared/models/search.ts";
 import { Username } from "@/components/Username.tsx";
 
 /** The excerpt under a result, at most two lines, the matching words marked; a comment's starts with its author. */

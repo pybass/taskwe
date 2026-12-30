@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ActivityEntry, AdminEvent, TaskEvent } from "#shared/event.ts";
+import { ActivityEntry, AdminEvent, TaskEvent } from "#shared/models/event.ts";
 import { jsonText } from "../../db/json.ts";
 import { tagsJson } from "../task/models.ts";
 

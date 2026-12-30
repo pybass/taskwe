@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { DraftFields } from "#shared/draft.ts";
-import type { TaskCreatedData, TaskUpdatedData } from "#shared/event.ts";
+import type { DraftFields } from "#shared/models/draft.ts";
+import type { TaskCreatedData, TaskUpdatedData } from "#shared/models/event.ts";
 import {
 	type ChecklistItem,
 	canBeAssignee,
@@ -14,7 +14,7 @@ import {
 	type TaskMember,
 	type TaskPage,
 	type TaskPatch,
-} from "#shared/task.ts";
+} from "#shared/models/task.ts";
 import type { Core } from "../../core.ts";
 import { AppError } from "../../errors.ts";
 import type { NewTaskEvent } from "../event/service.ts";

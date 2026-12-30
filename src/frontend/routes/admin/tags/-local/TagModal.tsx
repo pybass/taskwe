@@ -1,6 +1,6 @@
 import { Button, ColorInput, Group, Modal, Select, Stack, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
-import { NewTag, type Tag } from "#shared/tag.ts";
+import { NewTag, type Tag } from "#shared/models/tag.ts";
 import { api } from "@/api/index.ts";
 import { ErrorMessage } from "@/components/ErrorMessage.tsx";
 import { TagGroupMark } from "@/components/TagMarks.tsx";

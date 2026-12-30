@@ -1,5 +1,5 @@
 import { Text } from "@mantine/core";
-import type { ActivityEntry } from "#shared/event.ts";
+import type { ActivityEntry } from "#shared/models/event.ts";
 import { ChangeSentence } from "@/components/ChangeSentence.tsx";
 import { CustomLink } from "@/components/CustomLink.tsx";
 import { Markdown } from "@/components/Markdown.tsx";

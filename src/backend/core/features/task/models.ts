@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { TagName } from "#shared/tag.ts";
-import { ChecklistItem, RepeatDone, Task, TaskMember } from "#shared/task.ts";
+import { TagName } from "#shared/models/tag.ts";
+import { ChecklistItem, RepeatDone, Task, TaskMember } from "#shared/models/task.ts";
 import { jsonText } from "../../db/json.ts";
 
 /** The tag names of the task `taskId` as one JSON array, sorted; '[]' for none. `taskId` is a column reference. */

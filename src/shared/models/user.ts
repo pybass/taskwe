@@ -1,7 +1,20 @@
 // Reference file: a user, the login body, the create body, and the setup of the first admin.
 
 import { z } from "zod";
-import { Timestamp, Username } from "#shared/base.ts";
+import { Timestamp } from "#shared/base.ts";
+
+/**
+ * A user's key and name, fit for a URL. Trimmed; 1–32 characters of lowercase letters and digits, with single hyphens
+ * between them, as in `alice-smith`. Never `none`, which the task list's assignee filter uses for "unassigned". A
+ * field that names a user is named by the role the user holds, `author`, `assignee`, `actor`, else `username`.
+ */
+export const Username = z
+	.string()
+	.trim()
+	.min(1)
+	.max(32)
+	.regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+	.refine((username) => username !== "none", "`none` is reserved");
 
 /**
  * A username and a password. There is no self-registration: only an admin adds users, apart from the first admin made

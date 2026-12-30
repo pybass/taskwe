@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type ActivityEntry, AdminEvent, type Event, TaskEvent } from "#shared/event.ts";
+import { type ActivityEntry, AdminEvent, type Event, TaskEvent } from "#shared/models/event.ts";
 import type { Core } from "../../core.ts";
 import { READABLE_TASKS } from "../task/models.ts";
 import { ACTIVITY_COLUMNS, ActivityRow, AdminEventRow, EVENT_COLUMNS, TaskEventRow } from "./models.ts";

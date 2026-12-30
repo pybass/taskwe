@@ -2,7 +2,7 @@ import { ActionIcon, Anchor, Box, CloseButton, Popover, Text, UnstyledButton } f
 import { IconAdjustmentsHorizontal, IconCheck } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { defaultTaskOrder, type TaskListQuery, type TaskSort } from "#shared/task.ts";
+import { defaultTaskOrder, type TaskListQuery, type TaskSort } from "#shared/models/task.ts";
 import { api } from "@/api/index.ts";
 import { TagMark, useOrderedTags } from "@/components/TagMarks.tsx";
 import "./task-filters.css";

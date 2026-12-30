@@ -11,7 +11,7 @@ import { z } from "zod";
  * - `forbidden`, 403: the user may not do this.
  * - `not_found`, 404: the key, id, name, number, or path names nothing.
  * - `invalid_request`, 400: the input is wrong, or the operation would break a rule of the app.
- * - `external_service`, 502: another app, such as voxo, failed or was not reached. The server logs the cause. A refusal
+ * - `external_service`, 502: another app failed or was not reached. The server logs the cause. A refusal
  *   of that app is an `invalid_request`.
  * - `internal`, 500: a bug. The server logs it, and the message says nothing about it.
  */

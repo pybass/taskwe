@@ -3,7 +3,7 @@ import { useForm } from "@mantine/form";
 import { useDisclosure } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { IconPencil } from "@tabler/icons-react";
-import { type Backup, BackupRename } from "#shared/backup.ts";
+import { type Backup, BackupRename } from "#shared/models/backup.ts";
 import { api } from "@/api/index.ts";
 import { ErrorMessage } from "@/components/ErrorMessage.tsx";
 import { zodResolver } from "@/utils/form.ts";
