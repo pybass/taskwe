@@ -12,7 +12,9 @@ import { Header, hasFloatingButtons } from "./-local/Header.tsx";
 /** Parent of every page that needs a user. A visitor without a session goes to /login and comes back after. */
 export const Route = createFileRoute("/_auth")({
 	beforeLoad: async ({ context, location }) => {
-		const currentUser = await context.queryClient.query(api.queries.currentUser());
+		// `load`, since a failed refetch makes the cached user stale: a plain read would then ask the server on every
+		// navigation, and offline each would end on the error page.
+		const currentUser = await context.load(api.queries.currentUser());
 		if (currentUser === null) throw redirect({ to: "/login", search: { redirect: location.href } });
 		return { currentUser };
 	},

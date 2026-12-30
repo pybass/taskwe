@@ -37,12 +37,18 @@ export const queryClient = new QueryClient({
  * shapes the code no longer reads. The build is known by the hashed URL of the page's one script, not by
  * `import.meta.url`, which never changes in development. Past localStorage's quota, the oldest queries are left out of
  * the copy until it fits.
+ * A query whose last refetch failed is still copied with the data it has, as after a start without a network. The exception
+ * is a record the server no longer gives the user, `forbidden` or `not_found`.
  */
 export const cacheRestored = persistQueryClient({
 	queryClient,
 	persister: createAsyncStoragePersister({ storage: localStorage, key: "taskwe-cache", retry: removeOldestQuery }),
 	maxAge: WEEK,
 	buster: document.scripts[0]?.src,
+	dehydrateOptions: {
+		shouldDehydrateQuery: ({ state: { data, error } }) =>
+			data !== undefined && !(error instanceof ApiError && (error.code === "forbidden" || error.code === "not_found")),
+	},
 })[1].catch((error: unknown) => console.error("The saved copy of the query cache cannot be read", error));
 
 /**
