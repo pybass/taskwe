@@ -1,5 +1,7 @@
-import "@mantine/core/styles.css";
-import "@mantine/notifications/styles.css";
+// Mantine's styles in a CSS layer: the app's own, in no layer, win over them in any order. The development server loads
+// Mantine's last.
+import "@mantine/core/styles.layer.css";
+import "@mantine/notifications/styles.layer.css";
 import "./app.css";
 import { Center, createTheme, Loader, MantineProvider, rem } from "@mantine/core";
 import { ModalsProvider } from "@mantine/modals";
