@@ -57,7 +57,9 @@ and tags `v<version>`.
 ## Docs
 
 - [Domain](docs/domain.md): users, tasks, members, tags, and the rules of each.
-- [Architecture](docs/architecture.md): the stack, the code layout, and where each rule lives.
+- [Common architecture](docs/architecture-common.md): how the app is built, the same in all our apps: the stack, the code
+  layout, and how to add a feature.
+- [Architecture of taskwe](docs/architecture-taskwe.md): what is special in taskwe, and where each rule lives.
 - [Rejected](docs/rejected.md): ideas turned down, with the reason for each.
 - [Deployment](docs/deployment.md): one binary on one Linux host, behind Caddy.
 

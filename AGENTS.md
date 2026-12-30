@@ -36,7 +36,8 @@ Read these before the first task; do not answer until you have.
 
 - `README.md`
 - `docs/domain.md`
-- `docs/architecture.md`
+- `docs/architecture-common.md`: the same in several apps, so write nothing about taskwe there
+- `docs/architecture-taskwe.md`
 - `docs/rejected.md`: ideas the user decided against, each with its reason. Do not propose one again unless its
   reason no longer holds.
 

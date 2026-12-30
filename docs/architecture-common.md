@@ -1,0 +1,262 @@
+# Common architecture
+
+Last edited: 2026-12-30
+
+How our apps are built: the parts, who calls whom, where things are, and how they are named. What is special in an app,
+and where it departs from this file and why, is in its own `architecture-<app>.md`.
+
+Each app has its own copy of this file, so nothing here is about one app. Any app may edit its copy, and changes the date
+above. Changes from another copy are taken over one by one: never replace the whole file, since each copy may have edits
+that the other lacks.
+
+The examples use an imaginary feature, `note`.
+
+## What kind of app this is
+
+- An app with a backend and at least one client. The backend holds the data and all the rules.
+- The web client is always there. A mobile app may be added later and uses the same API.
+- The app has users, and they log in. The backend decides what each user may see and do.
+
+## Stack
+
+In every app:
+
+| Library                                        | For                                            |
+| ---------------------------------------------- | ---------------------------------------------- |
+| [Bun](https://bun.sh)                          | runtime, HTTP server, packages, bundler, tests |
+| TypeScript                                     | the code of the backend and the clients        |
+| SQLite, through `bun:sqlite`                   | the database                                   |
+| [zod](https://zod.dev/)                        | the models, and the check of data from outside |
+| React                                          | the web client                                 |
+| [TanStack Router](https://tanstack.com/router) | the pages and their addresses                  |
+| [TanStack Query](https://tanstack.com/query)   | loading data from the server, and its cache    |
+| [Mantine](https://mantine.dev/)                | the UI components, forms, and styles           |
+| [Tabler Icons](https://tabler.io/icons)        | the icons                                      |
+| [Biome](https://biomejs.dev/)                  | formatting and lint                            |
+| [just](https://just.systems)                   | the commands                                   |
+| [uv](https://docs.astral.sh/uv/)               | running the Git hooks, `pre-commit`            |
+
+Only when an app needs it:
+
+| Library                                                                          | For                                  |
+| -------------------------------------------------------------------------------- | ------------------------------------ |
+| `@dnd-kit/core`, `@dnd-kit/sortable`                                             | dragging                             |
+| `react-markdown`, `remark-gfm`, `remark-breaks`                                  | showing markdown                     |
+| `web-push`                                                                       | notifications on a phone             |
+| `@tanstack/query-persist-client-core`, `@tanstack/query-async-storage-persister` | keeping loaded data for work offline |
+
+There is no web framework on the backend and no ORM. The versions of the libraries are in
+`package.json`, and that of Bun is in the README.
+
+## Build and commands
+
+`just build` makes one executable file with the server and the web client in it. One process serves both. All the data is
+in one folder, with the SQLite file in it. The settings are environment variables.
+
+The commands have the same names in every app:
+
+| Command        | Does                                                         |
+| -------------- | ------------------------------------------------------------ |
+| `just sync`    | installs the dependencies and the Git hooks                  |
+| `just dev`     | runs the app for development                                 |
+| `just check`   | runs all the checks: the hooks, `lint`, `test`, and an audit |
+| `just lint`    | checks the format, the lint rules, and the types             |
+| `just test`    | runs the tests                                               |
+| `just fix`     | formats the code and applies the safe fixes                  |
+| `just build`   | builds the executable file                                   |
+| `just deploy`  | builds the app and puts it on a server                       |
+| `just release` | checks the app, tags the version, and pushes the tag         |
+
+How a server is set up is in `docs/deployment.md` of each app.
+
+## Features
+
+A feature is one thing the app does, such as notes or search. It has the same name in every layer, from the models to the
+components. A feature has files only in the layers it needs.
+
+## Folders
+
+```
+src/
+  shared/              what the server and the clients share
+    models/            the models, one file per feature
+    api/               the operations of the API, one file per feature
+  backend/
+    main.ts            reads the settings, starts the app
+    core/              the whole app, without HTTP
+      core.ts          Core
+      api.ts           Api
+      errors.ts        AppError
+      db/              the connection, schema.sql, the migrations
+      features/        one folder per feature
+    web/               the HTTP server
+      routes/          one file per feature
+  frontend/
+    routes/            the pages
+    components/        what more than one page uses
+    api/               the calls to the server
+    utils/
+scripts/               development and deploy
+```
+
+The calls go one way:
+
+```
+web client → web/ → Api → service → SQLite
+```
+
+- `core/` never imports `web/`, `shared/api/`, or `shared/operation.ts`: it knows no paths and no methods of HTTP.
+- `shared/` imports nothing of the backend or the frontend, and never Bun, the DOM, or React. So a mobile app can use it.
+- Logic that only one side uses stays on that side.
+
+## Shared
+
+`api/` imports `models/`, and both import the files in the root. The root has only general files, the same in every app:
+
+- `base.ts`: the basic types, such as an id, a time, and a day.
+- `error.ts`: the error answer of the API.
+- `operation.ts`: how an operation is described.
+
+A new app copies them from an existing one, with the two functions that use the descriptions: `serve` in
+`src/backend/web/http.ts` and `call` in `src/frontend/api/httpClient.ts`.
+
+**Models.** Every model of the app is in `models/`, also one that only the server uses now. It is a zod schema, or a plain
+type when nothing parses it.
+
+- What a user sends is checked strictly: the length, the format, the allowed values. The form in the browser and the
+  server use the same schema.
+- What is stored is read with a loose schema, which checks only the types. So a limit can be made stricter later, and old
+  records still open.
+
+**Operations.** An operation of the API is described once, in `api/`: the method, the path, and the models that go in
+and out. The server and every client use this description, so the type check finds a call that does not match the
+server. The server checks what comes in, and the client checks the answer. The name of an operation is the name of its
+method in `Api`. Files, and protocols that are not ours, have routes of their own without a description.
+
+## Backend
+
+**Core.** `core/` is the whole app. It knows nothing of its clients or of the requests they send. The class `Core` opens
+the database, creates one service per feature, and runs the migrations. The services are listed there by hand.
+
+**Services.** The code of a feature is in the folder `core/features/<feature>/`. Its service, `service.ts`, holds its SQL
+and its rules.
+
+- A service gets `Core` in its constructor and reaches everything through it: `this.core.db` for the database,
+  `this.core.services.<other>` for another feature. There is no other wiring.
+- A service trusts its caller and does not check who acts. A user comes in as data.
+- How the rows of the database become models is in the service, or in `models.ts` beside it.
+- A write that changes several rows is one transaction.
+- When the app calls another app, one service does it. The address and the token of that app never reach a client.
+
+**Api.** The class `Api` is the only door into the app for a client. A client gets `Api` and never `Core`, so it cannot
+skip an access check.
+
+- A method takes the session token, finds the user, checks that the user may do this, and calls the services.
+- Only what comes before the login, such as the login itself, takes no token. An app may add methods with a token of
+  another kind, such as that of an AI agent.
+- All the access rules are here and nowhere else.
+
+**Web.** `web/` turns HTTP into calls of `Api`. It checks the input with the shared schemas, calls one method, and sends
+the answer. It holds no rules of the app. It also serves the web client, for every path that is not of the API. The web
+client keeps the session token in a cookie that its scripts cannot read.
+
+## Database
+
+- One SQLite file. The SQL is written by hand, in the services.
+- `db/schema.sql` is the full current schema, with a comment on every table. A new database is made from it.
+- `db/migrations.ts` brings an older database up to date. A migration is only added. A released one never changes, and a
+  mistake is fixed by a new one. A change of the schema is made in both files.
+- A test checks that `schema.sql` and the migrations give the same structure. Every app has this test, also a prototype:
+  the schema is written in two places, and without the test they would differ unnoticed.
+- Each migration runs in one transaction. Foreign keys are off while it runs and are checked before it is saved.
+- The app does not open a database that a newer version has migrated.
+- `db/db.ts` opens the database, the same way in every app: foreign keys are on, and a missing query parameter is an error.
+  A new app copies this file.
+- Columns are `snake_case` in the database and `camelCase` in the code.
+
+How a record is named:
+
+- By its own name, when it has one: a user by the username.
+- By a number inside its parent, when it belongs to one: comment 3 of a note.
+- By an `id` in all other cases.
+
+A field with the id of another record is named after it, such as `noteId`, never a bare `id`. A field that points to a
+user is named by the role of the user, such as `author`, else `username`.
+
+## Errors
+
+- Core throws one class, `AppError`, with a code and a text for the user.
+- Only `web/` turns a code into an HTTP status.
+- Every error answer is `{ code, message }`. A client acts on the code and shows the message. For a code it does not
+  know, it goes by the HTTP status, so an installed app works with a newer server.
+- A new code is added only when a client must act differently on it.
+- When another app fails, the code is `external_service`. When it refuses the request, it is `invalid_request`.
+- Any other error is a bug. The client gets the code `internal`, without details.
+- Bugs and failures of other apps go to the log.
+
+## Frontend
+
+**Pages.** `routes/routes.ts` lists all the pages and their addresses. A file that is not listed is not a page. The file
+`routeTree.gen.ts` is made from this list and never edited. A page is a file `*.page.tsx`, and a frame around
+several pages is a `layout.tsx`.
+
+- What only one page uses is beside it, in `-local/`. Such a page has a folder of its own, so that a frame and a page
+  never share one `-local/`.
+- What a few neighbour pages use is beside them, in `-shared/`.
+- What pages in different places use is in `components/`.
+
+**Components.**
+
+- `components/ui/`: what knows nothing of the data of the app, such as `PageHeader`.
+- `components/<feature>/`: what belongs to one feature, such as `components/note/NoteRow.tsx`.
+- A file has one main component and its name: `NoteRow.tsx`.
+
+**Data.** `api/` is the only place that calls the operations of the API. It has the queries, which read, and the
+mutations, which write.
+
+- A page usually loads its data in the `loader` of its route, and reads the same query in the component.
+- The key of a query follows the path of the API where it can: `["notes", noteId]` for `/api/notes/:noteId`. So one call
+  refreshes all the queries under a path. A query that must refresh with the notes, such as a search in them, has a key
+  under `notes` too.
+- The server is the source of truth. After a write, the queries it changed are usually loaded again.
+- An `unauthorized` error means that the session has ended: the client forgets the data and opens the login page.
+
+**Styles.**
+
+- The props of Mantine come first, then `style` for a single property. A CSS file is for what these cannot do.
+- The CSS file of a component is beside it and has its name: `note-row.css`. Its classes start with a prefix of
+  the component: `note-row-title`. It never styles an element of another file.
+- A file that uses a class imports the CSS file that defines it.
+- A state that the CSS reads is a `data-*` attribute, not a class: `.tab[data-current]`, not `.tab-current`.
+- `app.css` is the only file with classes that belong to no component. `main.tsx` imports it once.
+- Colors, spacing, and sizes are the variables of Mantine, and a breakpoint is its step in `em`. A raw `px` is only for a
+  thin line or a drawing.
+
+## Comments in place of documents
+
+The full contract of the code is in its comments, not in the docs. A file that holds such a contract starts with
+`Reference file:`. In every app these are:
+
+| File                             | Holds                                                                                        |
+| -------------------------------- | -------------------------------------------------------------------------------------------- |
+| `src/backend/core/api.ts`        | Every operation: who may call it, what it does, its side effects, its errors.                |
+| `src/backend/core/db/schema.sql` | The SQLite schema: what the database enforces, the cascades, the indexes.                    |
+| `src/shared/base.ts`             | The basic types: ids, times, days, and the conventions of every field.                       |
+| `src/shared/error.ts`            | The error answer of the API: its body, each code with its status, and when to add a new one. |
+| `src/shared/models/*.ts`         | The models of each feature. The app lists them in its own architecture file.                 |
+
+A rule is stated in full once, in its reference file. Other places say it in one line at most and
+name the symbol, such as `Api.updateNote`, not the file.
+
+## How to add a feature
+
+For the feature `note`:
+
+1. `src/shared/models/note.ts`: its models.
+2. `src/backend/core/db/`: its tables, in `schema.sql` and in a new migration.
+3. `src/backend/core/features/note/service.ts`: `NoteService`, added to the list in `Core`.
+4. `src/backend/core/api.ts`: its methods, with the access checks.
+5. `src/shared/api/note.ts`: its operations, added to `index.ts` there.
+6. `src/backend/web/routes/note.ts`: its routes, added to `web/server.ts`.
+7. `src/frontend/api/`: its queries and mutations.
+8. `src/frontend/routes/` and `src/frontend/components/note/`: its pages, listed in `routes.ts`, and its components.

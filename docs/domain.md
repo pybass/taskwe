@@ -1,7 +1,8 @@
 # Domain
 
 Small by design: around 10 users and 50k tasks. These are expectations, not limits.
-This is the summary. Every rule lives in a reference file in the code, listed in [architecture.md](architecture.md).
+This is the summary. Every rule lives in a reference file in the code. The lists of these files are in
+[architecture-common.md](architecture-common.md) and [architecture-taskwe.md](architecture-taskwe.md).
 
 ## Users
 
