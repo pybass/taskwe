@@ -77,7 +77,6 @@ export class Core {
 			dictation: new DictationService(this),
 		};
 		this.migrateDatabase();
-		this.updateCaches();
 	}
 
 	/**
@@ -92,16 +91,10 @@ export class Core {
 		migrate(this.db);
 	}
 
-	/** The user and tag services answer reads from a copy of their tables; fill them once every service exists. */
-	private updateCaches(): void {
-		this.services.user.updateUsersCache();
-		this.services.tag.updateTagsCache();
-	}
-
 	/**
 	 * Replace `taskwe.db` with a copy of the file at `source` and reopen it: the copy is made first, so a failed copy
 	 * leaves the connection and the file as they were; then the connection is closed, the copy is renamed over the live
-	 * file in one step, the migrations and the caches run as at start, and every session of the file is deleted, so
+	 * file in one step, the migrations run as at start, and every session of the file is deleted, so
 	 * everyone logs in again; every token of an agent of the chat ends too. The id counters end at the higher of the two
 	 * databases': an older backup would otherwise give new rows the ids of rows written since, and a task id lives on in
 	 * links and mentions. `record` writes the restore's event in the same transaction, after the counters, so its id
@@ -133,7 +126,6 @@ export class Core {
 			}
 			record();
 		})();
-		this.updateCaches();
 	}
 
 	close(): void {

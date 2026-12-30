@@ -172,9 +172,9 @@ running. Every session ends with it: log in again with the passwords of that tim
 through the upload form on the page, which adds it to the list and shows its counts and last event time, so it can be
 checked before the restore.
 
-When the app cannot start, restore by hand while the service is down. The running process holds the file open and
-caches users and tags in memory, so a copy under a live service is not seen and may be overwritten. The `chown` is
-for a database that was missing: `cp` onto an existing file keeps its owner.
+When the app cannot start, restore by hand while the service is down. The running process holds the file open, so
+a copy under a live service may be overwritten or damage the database. The `chown` is for a database that was missing:
+`cp` onto an existing file keeps its owner.
 
 ```sh
 ssh host 'systemctl stop taskwe && cp /home/taskwe/taskwe/backups/taskwe-2026-09-12T10-30-00Z.db /home/taskwe/taskwe/taskwe.db && chown taskwe:taskwe /home/taskwe/taskwe/taskwe.db && systemctl start taskwe'

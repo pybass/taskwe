@@ -23,44 +23,27 @@ const Flag = z.literal([0, 1]).transform((flag) => flag === 1);
 
 /**
  * Owner of the `tags` and `tag_groups` tables and of the names in `task_tags`: a rename of a tag rewrites them. Every write
- * but a change of order records its event, by the actor given. Reads come from copies of the two tables; see
- * `updateTagsCache`.
+ * but a change of order records its event, by the actor given.
  */
 export class TagService {
-	/** Every tag, in the order of `sortTags`. */
-	private tags: Tag[] = [];
-	/** Every group, by position, then name. */
-	private groups: TagGroup[] = [];
-
 	constructor(private readonly core: Core) {}
-
-	/** Fill the copies of the tags and the groups from their tables. Core calls it after migrations, and a write calls it again once its transaction commits. */
-	updateTagsCache(): void {
-		this.groups = sortByPosition(
-			z
-				.array(TagGroup.omit({ drawing: true }).extend({ onePerTask: Flag, clearOnClose: Flag }))
-				.parse(this.core.db.query(`SELECT ${GROUP_COLUMNS} FROM tag_groups`).all())
-				.map((group) => ({ ...group, drawing: this.core.services.icon.getDrawing(group.icon) })),
-		);
-		this.tags = sortTags(z.array(Tag).parse(this.core.db.query(`SELECT ${COLUMNS} FROM tags`).all()), this.groups);
-	}
 
 	/** Every tag, in the order of `sortTags`. */
 	listTags(): Tag[] {
-		return this.tags;
+		return sortTags(z.array(Tag).parse(this.core.db.query(`SELECT ${COLUMNS} FROM tags`).all()), this.listTagGroups());
 	}
 
-	/** The tag named `name`, exact match, from the copy; an unknown name is a NotFoundError. */
+	/** The tag named `name`, exact match; an unknown name is a NotFoundError. */
 	getTag(name: string): Tag {
-		const tag = this.tags.find((tag) => tag.name === name);
+		const tag = this.listTags().find((tag) => tag.name === name);
 		if (tag === undefined) throw new NotFoundError(`No tag "${name}"`);
 		return tag;
 	}
 
-	/** The group of the tag named `name`, from the copies; undefined for a tag with no group and for a name the tag list lacks. */
+	/** The group of the tag named `name`; undefined for a tag with no group and for a name the tag list lacks. */
 	findGroupOfTag(name: string): TagGroup | undefined {
-		const groupName = this.tags.find((tag) => tag.name === name)?.groupName;
-		return this.groups.find((group) => group.name === groupName);
+		const groupName = this.listTags().find((tag) => tag.name === name)?.groupName;
+		return this.listTagGroups().find((group) => group.name === groupName);
 	}
 
 	/** Add a tag, last in its group. A name another tag has and an unknown group are an InvalidOperationError. */
@@ -76,7 +59,6 @@ export class TagService {
 				.run({ ...input, position: this.lastPosition(input.groupName) + 1, now });
 			this.core.services.event.recordEvent({ kind: "tag.created", taskId: null, actor, data: input, createdAt: now });
 		})();
-		this.updateTagsCache();
 		return this.getTag(input.name);
 	}
 
@@ -115,7 +97,6 @@ export class TagService {
 				createdAt: new Date().toISOString(),
 			});
 		})();
-		this.updateTagsCache();
 		return this.getTag(next.name);
 	}
 
@@ -127,15 +108,16 @@ export class TagService {
 	orderTags(actor: string, { groupName, names }: TagOrder): Tag[] {
 		this.assertGroupKnown(groupName);
 		this.assertNamesOnce(names);
+		const tags = this.listTags();
 		const named = names.map((name) => {
-			const tag = this.tags.find((tag) => tag.name === name);
+			const tag = tags.find((tag) => tag.name === name);
 			if (tag === undefined) throw new InvalidOperationError(`No tag "${name}"`);
 			return tag;
 		});
 		const now = new Date().toISOString();
 		this.core.db.transaction(() => {
 			const update = this.core.db.query("UPDATE tags SET group_name = $groupName, position = $position WHERE name = $name");
-			const rest = this.tags.filter((tag) => tag.groupName === groupName && !names.includes(tag.name));
+			const rest = tags.filter((tag) => tag.groupName === groupName && !names.includes(tag.name));
 			for (const [index, tag] of [...named, ...rest].entries()) {
 				update.run({ groupName, position: index + 1, name: tag.name });
 				if (tag.groupName === groupName) continue;
@@ -148,8 +130,7 @@ export class TagService {
 				});
 			}
 		})();
-		this.updateTagsCache();
-		return this.tags;
+		return this.listTags();
 	}
 
 	/** Delete the tag; the tasks keep its name, shown in grey from now on. */
@@ -165,17 +146,21 @@ export class TagService {
 				createdAt: new Date().toISOString(),
 			});
 		})();
-		this.updateTagsCache();
 	}
 
 	/** Every group, by position, then name. */
 	listTagGroups(): TagGroup[] {
-		return this.groups;
+		return sortByPosition(
+			z
+				.array(TagGroup.omit({ drawing: true }).extend({ onePerTask: Flag, clearOnClose: Flag }))
+				.parse(this.core.db.query(`SELECT ${GROUP_COLUMNS} FROM tag_groups`).all())
+				.map((group) => ({ ...group, drawing: this.core.services.icon.getDrawing(group.icon) })),
+		);
 	}
 
-	/** The group named `name`, exact match, from the copy; an unknown name is a NotFoundError. */
+	/** The group named `name`, exact match; an unknown name is a NotFoundError. */
 	getTagGroup(name: string): TagGroup {
-		const group = this.groups.find((group) => group.name === name);
+		const group = this.listTagGroups().find((group) => group.name === name);
 		if (group === undefined) throw new NotFoundError(`No tag group "${name}"`);
 		return group;
 	}
@@ -194,14 +179,13 @@ export class TagService {
 				.run({
 					name: input.name,
 					icon: input.icon,
-					position: Math.max(0, ...this.groups.map((group) => group.position)) + 1,
+					position: Math.max(0, ...this.listTagGroups().map((group) => group.position)) + 1,
 					now,
 					onePerTask: input.onePerTask ? 1 : 0,
 					clearOnClose: input.clearOnClose ? 1 : 0,
 				});
 			this.core.services.event.recordEvent({ kind: "tagGroup.created", taskId: null, actor, data: input, createdAt: now });
 		})();
-		this.updateTagsCache();
 		return this.getTagGroup(input.name);
 	}
 
@@ -243,7 +227,6 @@ export class TagService {
 				createdAt: new Date().toISOString(),
 			});
 		})();
-		this.updateTagsCache();
 		return this.getTagGroup(next.name);
 	}
 
@@ -253,16 +236,16 @@ export class TagService {
 	 */
 	orderTagGroups({ names }: TagGroupOrder): TagGroup[] {
 		this.assertNamesOnce(names);
+		const known = this.listTagGroups().map((group) => group.name);
 		for (const name of names) {
-			if (!this.groups.some((group) => group.name === name)) throw new InvalidOperationError(`No tag group "${name}"`);
+			if (!known.includes(name)) throw new InvalidOperationError(`No tag group "${name}"`);
 		}
 		this.core.db.transaction(() => {
 			const update = this.core.db.query("UPDATE tag_groups SET position = $position WHERE name = $name");
-			const rest = this.groups.map((group) => group.name).filter((name) => !names.includes(name));
+			const rest = known.filter((name) => !names.includes(name));
 			for (const [index, name] of [...names, ...rest].entries()) update.run({ position: index + 1, name });
 		})();
-		this.updateTagsCache();
-		return this.groups;
+		return this.listTagGroups();
 	}
 
 	/** Delete the group; its tags go after the tags with no group, in their order, and the database clears their group. */
@@ -271,7 +254,8 @@ export class TagService {
 		this.core.db.transaction(() => {
 			const update = this.core.db.query("UPDATE tags SET position = $position WHERE name = $name");
 			const last = this.lastPosition(null);
-			for (const [index, tag] of this.tags.filter((tag) => tag.groupName === name).entries()) {
+			const tags = this.listTags().filter((tag) => tag.groupName === name);
+			for (const [index, tag] of tags.entries()) {
 				update.run({ position: last + index + 1, name: tag.name });
 			}
 			this.core.db.query("DELETE FROM tag_groups WHERE name = $name").run({ name });
@@ -283,12 +267,16 @@ export class TagService {
 				createdAt: new Date().toISOString(),
 			});
 		})();
-		this.updateTagsCache();
 	}
 
 	/** The highest position among the tags of the group, or of those with no group; 0 when it has none. */
 	private lastPosition(groupName: string | null): number {
-		return Math.max(0, ...this.tags.filter((tag) => tag.groupName === groupName).map((tag) => tag.position));
+		return Math.max(
+			0,
+			...this.listTags()
+				.filter((tag) => tag.groupName === groupName)
+				.map((tag) => tag.position),
+		);
 	}
 
 	/** An order names each tag or group once. */
@@ -298,12 +286,12 @@ export class TagService {
 
 	/** A tag's name is unique among the tags, exact match. */
 	private assertNameFree(name: string): void {
-		if (this.tags.some((tag) => tag.name === name)) throw new InvalidOperationError(`A tag "${name}" already exists`);
+		if (this.listTags().some((tag) => tag.name === name)) throw new InvalidOperationError(`A tag "${name}" already exists`);
 	}
 
 	/** A group's name is unique among the groups, exact match. */
 	private assertGroupNameFree(name: string): void {
-		if (this.groups.some((group) => group.name === name)) {
+		if (this.listTagGroups().some((group) => group.name === name)) {
 			throw new InvalidOperationError(`A tag group "${name}" already exists`);
 		}
 	}
@@ -315,7 +303,7 @@ export class TagService {
 
 	/** The group a tag gets must exist; null is no group. */
 	private assertGroupKnown(name: string | null): void {
-		if (name !== null && !this.groups.some((group) => group.name === name)) {
+		if (name !== null && !this.listTagGroups().some((group) => group.name === name)) {
 			throw new InvalidOperationError(`No tag group "${name}"`);
 		}
 	}

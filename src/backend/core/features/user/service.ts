@@ -3,60 +3,48 @@ import { type NewUser, User } from "#shared/user.ts";
 import type { Core } from "../../core.ts";
 import { InvalidOperationError, NotFoundError } from "../../errors.ts";
 
-// Parses a row whose query aliases the columns to camelCase; SQLite stores the admin flag as 0 or 1.
-const UserRow = User.extend({ isAdmin: z.literal([0, 1]).transform((flag) => flag === 1), passwordHash: z.string() });
+// The password hash is left out: a user goes into responses as it is, and a hash must never travel with one.
+const COLUMNS = "username, is_admin AS isAdmin, created_at AS createdAt";
+
+// Parses a row of `COLUMNS`; SQLite stores the admin flag as 0 or 1.
+const UserRow = User.extend({ isAdmin: z.literal([0, 1]).transform((flag) => flag === 1) });
 
 /**
  * Owner of the `users` table, except `draft_cycle_position`, which only the draft service reads and writes. Every write
- * here records its event, by the actor given. Reads come from `users` and `hashes`, a copy of the table; see
- * `updateUsersCache`.
+ * here records its event, by the actor given.
  */
 export class UserService {
-	/** Keyed by username. */
-	private users = new Map<string, User>();
-	// Kept out of `users`, which go into responses as they are: a hash must never travel with one.
-	private hashes = new Map<string, string>();
-
 	constructor(private readonly core: Core) {}
-
-	/** Fill the maps from the table. Core calls it after migrations, and a write calls it again once its transaction commits. */
-	updateUsersCache(): void {
-		const rows = z
-			.array(UserRow)
-			.parse(
-				this.core.db
-					.query("SELECT username, is_admin AS isAdmin, created_at AS createdAt, password_hash AS passwordHash FROM users")
-					.all(),
-			);
-		this.users = new Map(rows.map(({ passwordHash: _, ...user }) => [user.username, user]));
-		this.hashes = new Map(rows.map((row) => [row.username, row.passwordHash]));
-	}
 
 	/** The user `username`; an unknown one is a NotFoundError. */
 	getUser(username: string): User {
-		const user = this.users.get(username);
-		if (user === undefined) throw new NotFoundError(`No user "${username}"`);
-		return user;
+		const row = this.core.db.query(`SELECT ${COLUMNS} FROM users WHERE username = $username`).get({ username });
+		if (row === null) throw new NotFoundError(`No user "${username}"`);
+		return UserRow.parse(row);
 	}
 
 	/** Whether a user `username` exists. */
 	hasUser(username: string): boolean {
-		return this.users.has(username);
+		return this.core.db.query("SELECT 1 FROM users WHERE username = $username").get({ username }) !== null;
 	}
 
 	/** Whether the database has no user yet, so the first admin is made at setup. */
 	isEmpty(): boolean {
-		return this.users.size === 0;
+		return this.core.db.query("SELECT 1 FROM users LIMIT 1").get() === null;
 	}
 
+	/** Every user, by username. */
 	listUsers(): User[] {
-		return [...this.users.values()].sort((a, b) => a.username.localeCompare(b.username));
+		return z
+			.array(UserRow)
+			.parse(this.core.db.query(`SELECT ${COLUMNS} FROM users`).all())
+			.sort((a, b) => a.username.localeCompare(b.username));
 	}
 
 	/** Whether `password` is the user's password in force; false for an unknown user. */
 	checkPassword(username: string, password: string): boolean {
-		const hash = this.hashes.get(username);
-		return hash !== undefined && Bun.password.verifySync(password, hash);
+		const row = this.core.db.query("SELECT password_hash AS hash FROM users WHERE username = $username").get({ username });
+		return row !== null && Bun.password.verifySync(password, z.object({ hash: z.string() }).parse(row).hash);
 	}
 
 	/**
@@ -65,7 +53,7 @@ export class UserService {
 	 */
 	createUser(actor: string, input: NewUser): User {
 		// Checked before the insert, so the answer is an InvalidOperationError rather than the key's constraint error.
-		if (this.users.has(input.username)) throw new InvalidOperationError(`The username "${input.username}" is taken`);
+		if (this.hasUser(input.username)) throw new InvalidOperationError(`The username "${input.username}" is taken`);
 		const now = new Date().toISOString();
 		const hash = Bun.password.hashSync(input.password);
 		this.core.db.transaction(() => {
@@ -80,7 +68,6 @@ export class UserService {
 				createdAt: now,
 			});
 		})();
-		this.updateUsersCache();
 		return this.getUser(input.username);
 	}
 
@@ -100,7 +87,6 @@ export class UserService {
 				createdAt: new Date().toISOString(),
 			});
 		})();
-		this.updateUsersCache();
 		return this.getUser(username);
 	}
 
@@ -124,6 +110,5 @@ export class UserService {
 				createdAt: new Date().toISOString(),
 			});
 		})();
-		this.updateUsersCache();
 	}
 }

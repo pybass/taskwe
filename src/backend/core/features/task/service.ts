@@ -79,7 +79,7 @@ function patchChecklist(
 
 /**
  * Owner of the `tasks`, `task_members`, `task_repeat_dones`, and `task_checklist_items` tables and of the rows of `task_tags`;
- * the tag service renames the names in them. Not cached: there may be thousands of tasks.
+ * the tag service renames the names in them.
  */
 export class TaskService {
 	constructor(private readonly core: Core) {}
