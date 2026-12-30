@@ -13,7 +13,7 @@ import {
 	type TagPatch,
 } from "#shared/tag.ts";
 import type { Core } from "../../core.ts";
-import { InvalidOperationError, NotFoundError } from "../../errors.ts";
+import { AppError } from "../../errors.ts";
 
 const COLUMNS = "name, group_name AS groupName, color, position, created_at AS createdAt";
 const GROUP_COLUMNS = "name, icon, position, created_at AS createdAt, one_per_task AS onePerTask, clear_on_close AS clearOnClose";
@@ -33,10 +33,10 @@ export class TagService {
 		return sortTags(z.array(Tag).parse(this.core.db.query(`SELECT ${COLUMNS} FROM tags`).all()), this.listTagGroups());
 	}
 
-	/** The tag named `name`, exact match; an unknown name is a NotFoundError. */
+	/** The tag named `name`, exact match; an unknown name is a `not_found`. */
 	getTag(name: string): Tag {
 		const tag = this.listTags().find((tag) => tag.name === name);
-		if (tag === undefined) throw new NotFoundError(`No tag "${name}"`);
+		if (tag === undefined) throw new AppError("not_found", `No tag "${name}"`);
 		return tag;
 	}
 
@@ -46,7 +46,7 @@ export class TagService {
 		return this.listTagGroups().find((group) => group.name === groupName);
 	}
 
-	/** Add a tag, last in its group. A name another tag has and an unknown group are an InvalidOperationError. */
+	/** Add a tag, last in its group. A name another tag has and an unknown group are an `invalid_request`. */
 	createTag(actor: string, input: NewTag): Tag {
 		this.assertNameFree(input.name);
 		this.assertGroupKnown(input.groupName);
@@ -65,7 +65,7 @@ export class TagService {
 	/**
 	 * Change the given fields; the rest stay. A new name is renamed on every task and draft that carries the old one, in the
 	 * same transaction, under the tag's event; their `updatedAt` stays. A tag given another group goes last in it. A name
-	 * another tag has and an unknown group are an InvalidOperationError. A patch that changes nothing writes nothing.
+	 * another tag has and an unknown group are an `invalid_request`. A patch that changes nothing writes nothing.
 	 */
 	updateTag(actor: string, name: string, patch: TagPatch): Tag {
 		const tag = this.getTag(name);
@@ -103,7 +103,7 @@ export class TagService {
 	/**
 	 * Put the tags named first in the group, in the order given, a tag of another group moving into it; the group's other
 	 * tags follow in their order. Each tag that changes its group gets its `tag.updated` event; the order writes none.
-	 * An unknown group, an unknown name, and a name given twice are an InvalidOperationError.
+	 * An unknown group, an unknown name, and a name given twice are an `invalid_request`.
 	 */
 	orderTags(actor: string, { groupName, names }: TagOrder): Tag[] {
 		this.assertGroupKnown(groupName);
@@ -111,7 +111,7 @@ export class TagService {
 		const tags = this.listTags();
 		const named = names.map((name) => {
 			const tag = tags.find((tag) => tag.name === name);
-			if (tag === undefined) throw new InvalidOperationError(`No tag "${name}"`);
+			if (tag === undefined) throw new AppError("invalid_request", `No tag "${name}"`);
 			return tag;
 		});
 		const now = new Date().toISOString();
@@ -158,14 +158,14 @@ export class TagService {
 		);
 	}
 
-	/** The group named `name`, exact match; an unknown name is a NotFoundError. */
+	/** The group named `name`, exact match; an unknown name is a `not_found`. */
 	getTagGroup(name: string): TagGroup {
 		const group = this.listTagGroups().find((group) => group.name === name);
-		if (group === undefined) throw new NotFoundError(`No tag group "${name}"`);
+		if (group === undefined) throw new AppError("not_found", `No tag group "${name}"`);
 		return group;
 	}
 
-	/** Add a group, after the others. A name another group has and an unknown icon are an InvalidOperationError. */
+	/** Add a group, after the others. A name another group has and an unknown icon are an `invalid_request`. */
 	createTagGroup(actor: string, input: NewTagGroup): TagGroup {
 		this.assertGroupNameFree(input.name);
 		this.assertIconKnown(input.icon);
@@ -191,7 +191,7 @@ export class TagService {
 
 	/**
 	 * Change the given fields; the rest stay. The database applies a new name to the group's tags. A changed rule changes
-	 * no task. A name another group has and a new icon that is unknown are an InvalidOperationError. A patch that changes
+	 * no task. A name another group has and a new icon that is unknown are an `invalid_request`. A patch that changes
 	 * nothing writes nothing.
 	 */
 	updateTagGroup(actor: string, name: string, patch: TagGroupPatch): TagGroup {
@@ -232,13 +232,13 @@ export class TagService {
 
 	/**
 	 * Put the groups named first, in the order given; the other groups follow in their order. Writes no event. An unknown
-	 * name and a name given twice are an InvalidOperationError.
+	 * name and a name given twice are an `invalid_request`.
 	 */
 	orderTagGroups({ names }: TagGroupOrder): TagGroup[] {
 		this.assertNamesOnce(names);
 		const known = this.listTagGroups().map((group) => group.name);
 		for (const name of names) {
-			if (!known.includes(name)) throw new InvalidOperationError(`No tag group "${name}"`);
+			if (!known.includes(name)) throw new AppError("invalid_request", `No tag group "${name}"`);
 		}
 		this.core.db.transaction(() => {
 			const update = this.core.db.query("UPDATE tag_groups SET position = $position WHERE name = $name");
@@ -281,30 +281,30 @@ export class TagService {
 
 	/** An order names each tag or group once. */
 	private assertNamesOnce(names: string[]): void {
-		if (new Set(names).size !== names.length) throw new InvalidOperationError("A name is given twice");
+		if (new Set(names).size !== names.length) throw new AppError("invalid_request", "A name is given twice");
 	}
 
 	/** A tag's name is unique among the tags, exact match. */
 	private assertNameFree(name: string): void {
-		if (this.listTags().some((tag) => tag.name === name)) throw new InvalidOperationError(`A tag "${name}" already exists`);
+		if (this.listTags().some((tag) => tag.name === name)) throw new AppError("invalid_request", `A tag "${name}" already exists`);
 	}
 
 	/** A group's name is unique among the groups, exact match. */
 	private assertGroupNameFree(name: string): void {
 		if (this.listTagGroups().some((group) => group.name === name)) {
-			throw new InvalidOperationError(`A tag group "${name}" already exists`);
+			throw new AppError("invalid_request", `A tag group "${name}" already exists`);
 		}
 	}
 
 	/** The icon a group gets must be in the library. */
 	private assertIconKnown(name: string): void {
-		if (this.core.services.icon.getDrawing(name) === null) throw new InvalidOperationError(`No icon "${name}"`);
+		if (this.core.services.icon.getDrawing(name) === null) throw new AppError("invalid_request", `No icon "${name}"`);
 	}
 
 	/** The group a tag gets must exist; null is no group. */
 	private assertGroupKnown(name: string | null): void {
 		if (name !== null && !this.listTagGroups().some((group) => group.name === name)) {
-			throw new InvalidOperationError(`No tag group "${name}"`);
+			throw new AppError("invalid_request", `No tag group "${name}"`);
 		}
 	}
 }

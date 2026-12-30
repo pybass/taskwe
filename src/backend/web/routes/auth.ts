@@ -1,7 +1,8 @@
 import { Credentials, PasswordChange, Setup } from "#shared/user.ts";
 import type { Api } from "../../core/api.ts";
+import { AppError } from "../../core/errors.ts";
 import { SESSION_MS } from "../../core/features/session/service.ts";
-import { errorResponse, HttpError, handle, readJson, routes, SESSION_COOKIE, withToken } from "../http.ts";
+import { handle, readJson, routes, SESSION_COOKIE, withToken } from "../http.ts";
 
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 5;
@@ -39,12 +40,13 @@ export function createAuthRoutes(api: Api, secureCookie: boolean) {
 				sweepLoginFailures(now);
 				const failures = loginFailures.get(username) ?? [];
 				if (failures.length >= LOGIN_MAX_FAILURES) {
-					throw new HttpError(429, "Too many failed logins. Try again in 15 minutes.");
+					throw new AppError("invalid_request", "Too many failed logins. Try again in 15 minutes.");
 				}
 				const result = api.login(username, password);
 				if (result === null) {
 					loginFailures.set(username, [...failures, now]);
-					return errorResponse(401, "Wrong username or password.");
+					// Not `unauthorized`, which tells a client that a session has ended.
+					throw new AppError("invalid_request", "Wrong username or password.");
 				}
 				loginFailures.delete(username);
 				return Response.json(result.user, {

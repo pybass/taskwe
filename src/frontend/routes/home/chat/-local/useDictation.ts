@@ -1,5 +1,6 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import { ErrorBody } from "#shared/error.ts";
 import { holdReload } from "@/api/index.ts";
 
 /** What the page script of voxo gives for each piece of sound. */
@@ -15,7 +16,6 @@ type Dictate = (options: {
 }) => Promise<() => Promise<void>>;
 
 const VoxoScript = z.object({ dictate: z.custom<Dictate>((value) => typeof value === "function") });
-const ErrorBody = z.object({ error: z.string() });
 
 /** `starting` waits for the microphone; `ending` waits for the text of the last words. */
 export type DictationState = "off" | "starting" | "listening" | "ending";
@@ -126,13 +126,13 @@ function joinWords(first: string, second: string): string {
 	return first === "" || second === "" || /\s$/.test(first) || /^\s/.test(second) ? first + second : `${first} ${second}`;
 }
 
-/** Why a dictation failed, for the user. voxo's script gives an answer of the server as its status and body, `400 {"error":"…"}`. */
+/** Why a dictation failed, for the user. voxo's script gives an answer of the server as its status and `ErrorBody`, `502 {…}`. */
 function reasonOf(cause: unknown): string {
 	const message = cause instanceof Error ? cause.message : String(cause);
 	const body = message.match(/^\d{3} (\{.*\})$/s)?.[1];
 	if (body === undefined) return message;
 	try {
-		return ErrorBody.parse(JSON.parse(body)).error;
+		return ErrorBody.parse(JSON.parse(body)).message;
 	} catch {
 		return message; // not the server's own error body: shown as it came
 	}

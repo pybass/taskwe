@@ -2,7 +2,7 @@ import { z } from "zod";
 import { Draft, DraftFields } from "#shared/draft.ts";
 import type { Core } from "../../core.ts";
 import { jsonText } from "../../db/json.ts";
-import { InvalidOperationError, NotFoundError } from "../../errors.ts";
+import { AppError } from "../../errors.ts";
 
 const DRAFT_COLUMNS = "number, author, data, created_at AS createdAt, updated_at AS updatedAt";
 
@@ -14,17 +14,17 @@ const DraftRow = z
 /** The times of a draft as a form read them: `createdAt` says which draft it opened, `updatedAt` which version of it. */
 type OpenedDraft = Pick<Draft, "createdAt" | "updatedAt">;
 
-/** A NotFoundError when `draft` is not the one a form opened, created at `createdAt`, but a later one with its number. */
+/** A `not_found` when `draft` is not the one a form opened, created at `createdAt`, but a later one with its number. */
 function assertSameDraft(draft: Draft, createdAt: string): void {
 	if (draft.createdAt !== createdAt) {
-		throw new NotFoundError(`The draft you opened is gone. Draft ${draft.number} is another draft now.`);
+		throw new AppError("not_found", `The draft you opened is gone. Draft ${draft.number} is another draft now.`);
 	}
 }
 
-/** An InvalidOperationError when `draft` was written after a form read it, at `updatedAt`. */
+/** An `invalid_request` when `draft` was written after a form read it, at `updatedAt`. */
 function assertUnchanged(draft: Draft, updatedAt: string): void {
 	if (draft.updatedAt !== updatedAt) {
-		throw new InvalidOperationError("The draft has changed since you opened it. Open it again to see it as it is now.");
+		throw new AppError("invalid_request", "The draft has changed since you opened it. Open it again to see it as it is now.");
 	}
 }
 
@@ -51,10 +51,10 @@ export class DraftService {
 		return row === null ? null : DraftRow.parse(row);
 	}
 
-	/** The draft `draftNumber` of `author`; a missing one is a NotFoundError. */
+	/** The draft `draftNumber` of `author`; a missing one is a `not_found`. */
 	getDraft(author: string, draftNumber: number): Draft {
 		const draft = this.findDraft(author, draftNumber);
-		if (draft === null) throw new NotFoundError(`No draft ${draftNumber}`);
+		if (draft === null) throw new AppError("not_found", `No draft ${draftNumber}`);
 		return draft;
 	}
 
@@ -101,8 +101,8 @@ export class DraftService {
 
 	/**
 	 * Replace every field of the draft `draftNumber` of `author`, checked as a new task; a missing one is a
-	 * NotFoundError. With `opened`, the draft as a form read it, a draft written since is refused, and another draft
-	 * under the number is a NotFoundError.
+	 * `not_found`. With `opened`, the draft as a form read it, a draft written since is refused, and another draft
+	 * under the number is a `not_found`.
 	 */
 	updateDraft(author: string, draftNumber: number, fields: DraftFields, opened?: OpenedDraft): Draft {
 		const draft = this.getDraft(author, draftNumber);
@@ -134,7 +134,7 @@ export class DraftService {
 	}
 
 	/**
-	 * Delete the draft `draftNumber` of `author`; a missing one is a NotFoundError. With `createdAt`, that of the draft a
+	 * Delete the draft `draftNumber` of `author`; a missing one is a `not_found`. With `createdAt`, that of the draft a
 	 * form opened, so is another draft under the number.
 	 */
 	deleteDraft(author: string, draftNumber: number, createdAt?: string): void {

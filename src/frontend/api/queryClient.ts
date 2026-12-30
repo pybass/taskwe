@@ -12,10 +12,10 @@ import { ApiError } from "./httpClient.ts";
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 
-// A 401 from any request means the session ended: the user goes to null, and AuthLayout forgets the rest and leaves for
+// An `unauthorized` from any request means the session ended: the user goes to null, and AuthLayout forgets the rest and leaves for
 // the login page, so no page keeps showing a cached copy the server no longer gives this browser.
-const endSessionOn401 = (error: Error) => {
-	if (error instanceof ApiError && error.status === 401) queryClient.setQueryData(["currentUser"], null);
+const endSessionOnUnauthorized = (error: Error) => {
+	if (error instanceof ApiError && error.code === "unauthorized") queryClient.setQueryData(["currentUser"], null);
 };
 
 // No retries: a 4xx is final, and the API is on the same host, so a failed request is not a passing network glitch.
@@ -24,8 +24,8 @@ const endSessionOn401 = (error: Error) => {
 // `gcTime`: an unobserved query lives a week, so what one open of the app loaded is still in the persisted copy at
 // the next.
 export const queryClient = new QueryClient({
-	queryCache: new QueryCache({ onError: endSessionOn401 }),
-	mutationCache: new MutationCache({ onError: endSessionOn401 }),
+	queryCache: new QueryCache({ onError: endSessionOnUnauthorized }),
+	mutationCache: new MutationCache({ onError: endSessionOnUnauthorized }),
 	defaultOptions: { queries: { retry: false, networkMode: "always", gcTime: WEEK }, mutations: { networkMode: "always" } },
 });
 

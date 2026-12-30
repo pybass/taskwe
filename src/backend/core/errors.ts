@@ -1,19 +1,17 @@
-/** Base of everything core throws on purpose, so a client can catch the whole family and map it to its own vocabulary. */
-export class CoreError extends Error {
-	constructor(message: string, options?: ErrorOptions) {
+import type { ErrorCode } from "#shared/error.ts";
+
+/**
+ * Everything an operation of the app throws on purpose: a code for a client to act on, and a text for the user. Any
+ * other error of an operation is a bug, so `internal` is not a code to throw. A start that is refused, as with the
+ * database of a newer build, is a plain Error: no client is there yet.
+ */
+export class AppError extends Error {
+	constructor(
+		readonly code: Exclude<ErrorCode, "internal">,
+		message: string,
+		options?: ErrorOptions,
+	) {
 		super(message, options);
-		this.name = new.target.name; // else every subclass logs as "Error"
+		this.name = "AppError"; // else it logs as "Error"
 	}
 }
-
-/** A record was asked for by id, username, name, or number and does not exist. */
-export class NotFoundError extends CoreError {}
-
-/** The operation would break a rule of the model. */
-export class InvalidOperationError extends CoreError {}
-
-/** No live session behind the token. Thrown by Api only. */
-export class UnauthorizedError extends CoreError {}
-
-/** The user may not do this: no or too low a role in the task, or not an admin. Thrown by Api only. */
-export class ForbiddenError extends CoreError {}

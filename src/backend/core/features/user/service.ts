@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { type NewUser, User } from "#shared/user.ts";
 import type { Core } from "../../core.ts";
-import { InvalidOperationError, NotFoundError } from "../../errors.ts";
+import { AppError } from "../../errors.ts";
 
 // The password hash is left out: a user goes into responses as it is, and a hash must never travel with one.
 const COLUMNS = "username, is_admin AS isAdmin, created_at AS createdAt";
@@ -16,10 +16,10 @@ const UserRow = User.extend({ isAdmin: z.literal([0, 1]).transform((flag) => fla
 export class UserService {
 	constructor(private readonly core: Core) {}
 
-	/** The user `username`; an unknown one is a NotFoundError. */
+	/** The user `username`; an unknown one is a `not_found`. */
 	getUser(username: string): User {
 		const row = this.core.db.query(`SELECT ${COLUMNS} FROM users WHERE username = $username`).get({ username });
-		if (row === null) throw new NotFoundError(`No user "${username}"`);
+		if (row === null) throw new AppError("not_found", `No user "${username}"`);
 		return UserRow.parse(row);
 	}
 
@@ -48,12 +48,12 @@ export class UserService {
 	}
 
 	/**
-	 * Create the user, by `actor`, who is the new user at setup. A taken username is an InvalidOperationError. The event
+	 * Create the user, by `actor`, who is the new user at setup. A taken username is an `invalid_request`. The event
 	 * records no password.
 	 */
 	createUser(actor: string, input: NewUser): User {
-		// Checked before the insert, so the answer is an InvalidOperationError rather than the key's constraint error.
-		if (this.hasUser(input.username)) throw new InvalidOperationError(`The username "${input.username}" is taken`);
+		// Checked before the insert, so the answer is an `invalid_request` rather than the key's constraint error.
+		if (this.hasUser(input.username)) throw new AppError("invalid_request", `The username "${input.username}" is taken`);
 		const now = new Date().toISOString();
 		const hash = Bun.password.hashSync(input.password);
 		this.core.db.transaction(() => {

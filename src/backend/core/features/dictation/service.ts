@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Core } from "../../core.ts";
-import { InvalidOperationError } from "../../errors.ts";
+import { AppError } from "../../errors.ts";
 
 /** Where voxo is and its token, from `VOXO_URL` and `VOXO_TOKEN`. */
 export type VoxoConfig = { url: string; token: string };
@@ -19,8 +19,7 @@ export class DictationService {
 	async listSpeechModels(): Promise<string[]> {
 		if (this.core.voxo === null) return [];
 		try {
-			const response = await this.callVoxo("GET", "/models", 5_000);
-			return VoxoModels.parse(await response.json())
+			return VoxoModels.parse(JSON.parse(await this.callVoxo("GET", "/models", 5_000)))
 				.filter((model) => model.downloaded)
 				.map((model) => model.id);
 		} catch (e) {
@@ -29,25 +28,29 @@ export class DictationService {
 		}
 	}
 
-	/** The page script of voxo, a JavaScript module. InvalidOperationError as `dictate`. */
+	/** The page script of voxo, a JavaScript module. Errors as `dictate`. */
 	async getScript(): Promise<string> {
-		return (await this.callVoxo("GET", "/voxo.js", 5_000)).text();
+		return this.callVoxo("GET", "/voxo.js", 5_000);
 	}
 
 	/**
 	 * Pass a piece of sound to voxo with the query the page script made, and give the answer as it is: JSON for that
-	 * script. InvalidOperationError, in words for the user, when voxo is not set up, is not reached, or refuses.
+	 * script. `invalid_request` when voxo is not set up or refuses the piece; `external_service` when it fails, is not
+	 * reached, or refuses the token.
 	 */
 	async dictate(query: string, sound: ArrayBuffer): Promise<string> {
 		// The first piece of a dictation loads its model, which takes seconds.
-		return (await this.callVoxo("POST", `/dictations?${query}`, 60_000, sound)).text();
+		return this.callVoxo("POST", `/dictations?${query}`, 60_000, sound);
 	}
 
-	/** One request to voxo with its token; anything but a success is an InvalidOperationError that says why. */
-	private async callVoxo(method: string, path: string, timeoutMs: number, sound?: ArrayBuffer): Promise<Response> {
+	/** The body of the answer of voxo to one request with its token; anything but a success is an error, see `dictate`. */
+	private async callVoxo(method: string, path: string, timeoutMs: number, sound?: ArrayBuffer): Promise<string> {
 		const voxo = this.core.voxo;
-		if (voxo === null) throw new InvalidOperationError("Dictation is not set up: the admin has not connected voxo to taskwe.");
+		if (voxo === null) {
+			throw new AppError("invalid_request", "Dictation is not set up: the admin has not connected voxo to taskwe.");
+		}
 		let response: Response;
+		let body: string;
 		try {
 			response = await fetch(`${voxo.url}${path}`, {
 				method,
@@ -56,13 +59,18 @@ export class DictationService {
 				body: sound,
 				signal: AbortSignal.timeout(timeoutMs),
 			});
+			body = await response.text(); // here, since voxo may fail in the middle of it too
 		} catch (e) {
-			throw new InvalidOperationError("Cannot reach voxo.", { cause: e });
+			throw new AppError("external_service", "Cannot reach voxo.", { cause: e });
 		}
 		if (response.status === 401) {
-			throw new InvalidOperationError("voxo refused the token of taskwe: the admin must set the one `voxo token` prints.");
+			throw new AppError("external_service", "voxo refused the token of taskwe: the admin must set the one `voxo token` prints.");
 		}
-		if (!response.ok) throw new InvalidOperationError(`voxo answered HTTP ${response.status}: ${await response.text()}`);
-		return response;
+		if (!response.ok) {
+			// A 4xx is a refusal of the piece, such as of an unknown model: voxo itself works.
+			const code = response.status < 500 ? "invalid_request" : "external_service";
+			throw new AppError(code, `voxo answered HTTP ${response.status}: ${body}`);
+		}
+		return body;
 	}
 }

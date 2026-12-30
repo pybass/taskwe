@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { AnswerStatus, type Chat, ChatMessage, type NewChatMessage } from "#shared/chat.ts";
 import type { Core } from "../../core.ts";
-import { InvalidOperationError } from "../../errors.ts";
+import { AppError } from "../../errors.ts";
 
 /** How long an answer may take, and how long the token of the agent lives: aiwe keeps the same limit. */
 const ANSWER_MS = 5 * 60 * 1000;
@@ -116,44 +116,64 @@ export class ChatService {
 	}
 
 	/**
-	 * Ask aiwe for the answer to the pending message of `username`, if any, and record it when it has ended. An answer
-	 * aiwe cannot give fails: aiwe down, aiwe restarted, no answer after 5 minutes. The token of the agent ends with it.
+	 * Ask aiwe for the answer to the pending message of `username`, if any, and record it when it has ended, a failure
+	 * with its reason. The token of the agent ends with it.
 	 */
 	async refreshAnswer(username: string): Promise<void> {
 		const pending = this.pendingMessage(username);
 		if (pending === null) return;
-		const response = await this.callAiwe(username, "GET", "/answer");
-		if (typeof response === "string") return this.finish(username, pending.id, { error: response });
-		if (response.status === 404) {
-			return this.finish(username, pending.id, {
-				error: "aiwe no longer knows this answer, as after its restart. Send the message again.",
-			});
-		}
-		if (!response.ok) return this.finish(username, pending.id, { error: await aiweError(response) });
-		const answer = AiweAnswer.safeParse(await response.json().catch(() => undefined));
-		if (!answer.success) return this.finish(username, pending.id, { error: "aiwe gave an answer taskwe cannot read." });
-		const { status, text, error } = answer.data;
-		if (status === "done") {
-			this.finish(username, pending.id, text === null ? { error: "aiwe gave an empty answer." } : { answer: text });
-		} else if (status === "failed") {
-			this.finish(username, pending.id, { error: error ?? "The answer failed." });
-		} else if (Date.now() - Date.parse(pending.createdAt) > ANSWER_MS + 30_000) {
-			// aiwe keeps the limit itself; this catches an answer it no longer ends.
-			this.finish(username, pending.id, { error: "No answer in 5 minutes." });
+		try {
+			const answer = await this.fetchAnswer(username, pending);
+			if (answer !== null) this.finish(username, pending.id, { answer });
+		} catch (e) {
+			this.finish(username, pending.id, { error: failureReason(username, e) });
 		}
 	}
 
 	/**
+	 * The answer of aiwe to the `pending` message of `username`, or null while it is written. An answer aiwe cannot give
+	 * is an `external_service`: aiwe down, aiwe restarted, no answer after 5 minutes.
+	 */
+	private async fetchAnswer(username: string, pending: ChatMessage): Promise<string | null> {
+		const response = await this.callAiwe(username, "GET", "/answer");
+		if (response.status === 404) {
+			throw new AppError("external_service", "aiwe no longer knows this answer, as after its restart. Send the message again.");
+		}
+		if (!response.ok) throw await aiweError(response);
+		let answer: z.infer<typeof AiweAnswer>;
+		try {
+			answer = AiweAnswer.parse(await response.json());
+		} catch (e) {
+			throw new AppError("external_service", "aiwe gave an answer taskwe cannot read.", { cause: e });
+		}
+		if (answer.status === "failed") throw new AppError("external_service", `aiwe: ${answer.error ?? "the answer failed."}`);
+		if (answer.status === "done") {
+			if (answer.text === null) throw new AppError("external_service", "aiwe gave an empty answer.");
+			return answer.text;
+		}
+		// aiwe keeps the limit itself; this catches an answer it no longer ends.
+		if (Date.now() - Date.parse(pending.createdAt) > ANSWER_MS + 30_000) {
+			throw new AppError("external_service", "aiwe gave no answer in 5 minutes.");
+		}
+		return null;
+	}
+
+	/**
 	 * Send a message of `username` to their agent and record it: pending when aiwe took it, else failed with the reason,
-	 * so the text is never lost. A message while another is pending is an InvalidOperationError. Older messages beyond
+	 * so the text is never lost. A message while another is pending is an `invalid_request`. Older messages beyond
 	 * the kept ones are deleted.
 	 */
 	async sendMessage(username: string, input: NewChatMessage): Promise<void> {
 		await this.refreshAnswer(username);
 		if (this.pendingMessage(username) !== null) {
-			throw new InvalidOperationError("The agent still writes the answer to your last message: wait for it or stop it");
+			throw new AppError("invalid_request", "The agent still writes the answer to your last message: wait for it or stop it");
 		}
-		const error = await this.startAnswer(username, input);
+		let error: string | null = null;
+		try {
+			await this.startAnswer(username, input);
+		} catch (e) {
+			error = failureReason(username, e);
+		}
 		const now = new Date().toISOString();
 		this.core.db.transaction(() => {
 			this.core.db
@@ -171,17 +191,20 @@ export class ChatService {
 		})();
 	}
 
-	/** Have aiwe start the answer; null when it did, else why not, in words for the user. */
-	private async startAnswer(username: string, input: NewChatMessage): Promise<string | null> {
+	/** Have aiwe start the answer. When it does not, the error is as `callAiwe`'s, and the new token of the agent ends. */
+	private async startAnswer(username: string, input: NewChatMessage): Promise<void> {
 		const agentToken = this.issueAgentToken(username, input.timeZone);
-		const response = await this.callAiwe(username, "POST", "/answer", {
-			user_token: agentToken,
-			instructions: instructions(username),
-			prompt: this.prompt(username, input),
-		});
-		if (typeof response !== "string" && response.status === 202) return null;
-		this.agentTokens.delete(agentToken);
-		return typeof response === "string" ? response : await aiweError(response);
+		try {
+			const response = await this.callAiwe(username, "POST", "/answer", {
+				user_token: agentToken,
+				instructions: instructions(username),
+				prompt: this.prompt(username, input),
+			});
+			if (response.status !== 202) throw await aiweError(response);
+		} catch (e) {
+			this.agentTokens.delete(agentToken);
+			throw e;
+		}
 	}
 
 	/**
@@ -193,9 +216,12 @@ export class ChatService {
 		await this.refreshAnswer(username);
 		const pending = this.pendingMessage(username);
 		if (pending === null) return;
-		const response = await this.callAiwe(username, "POST", "/answer/stop");
-		if (typeof response === "string") this.finish(username, pending.id, { error: response });
-		else if (!response.ok) this.finish(username, pending.id, { error: await aiweError(response) });
+		try {
+			const response = await this.callAiwe(username, "POST", "/answer/stop");
+			if (!response.ok) throw await aiweError(response);
+		} catch (e) {
+			this.finish(username, pending.id, { error: failureReason(username, e) });
+		}
 	}
 
 	/** The user a live token of an agent acts for, with the time zone of the message it answers; null for any other token. */
@@ -242,13 +268,15 @@ export class ChatService {
 	}
 
 	/**
-	 * Call the API of aiwe for `username`; a string says why aiwe was not reached, in words for the user. 4 seconds at
-	 * most, so a request that calls aiwe twice ends within the 10 s Bun gives a request: every call of this API returns
-	 * at once.
+	 * Call the API of aiwe for `username` and give its answer, whatever the status. `invalid_request` when aiwe is not
+	 * set up, `external_service` when it is not reached. 4 seconds at most, so a request that calls aiwe twice ends
+	 * within the 10 s Bun gives a request: every call of this API returns at once.
 	 */
-	private async callAiwe(username: string, method: string, path: string, body?: unknown): Promise<Response | string> {
+	private async callAiwe(username: string, method: string, path: string, body?: unknown): Promise<Response> {
 		const aiwe = this.core.aiwe;
-		if (aiwe === null) return "The chat is not set up: the admin has not connected aiwe to taskwe.";
+		if (aiwe === null) {
+			throw new AppError("invalid_request", "The chat is not set up: the admin has not connected aiwe to taskwe.");
+		}
 		try {
 			return await fetch(`${aiwe.url}/api/taskwe/users/${username}${path}`, {
 				method,
@@ -260,7 +288,7 @@ export class ChatService {
 				signal: AbortSignal.timeout(4_000),
 			});
 		} catch (e) {
-			return `Cannot reach aiwe: ${e instanceof Error ? e.message : String(e)}`;
+			throw new AppError("external_service", "Cannot reach aiwe.", { cause: e });
 		}
 	}
 
@@ -288,9 +316,30 @@ export class ChatService {
 	}
 }
 
-/** The reason aiwe gave with an error status, its body as text, or the status when it gave none. */
-async function aiweError(response: Response): Promise<string> {
-	const text = (await response.text().catch(() => "")).trim();
-	if (response.status === 403) return "aiwe refused the token of taskwe: the admin must set the same token in both apps.";
-	return text === "" ? `aiwe answered HTTP ${response.status}.` : text;
+/**
+ * The error for an answer of aiwe with an error status. A 400 is a refusal with the reason as text, such as no agent for
+ * the user: an `invalid_request`, since aiwe itself works.
+ */
+async function aiweError(response: Response): Promise<AppError> {
+	if (response.status === 403) {
+		return new AppError("external_service", "aiwe refused the token of taskwe: the admin must set the same token in both apps.");
+	}
+	let text: string;
+	try {
+		text = await response.text();
+	} catch (e) {
+		return new AppError("external_service", `aiwe answered HTTP ${response.status}.`, { cause: e });
+	}
+	if (response.status === 400) return new AppError("invalid_request", `aiwe refused the message: ${text}`);
+	return new AppError("external_service", `aiwe answered HTTP ${response.status}: ${text}`);
+}
+
+/**
+ * Why the answer to `username` failed, for the chat to record. The chat turns the error into a message, so no caller
+ * sees it: a failure of aiwe is logged here. An error that is not an AppError is a bug and is thrown on.
+ */
+function failureReason(username: string, e: unknown): string {
+	if (!(e instanceof AppError)) throw e;
+	if (e.code === "external_service") console.error(`The chat answer to ${username} failed`, e);
+	return e.message;
 }

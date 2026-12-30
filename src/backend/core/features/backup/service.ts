@@ -7,7 +7,7 @@ import type { Core } from "../../core.ts";
 import { readSchemaVersion } from "../../db/db.ts";
 import { SCHEMA_VERSION } from "../../db/migrations.ts";
 import { schemaDifferences } from "../../db/structure.ts";
-import { InvalidOperationError, NotFoundError } from "../../errors.ts";
+import { AppError } from "../../errors.ts";
 
 /** What the database file at `path` holds; null when it does not open as a database or a query fails. */
 function readBackupInfo(path: string): BackupInfo | null {
@@ -45,24 +45,24 @@ export class BackupService {
 		mkdirSync(dir, { recursive: true });
 		const second = new Date().toISOString().replace(/\.\d+Z$/, "Z");
 		const name = `taskwe-${second.replace(/:/g, "-")}${suffix === undefined ? "" : `-${suffix}`}.db`;
-		if (existsSync(join(dir, name))) throw new InvalidOperationError("A backup was made this second; try again");
+		if (existsSync(join(dir, name))) throw new AppError("invalid_request", "A backup was made this second; try again");
 		this.core.db.query("VACUUM INTO $path").run({ path: join(dir, name) });
 		return readBackup(join(dir, name), name);
 	}
 
 	/**
 	 * Save `content` as the backup file `name` in `backups/`. The file is written as `upload.tmp` and read first: it is
-	 * refused, and nothing is kept, when its info cannot be read. InvalidOperationError when a file named `name` exists.
+	 * refused, and nothing is kept, when its info cannot be read. `invalid_request` when a file named `name` exists.
 	 */
 	uploadBackup(name: string, content: Uint8Array): Backup {
 		const dir = this.backupsDir();
 		mkdirSync(dir, { recursive: true });
 		const path = join(dir, name);
-		if (existsSync(path)) throw new InvalidOperationError(`Backup "${name}" exists`);
+		if (existsSync(path)) throw new AppError("invalid_request", `Backup "${name}" exists`);
 		const tmp = join(dir, "upload.tmp");
 		writeFileSync(tmp, content);
 		try {
-			if (readBackupInfo(tmp) === null) throw new InvalidOperationError("The file is not a taskwe database");
+			if (readBackupInfo(tmp) === null) throw new AppError("invalid_request", "The file is not a taskwe database");
 			renameSync(tmp, path);
 		} finally {
 			rmSync(tmp, { force: true });
@@ -83,16 +83,16 @@ export class BackupService {
 			.sort((a, b) => (b.info?.lastEventAt ?? "").localeCompare(a.info?.lastEventAt ?? "") || a.name.localeCompare(b.name));
 	}
 
-	/** The path of the backup file `name`. NotFoundError for a name that is not a `BackupName` or a file that is gone. */
+	/** The path of the backup file `name`. `not_found` for a name that is not a `BackupName` or a file that is gone. */
 	getBackupPath(name: string): string {
 		const path = join(this.backupsDir(), name);
-		if (!BackupName.safeParse(name).success || !existsSync(path)) throw new NotFoundError(`Backup "${name}" not found`);
+		if (!BackupName.safeParse(name).success || !existsSync(path)) throw new AppError("not_found", `Backup "${name}" not found`);
 		return path;
 	}
 
 	/**
 	 * Rename the backup file `name` to `newName`, a `BackupName`; the answer is the renamed backup.
-	 * NotFoundError as `getBackupPath`. InvalidOperationError when a file named `newName` exists.
+	 * `not_found` as `getBackupPath`. `invalid_request` when a file named `newName` exists.
 	 */
 	renameBackup(name: string, newName: string): Backup {
 		const path = this.getBackupPath(name);
@@ -100,13 +100,13 @@ export class BackupService {
 		const newPath = join(this.backupsDir(), newName);
 		// A case-only rename finds its own file on a case-insensitive filesystem, such as macOS in development.
 		if (existsSync(newPath) && statSync(newPath).ino !== statSync(path).ino) {
-			throw new InvalidOperationError(`Backup "${newName}" exists`);
+			throw new AppError("invalid_request", `Backup "${newName}" exists`);
 		}
 		renameSync(path, newPath);
 		return readBackup(newPath, newName);
 	}
 
-	/** Remove the backup file `name`. NotFoundError as `getBackupPath`. */
+	/** Remove the backup file `name`. `not_found` as `getBackupPath`. */
 	deleteBackup(name: string): void {
 		rmSync(this.getBackupPath(name));
 	}
@@ -114,8 +114,8 @@ export class BackupService {
 	/**
 	 * Replace the live database with the backup file `name`, by `actor`, in this order: the file is checked, the current
 	 * database is backed up with `createBackup`, and `Core.replaceDatabase` swaps the file in, which then records the
-	 * restore's event in the restored database. The answer is the backup made before the swap. NotFoundError as
-	 * `getBackupPath`. InvalidOperationError for a file that is not a SQLite database, fails its integrity check, or has
+	 * restore's event in the restored database. The answer is the backup made before the swap. `not_found` as
+	 * `getBackupPath`. `invalid_request` for a file that is not a SQLite database, fails its integrity check, or has
 	 * a schema version or a schema other than this build's: a backup restores only with a binary of its schema.
 	 */
 	restoreBackup(actor: string, name: string): Backup {
@@ -144,20 +144,20 @@ export class BackupService {
 			version = readSchemaVersion(db);
 			differences = schemaDifferences(db);
 		} catch (e) {
-			throw new InvalidOperationError("The file is not a SQLite database", { cause: e });
+			throw new AppError("invalid_request", "The file is not a SQLite database", { cause: e });
 		}
-		if (integrity !== "ok") throw new InvalidOperationError(`The file is damaged: ${integrity}`);
+		if (integrity !== "ok") throw new AppError("invalid_request", `The file is damaged: ${integrity}`);
 		if (version !== SCHEMA_VERSION) {
-			throw new InvalidOperationError(`The file has schema version ${version}; this build needs ${SCHEMA_VERSION}`);
+			throw new AppError("invalid_request", `The file has schema version ${version}; this build needs ${SCHEMA_VERSION}`);
 		}
 		// The version alone is not enough: a file of an older release may carry the same number with other tables.
 		if (differences.length > 0) {
-			throw new InvalidOperationError(`The file's schema differs from this build's: ${differences.join("; ")}`);
+			throw new AppError("invalid_request", `The file's schema differs from this build's: ${differences.join("; ")}`);
 		}
 	}
 
 	private backupsDir(): string {
-		if (this.core.dataPath === null) throw new InvalidOperationError("An in-memory database has no backups");
+		if (this.core.dataPath === null) throw new AppError("invalid_request", "An in-memory database has no backups");
 		return join(this.core.dataPath, "backups");
 	}
 }

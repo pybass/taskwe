@@ -1,6 +1,6 @@
 import { Comment } from "#shared/comment.ts";
 import type { Core } from "../../core.ts";
-import { NotFoundError } from "../../errors.ts";
+import { AppError } from "../../errors.ts";
 
 // The columns of a comment row, aliased to the JSON names, so every read parses with the shared schema. The internal
 // `id` stays out: it is the search index's key only.
@@ -10,12 +10,12 @@ const COLUMNS = "task_id AS taskId, number, author, body, created_at AS createdA
 export class CommentService {
 	constructor(private readonly core: Core) {}
 
-	/** Comment `number` of task `taskId`; an unknown one is a NotFoundError. */
+	/** Comment `number` of task `taskId`; an unknown one is a `not_found`. */
 	getComment(taskId: number, number: number): Comment {
 		const row = this.core.db
 			.query(`SELECT ${COLUMNS} FROM task_comments WHERE task_id = $taskId AND number = $number`)
 			.get({ taskId, number });
-		if (row === null) throw new NotFoundError(`No comment ${number} on task ${taskId}`);
+		if (row === null) throw new AppError("not_found", `No comment ${number} on task ${taskId}`);
 		return Comment.parse(row);
 	}
 

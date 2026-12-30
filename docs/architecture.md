@@ -80,9 +80,13 @@ token, resolves the user through the `session` service, checks the role in the t
 the services. The methods of the agent of the chat take its short token instead. Every access rule is stated and checked there, with one exception: the login lockout, 5
 wrong passwords in 15 minutes, lives in the web layer, since it counts requests, which core never sees.
 
-**Errors.** Core throws four errors (`core/errors.ts`): unauthorized, forbidden, not found, and invalid operation.
-A client maps them to its own vocabulary; the web layer answers 401, 403, 404, and 400. Any other error is a bug:
-the web layer logs it with the method and the path to stderr and answers 500. There is no log file: on the host
+**Errors.** An operation of core throws one error on purpose, `AppError` (`core/errors.ts`), with a code and an English
+text for the user. The codes are `ErrorCode` in `src/shared/error.ts`, which says when to add one. Every error answer of
+the API is `{ code, message }`. The web layer alone maps a code to an HTTP status, in `web/http.ts`. A client acts on the
+code and shows the message; for a code it does not know, it goes by the status, so an installed app outlives a new code. A
+failure of another app is an `external_service`; its refusal is an `invalid_request`. Any other error is a bug, answered as
+`internal`. The web layer logs both the failures and the bugs to stderr with the method and the path. A service that turns
+a failure into a normal answer, such as a failed message of the chat, logs it itself. There is no log file: on the host
 stderr is the journal, see [deployment.md](deployment.md).
 
 **Clients.** A client calls `Api` in-process and renders the result. `src/backend/web/` is the one client today: a
@@ -134,7 +138,7 @@ A route's loader prefetches its data, and the page reads the same query. The aut
 the tags, their groups, and the task counts once, so every page under it reads them with no request. A loader reads
 through `context.load`: the cached data when there is any, however old, else a fetch; the page's own query then refetches on
 mount, so a page opens at once with what it showed last and refreshes behind. The server is the source of truth:
-a write invalidates its query, and the page refetches. A 401 from any request means the session ended: the
+a write invalidates its query, and the page refetches. An `unauthorized` from any request means the session ended: the
 browser drops every cached record, the persisted copy included, and opens the login page.
 
 Offline: the installed app opens without a network and shows what it loaded last. `api/queryClient.ts` keeps a copy of
@@ -169,6 +173,7 @@ file is the source of truth.
 | `src/backend/core/api.ts`        | Every operation: who may call it, what it does, its side effects, its errors.                    |
 | `src/backend/core/db/schema.sql` | The SQLite schema: what the database enforces, the cascades, the indexes.                        |
 | `src/shared/base.ts`             | The primitives: keys, ids, timestamps, days, usernames, and the conventions of every field.      |
+| `src/shared/error.ts`            | The error answer of the API: its body, each code with its status, and when to add a new one.     |
 | `src/shared/user.ts`             | A user, the login body, the create body, and the setup of the first admin.                       |
 | `src/shared/tag.ts`              | A tag and a group of tags, the bodies that change them, and the order both sides show.           |
 | `src/shared/task.ts`             | A task, its members, repeat, and checklist, the role check, the task routes' bodies and queries. |

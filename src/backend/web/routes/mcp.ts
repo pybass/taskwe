@@ -8,7 +8,7 @@ import { AgentHistoryQuery, AgentTaskListQuery, AgentTaskQuery, AgentTaskSearch 
 import { AgentDraftPatch, AgentNewDraft } from "#shared/draft.ts";
 import pkg from "../../../../package.json";
 import type { Api } from "../../core/api.ts";
-import { InvalidOperationError, NotFoundError } from "../../core/errors.ts";
+import { AppError } from "../../core/errors.ts";
 import { handle, routes } from "../http.ts";
 
 /**
@@ -28,9 +28,6 @@ const RpcMessage = z.object({
 		.default({}),
 });
 
-/** Arguments that do not fit a tool's schema: the agent gets the reason and corrects them. */
-class ToolInputError extends Error {}
-
 /** A tool as `tools/list` shows it, and how a call runs it with the token of the agent. */
 type Tool = {
 	name: string;
@@ -39,7 +36,7 @@ type Tool = {
 	call: (agentToken: string, args: unknown) => unknown;
 };
 
-/** A tool whose arguments are checked with `input`; its JSON Schema is made from it. */
+/** A tool whose arguments are checked with `input`, a failure an `invalid_request`; its JSON Schema is made from it. */
 function tool<T>(name: string, description: string, input: z.ZodType<T>, call: (agentToken: string, args: T) => unknown): Tool {
 	const { $schema: _, ...inputSchema } = z.toJSONSchema(input, { io: "input" });
 	return {
@@ -48,7 +45,7 @@ function tool<T>(name: string, description: string, input: z.ZodType<T>, call: (
 		inputSchema,
 		call: (agentToken, args) => {
 			const parsed = input.safeParse(args ?? {});
-			if (!parsed.success) throw new ToolInputError(z.prettifyError(parsed.error));
+			if (!parsed.success) throw new AppError("invalid_request", z.prettifyError(parsed.error));
 			return call(agentToken, parsed.data);
 		},
 	};
@@ -184,7 +181,7 @@ export function createMcpRoutes(api: Api) {
 							});
 						} catch (e) {
 							// The errors of the rules go to the agent, which corrects its call; anything else is a bug.
-							if (e instanceof ToolInputError || e instanceof InvalidOperationError || e instanceof NotFoundError) {
+							if (e instanceof AppError && (e.code === "invalid_request" || e.code === "not_found")) {
 								return rpcResult(id, { content: [{ type: "text", text: e.message }], isError: true });
 							}
 							throw e;

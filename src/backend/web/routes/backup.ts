@@ -1,6 +1,7 @@
 import { BackupName, BackupRename } from "#shared/backup.ts";
 import type { Api } from "../../core/api.ts";
-import { HttpError, readJson, routes, withToken } from "../http.ts";
+import { AppError } from "../../core/errors.ts";
+import { readJson, routes, withToken } from "../http.ts";
 
 export function createBackupRoutes(api: Api) {
 	return routes({
@@ -15,12 +16,12 @@ export function createBackupRoutes(api: Api) {
 			// A multipart body with the file in the field `file` and its `BackupName` in the field `name`.
 			POST: withToken(async (token, req) => {
 				const form = await req.formData().catch((e: unknown) => {
-					throw new HttpError(400, "Expected a multipart form body.", { cause: e });
+					throw new AppError("invalid_request", "Expected a multipart form body.", { cause: e });
 				});
 				const file = form.get("file");
-				if (!(file instanceof Blob)) throw new HttpError(400, "Expected a file in the field `file`.");
+				if (!(file instanceof Blob)) throw new AppError("invalid_request", "Expected a file in the field `file`.");
 				const name = BackupName.safeParse(form.get("name"));
-				if (!name.success) throw new HttpError(400, "Expected a backup name in the field `name`.");
+				if (!name.success) throw new AppError("invalid_request", "Expected a backup name in the field `name`.");
 				const backup = api.uploadBackup(token, name.data, new Uint8Array(await file.arrayBuffer()));
 				return Response.json(backup, { status: 201 });
 			}),

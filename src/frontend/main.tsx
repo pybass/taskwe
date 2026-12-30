@@ -50,7 +50,7 @@ const router = createRouter({
 	defaultPreload: "intent",
 	defaultPreloadStaleTime: 0,
 	// Every route, not only the auth layout: a route's error is caught by its own boundary or the router's default,
-	// never by a parent's, so without these a page's 401 or 404 would show the router's built-in error box.
+	// never by a parent's, so without these a page's `unauthorized` or `not_found` would show the router's built-in error box.
 	defaultErrorComponent: RouteError,
 	// A page's loader on a slow connection; the auth layout has its own full-height one for the first load.
 	defaultPendingComponent: () => (

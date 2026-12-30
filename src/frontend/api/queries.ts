@@ -22,7 +22,7 @@ export function currentUser() {
 			try {
 				return User.parse(await httpClient.get("/api/me"));
 			} catch (e) {
-				if (e instanceof ApiError && e.status === 401) return null;
+				if (e instanceof ApiError && e.code === "unauthorized") return null;
 				throw e;
 			}
 		},
@@ -129,7 +129,7 @@ export function getTaskMention(taskId: number) {
 			try {
 				return TaskMention.parse(await httpClient.get(`/api/tasks/${taskId}/mention`));
 			} catch (e) {
-				if (e instanceof ApiError && e.status === 404) return null;
+				if (e instanceof ApiError && e.code === "not_found") return null;
 				throw e;
 			}
 		},

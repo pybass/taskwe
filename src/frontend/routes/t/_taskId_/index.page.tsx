@@ -44,7 +44,7 @@ function TaskPage() {
 	const taskQuery = useSuspenseQuery(api.queries.getTask(taskId));
 	// The loader shows a cached copy and the refetch behind it may find the user taken off the task: the page then
 	// stops showing the copy, which the failed refetch keeps. Offline the refetch fails otherwise, and the copy stays.
-	if (taskQuery.error instanceof ApiError && (taskQuery.error.status === 403 || taskQuery.error.status === 404)) {
+	if (taskQuery.error instanceof ApiError && (taskQuery.error.code === "forbidden" || taskQuery.error.code === "not_found")) {
 		throw notFound({ routeId: rootRouteId });
 	}
 	const task = taskQuery.data;

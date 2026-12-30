@@ -146,8 +146,8 @@ first becomes its admin.
 ## Logs
 
 The app writes no log file: it prints to stdout and stderr, and systemd keeps them in the journal. An unexpected
-error in a request is logged with its method and path and answered 500; a failed push is logged too. A 4xx is not
-logged.
+error in a request is logged with its method and path and answered 500; a failure of aiwe or voxo and a failed push are
+logged too. A 4xx is not logged.
 
 ```sh
 journalctl -u taskwe -p err -S yesterday    # errors since yesterday

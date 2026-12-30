@@ -210,7 +210,7 @@ export const TaskPatch = z
 		repeatDays: RepeatDays.nullable().optional(),
 		// Applied to the items the task has at the write, so two users' changes add up; only `order` names the whole list. `removed`
 		// takes items out; one the task no longer has changes nothing. `renamed` renames an item, keeping its tick and its
-		// place; an item the task does not have is a NotFoundError, and the same text as now changes nothing. The renames
+		// place; an item the task does not have is a `not_found`, and the same text as now changes nothing. The renames
 		// apply at once, each to the text before the write, so two items may swap names. `added`
 		// goes at the end, unchecked. A result with two items of one text is rejected. A text is removed or renamed, once.
 		// `checked` and `unchecked` tick and untick items by their text before the write, so a renamed item keeps the

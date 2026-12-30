@@ -1,15 +1,32 @@
-import { z } from "zod";
+import { ErrorBody, ErrorCode } from "#shared/error.ts";
 import { checkBuild } from "./build.ts";
 import { setOffline } from "./connection.ts";
 
-/** A non-2xx answer. The message is the server's `error` text, or the status when the body has none. */
+/** A non-2xx answer, with the code to act on and the server's text for the user as the message. */
 export class ApiError extends Error {
 	constructor(
-		readonly status: number,
+		readonly code: ErrorCode,
 		message: string,
 	) {
 		super(message);
 		this.name = "ApiError";
+	}
+
+	/**
+	 * The error of an answer with `status` and the JSON `body`. A code this build does not know, from a newer server, and
+	 * a body that is not the API's, such as a proxy's, get the code nearest to the status.
+	 */
+	static fromAnswer(status: number, body: unknown): ApiError {
+		const parsed = ErrorBody.safeParse(body);
+		const known = ErrorCode.safeParse(parsed.data?.code);
+		const byStatus = new Map<number, ErrorCode>([
+			[401, "unauthorized"],
+			[403, "forbidden"],
+			[404, "not_found"],
+			[502, "external_service"],
+		]);
+		const code = known.success ? known.data : (byStatus.get(status) ?? (status >= 500 ? "internal" : "invalid_request"));
+		return new ApiError(code, parsed.data?.message ?? `HTTP ${status}`);
 	}
 }
 
@@ -20,8 +37,6 @@ export class NetworkError extends Error {
 		this.name = "NetworkError";
 	}
 }
-
-const errorBodySchema = z.object({ error: z.string() });
 
 /**
  * Send a request and return the JSON answer unparsed; the caller validates it. A body goes as JSON, a `FormData` as
@@ -46,11 +61,8 @@ async function request(method: string, path: string, body?: unknown): Promise<un
 		.finally(() => clearTimeout(timer));
 	setOffline(false);
 	checkBuild(res.headers.get("x-build"));
-	if (!res.ok) {
-		// A crash page or a proxy answer is not JSON; then the status is the message.
-		const parsed = errorBodySchema.safeParse(await res.json().catch(() => undefined));
-		throw new ApiError(res.status, parsed.success ? parsed.data.error : `HTTP ${res.status}`);
-	}
+	// A crash page or a proxy answer is not JSON.
+	if (!res.ok) throw ApiError.fromAnswer(res.status, await res.json().catch(() => undefined));
 	return res.status === 204 ? undefined : await res.json();
 }
 

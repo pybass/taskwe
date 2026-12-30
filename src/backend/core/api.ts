@@ -42,7 +42,7 @@ import {
 import type { NewUser, PasswordChange, Setup, SetupState, User } from "#shared/user.ts";
 import type { Core } from "./core.ts";
 import { schemaDifferences } from "./db/structure.ts";
-import { ForbiddenError, InvalidOperationError, NotFoundError, UnauthorizedError } from "./errors.ts";
+import { AppError } from "./errors.ts";
 import { TaskView } from "./features/chat/taskView.ts";
 
 /**
@@ -55,11 +55,11 @@ import { TaskView } from "./features/chat/taskView.ts";
  *   role may do all a lower one may. On a method, "a member" is any role and "an editor" an editor or a manager. A
  *   read over many tasks, a list, a search, the activity, covers only the tasks the user is a member of. The admin
  *   flag gives no role in any task: the methods marked "admin only" are the whole of what it adds.
- * - Errors, all from errors.ts: UnauthorizedError when no live session is behind the token; ForbiddenError when the
- *   user may not act; NotFoundError for a key, an id, a name, or a number, that names nothing; InvalidOperationError
- *   when the operation would break a rule of the model, listed per method. The record an access rule is checked on is
- *   looked up first, so an unknown key is a NotFoundError even for a stranger. web/http.ts maps the four to 401, 403,
- *   404, and 400.
+ * - Errors, each an AppError, named here by its code, `ErrorCode` in error.ts: `unauthorized` when no live session is
+ *   behind the token; `forbidden` when the user may not act; `not_found` for a key, an id, a name, or a number, that
+ *   names nothing; `invalid_request` when the operation would break a rule of the model, listed per method. The record
+ *   an access rule is checked on is looked up first, so an unknown key is a `not_found` even for a stranger.
+ *   `external_service` comes only from the dictation: a failure of aiwe is recorded in the chat.
  * - A body arrives parsed by its schema in src/shared, which owns the format, length, and default rules; Api does not
  *   check them again.
  * - A write is one transaction: an error leaves nothing behind. Every write of data records one event with the user
@@ -92,7 +92,7 @@ export class Api {
 		this.core.services.session.logout(token);
 	}
 
-	/** The user behind the token. The cheapest way to learn whether a session is still live: UnauthorizedError when not. */
+	/** The user behind the token. The cheapest way to learn whether a session is still live: `unauthorized` when not. */
 	getCurrentUser(token: string): User {
 		return this.ensureAuthenticated(token);
 	}
@@ -105,11 +105,11 @@ export class Api {
 	/**
 	 * Create the first user, an admin, and start their session: the answer is as `login`'s. The creation is recorded as
 	 * an event by the new admin. Nothing else is created: the tag list starts empty. Anyone may call, but only while the
-	 * database has no user; after that it is an InvalidOperationError. Whoever calls first on a fresh server becomes its
+	 * database has no user; after that it is an `invalid_request`. Whoever calls first on a fresh server becomes its
 	 * admin.
 	 */
 	setup(input: Setup): { user: User; token: string } {
-		if (!this.core.services.user.isEmpty()) throw new InvalidOperationError("The app is set up already: log in");
+		if (!this.core.services.user.isEmpty()) throw new AppError("invalid_request", "The app is set up already: log in");
 		const user = this.core.services.user.createUser(input.username, { ...input, isAdmin: true });
 		return { user, token: this.core.services.session.createSession(user.username) };
 	}
@@ -125,39 +125,39 @@ export class Api {
 
 	/**
 	 * Create a user. Admin only. The password is stored as a hash and never returned. A taken username is an
-	 * InvalidOperationError. The new user is a member of no task.
+	 * `invalid_request`. The new user is a member of no task.
 	 */
 	createUser(token: string, input: NewUser): User {
 		return this.core.services.user.createUser(this.ensureAdmin(token).username, input);
 	}
 
 	/**
-	 * Set the admin flag of user `username`. Admin only. An unknown username is a NotFoundError. An admin cannot clear
-	 * their own flag: InvalidOperationError. So every clear is done by another admin, who stays one, and the app always
+	 * Set the admin flag of user `username`. Admin only. An unknown username is a `not_found`. An admin cannot clear
+	 * their own flag: `invalid_request`. So every clear is done by another admin, who stays one, and the app always
 	 * keeps at least one admin. The flag the user has already succeeds and records no event.
 	 */
 	setAdmin(token: string, username: string, isAdmin: boolean): User {
 		const user = this.ensureAdmin(token);
-		if (username === user.username && !isAdmin) throw new InvalidOperationError("You cannot clear your own admin flag");
+		if (username === user.username && !isAdmin) throw new AppError("invalid_request", "You cannot clear your own admin flag");
 		return this.core.services.user.setAdmin(user.username, username, isAdmin);
 	}
 
 	/**
 	 * Change the password of the user behind the token. Any user may call. `input.currentPassword` must be the password
-	 * in force; else InvalidOperationError, and nothing changes. Every other session of the user ends; the session behind
+	 * in force; else `invalid_request`, and nothing changes. Every other session of the user ends; the session behind
 	 * `token` stays, so the user stays logged in. An admin who forgot theirs is reset by another admin with `setPassword`.
 	 */
 	changePassword(token: string, input: PasswordChange): void {
 		const user = this.ensureAuthenticated(token);
 		if (!this.core.services.user.checkPassword(user.username, input.currentPassword)) {
-			throw new InvalidOperationError("The current password is wrong");
+			throw new AppError("invalid_request", "The current password is wrong");
 		}
 		this.core.services.user.setPassword(user.username, user.username, input.newPassword, token);
 	}
 
 	/**
 	 * Set the password of user `username` without knowing the old one. Admin only. An unknown username is a
-	 * NotFoundError. Every session of that user ends, so they are logged out everywhere; an admin who sets their own
+	 * `not_found`. Every session of that user ends, so they are logged out everywhere; an admin who sets their own
 	 * keeps the session behind `token`.
 	 */
 	setPassword(token: string, username: string, password: string): void {
@@ -177,7 +177,7 @@ export class Api {
 	}
 
 	/**
-	 * Add a tag, last in its group. Admin only. A name another tag has and an unknown group are an InvalidOperationError.
+	 * Add a tag, last in its group. Admin only. A name another tag has and an unknown group are an `invalid_request`.
 	 * Every task that carries the name shows this tag from now on, a name in grey included.
 	 */
 	createTag(token: string, input: NewTag): Tag {
@@ -186,7 +186,7 @@ export class Api {
 
 	/**
 	 * Change the given fields of the tag named `name`, exact match; the rest stay. Admin only. An unknown name is a
-	 * NotFoundError; a name another tag has and an unknown group are an InvalidOperationError. A rename renames the tag on every task and
+	 * `not_found`; a name another tag has and an unknown group are an `invalid_request`. A rename renames the tag on every task and
 	 * every user's draft that carries it, in the same write, under the tag's own event: the tasks get no event, and no
 	 * `updatedAt` moves. A tag given another group goes last in it. A patch that changes nothing succeeds and records no
 	 * event.
@@ -200,14 +200,14 @@ export class Api {
 	 * tag in the new order. Admin only. The tags named come first in the group, in the order given, and the group's other
 	 * tags follow in their old order. A tag named that is in another group moves into this one, and only that move
 	 * records an event, the tag's `tag.updated`: the order records none. An unknown group, an unknown name, and a name
-	 * given twice are an InvalidOperationError.
+	 * given twice are an `invalid_request`.
 	 */
 	orderTags(token: string, order: TagOrder): Tag[] {
 		return this.core.services.tag.orderTags(this.ensureAdmin(token).username, order);
 	}
 
 	/**
-	 * Delete the tag named `name`, exact match. Admin only. An unknown name is a NotFoundError. The tasks keep the name,
+	 * Delete the tag named `name`, exact match. Admin only. An unknown name is a `not_found`. The tasks keep the name,
 	 * in grey from now on, untouched: no `updatedAt` change, no task event; a tag of that name created later takes them
 	 * back.
 	 */
@@ -223,7 +223,7 @@ export class Api {
 
 	/**
 	 * Add a group, after the others, with no tags in it: `updateTag` and `orderTags` put one in. Admin only. A name
-	 * another group has and an icon the library lacks are an InvalidOperationError. Its rules, `onePerTask` and
+	 * another group has and an icon the library lacks are an `invalid_request`. Its rules, `onePerTask` and
 	 * `clearOnClose`, act in `createTask`, `updateTask`, and the check of a draft.
 	 */
 	createTagGroup(token: string, input: NewTagGroup): TagGroup {
@@ -232,7 +232,7 @@ export class Api {
 
 	/**
 	 * Change the given fields of the group named `name`, exact match; the rest stay. Admin only. An unknown name is a
-	 * NotFoundError; a name another group has and a new icon the library lacks are an InvalidOperationError. A renamed group keeps its tags, under the group's
+	 * `not_found`; a name another group has and a new icon the library lacks are an `invalid_request`. A renamed group keeps its tags, under the group's
 	 * own event. A rule turned on or off changes no task: it acts from the next write of a task. A patch that changes
 	 * nothing succeeds and records no event.
 	 */
@@ -243,7 +243,7 @@ export class Api {
 	/**
 	 * Set the order of the groups, `TagGroupOrder` in tag.ts, and give back every group in the new order. Admin only.
 	 * The groups named come first, in the order given, and the others follow in their old order. Records no event. An
-	 * unknown name and a name given twice are an InvalidOperationError.
+	 * unknown name and a name given twice are an `invalid_request`.
 	 */
 	orderTagGroups(token: string, order: TagGroupOrder): TagGroup[] {
 		this.ensureAdmin(token);
@@ -251,7 +251,7 @@ export class Api {
 	}
 
 	/**
-	 * Delete the group named `name`, exact match. Admin only. An unknown name is a NotFoundError. Its tags stay, with no
+	 * Delete the group named `name`, exact match. Admin only. An unknown name is a `not_found`. Its tags stay, with no
 	 * group, after the tags that had none, and get no event of their own.
 	 */
 	deleteTagGroup(token: string, name: string): void {
@@ -294,7 +294,7 @@ export class Api {
 		return this.core.services.task.countOpenTasks(this.ensureAuthenticated(token).username);
 	}
 
-	/** The task shown at /t/{id}. A member of the task. An id no task has is a NotFoundError: an id is never given twice. */
+	/** The task shown at /t/{id}. A member of the task. An id no task has is a `not_found`: an id is never given twice. */
 	getTask(token: string, taskId: number): Task {
 		return this.ensureTaskAccess(token, taskId, "viewer").task;
 	}
@@ -302,8 +302,8 @@ export class Api {
 	/**
 	 * The task behind a mention, `#42` or a `/t/42` URL in a body or a comment: its title and whether it is closed, for
 	 * the link a page renders. Any user may call. A task the user is not a member of and an id no task has are one
-	 * NotFoundError, so a mention tells a stranger nothing. Only here and in the reads of the agent a stranger gets no
-	 * ForbiddenError.
+	 * `not_found`, so a mention tells a stranger nothing. Only here and in the reads of the agent a stranger gets no
+	 * `forbidden`.
 	 */
 	getTaskMention(token: string, taskId: number): TaskMention {
 		const task = this.findReadableTask(this.ensureAuthenticated(token), taskId);
@@ -313,13 +313,13 @@ export class Api {
 	/**
 	 * Create a task with the next id. Any user may call: the user is its author and a manager of it, whatever
 	 * `input.members` says, and the other users listed are members with the roles listed. The fields left out take the
-	 * defaults of `NewTask` (task.ts). InvalidOperationError for an unknown user, an assignee who is not an editor or a
+	 * defaults of `NewTask` (task.ts). `invalid_request` for an unknown user, an assignee who is not an editor or a
 	 * manager of the new task, a tag name the tag list does not have, or two tags of one group with `onePerTask`,
 	 * `TagGroup` in tag.ts. `notify` names who gets an unread notification
-	 * of this write: members of the task, never the user, else InvalidOperationError; the server adds nobody.
+	 * of this write: members of the task, never the user, else `invalid_request`; the server adds nobody.
 	 * `draft` names the user's draft the task comes from, draft.ts, with its `createdAt` and `updatedAt` as the form read
 	 * them: the write deletes it. A draft written since, by the agent or from another device, is an
-	 * InvalidOperationError, and no task is created. A draft that is gone changes nothing, and another draft that got its
+	 * `invalid_request`, and no task is created. A draft that is gone changes nothing, and another draft that got its
 	 * number stays.
 	 */
 	createTask(token: string, input: NewTask): Task {
@@ -332,26 +332,26 @@ export class Api {
 	 * sent again changes nothing. The fields given change, the rest stay: `tags` adds and removes names on the set the
 	 * task carries at the write, see `TaskPatch`: a name added takes the other tags of its group off the task when the
 	 * group has `onePerTask`, `TagGroup` in tag.ts, and two names of one such group added at once are an
-	 * InvalidOperationError; `dueDate: null` and `assignee: null` clear them; a new
+	 * `invalid_request`; `dueDate: null` and `assignee: null` clear them; a new
 	 * `repeatDays` keeps the dones and null drops them. `members` replaces the member list: a list without a manager
-	 * or with an unknown user is an InvalidOperationError, and an assignee the new list leaves out or makes a viewer is
+	 * or with an unknown user is an `invalid_request`, and an assignee the new list leaves out or makes a viewer is
 	 * cleared in the same write, unless `assignee` picks another user; the current assignee sent again does not
 	 * keep them. A user taken off the list no longer reads the task, the caller included. A new assignee must be an
 	 * editor or a manager of the task after the write, else
-	 * InvalidOperationError. `closed: true` sets `closedAt` to the write's time and keeps every other field, the due
+	 * `invalid_request`. `closed: true` sets `closedAt` to the write's time and keeps every other field, the due
 	 * date and the repeat included, but the tags of a group with `clearOnClose`: it takes them off, one the same patch
-	 * adds included; `closed: false` clears it; a task already so is an InvalidOperationError.
+	 * adds included; `closed: false` clears it; a task already so is an `invalid_request`.
 	 * `recordRepeatDone` adds a done by the user to `repeatDones`, keyed by the event of this write, and takes `dueDate`
-	 * as the next due day; a closed task or one that does not repeat is an InvalidOperationError. The done is at the
-	 * write's time, or at `repeatDoneAt`, an earlier time; a later one is an InvalidOperationError.
+	 * as the next due day; a closed task or one that does not repeat is an `invalid_request`. The done is at the
+	 * write's time, or at `repeatDoneAt`, an earlier time; a later one is an `invalid_request`.
 	 * `removeRepeatDones` takes mistaken dones off, by anyone who may write, not only the doer; the due date stays
-	 * unless `dueDate` moves it: a closed task is an InvalidOperationError, a done the task does not hold a
-	 * NotFoundError. `addComment` adds a comment by the user at the write's time, after the changes, with the
+	 * unless `dueDate` moves it: a closed task is an `invalid_request`, a done the task does not hold a
+	 * `not_found`. `addComment` adds a comment by the user at the write's time, after the changes, with the
 	 * task's next number. `editComment` replaces the text of a comment: only its author, so a manager who is not the
-	 * author gets a ForbiddenError; an unknown number is a NotFoundError; the same text as now changes nothing; allowed
+	 * author gets a `forbidden`; an unknown number is a `not_found`; the same text as now changes nothing; allowed
 	 * on a closed task. `checklist` ticks, unticks, adds, renames, removes, and reorders items on the list the task has
-	 * at the write, see `TaskPatch`: a renamed item the task does not have is a NotFoundError, and a list with two items
-	 * of one text an InvalidOperationError. A patch that changes nothing and adds no comment is an InvalidOperationError, whatever
+	 * at the write, see `TaskPatch`: a renamed item the task does not have is a `not_found`, and a list with two items
+	 * of one text an `invalid_request`. A patch that changes nothing and adds no comment is an `invalid_request`, whatever
 	 * `notify` holds; `updatedAt` moves on every write. `notify` follows the rule of `createTask`, against the members
 	 * after the write.
 	 */
@@ -361,7 +361,7 @@ export class Api {
 		// After the role: a 404 before it would tell anyone how many comments the task has.
 		if (patch.editComment !== undefined) {
 			const comment = this.core.services.comment.getComment(taskId, patch.editComment.number);
-			if (comment.author !== user.username) throw new ForbiddenError("Only the author can change a comment");
+			if (comment.author !== user.username) throw new AppError("forbidden", "Only the author can change a comment");
 		}
 		return this.core.services.task.updateTask(user.username, taskId, patch);
 	}
@@ -438,7 +438,7 @@ export class Api {
 	/**
 	 * A backup of the whole database: `VACUUM INTO` a new file in `backups/` under the data path, named by the current
 	 * UTC second, `Backup` in backup.ts. Admin only. Consistent while the server runs: a write waits for the copy.
-	 * Nothing in the database changes. InvalidOperationError on an in-memory database. InvalidOperationError too for a second
+	 * Nothing in the database changes. `invalid_request` on an in-memory database. `invalid_request` too for a second
 	 * backup within the same second: the name is taken. `restoreBackup` puts a backup back.
 	 */
 	createBackup(token: string): Backup {
@@ -448,7 +448,7 @@ export class Api {
 
 	/**
 	 * Save `content` as the backup file `name`, a `BackupName` in backup.ts, and list it as any other. Admin only. The
-	 * file is read first, `BackupInfo` in backup.ts: one that gives no info is refused and not kept. InvalidOperationError for a refused file, a name that is taken, or an in-memory database.
+	 * file is read first, `BackupInfo` in backup.ts: one that gives no info is refused and not kept. `invalid_request` for a refused file, a name that is taken, or an in-memory database.
 	 */
 	uploadBackup(token: string, name: string, content: Uint8Array): Backup {
 		this.ensureAdmin(token);
@@ -466,7 +466,7 @@ export class Api {
 
 	/**
 	 * The path of the backup file `name`, for a client that sends the file. Admin only. Only a name from `listBackups`
-	 * resolves: any other, a path included, is a NotFoundError. InvalidOperationError on an in-memory database.
+	 * resolves: any other, a path included, is a `not_found`. `invalid_request` on an in-memory database.
 	 */
 	getBackupPath(token: string, name: string): string {
 		this.ensureAdmin(token);
@@ -476,7 +476,7 @@ export class Api {
 	/**
 	 * Rename the backup file `name` from `listBackups` to `newName`, a `BackupName` in backup.ts. Admin only. The old
 	 * name stops resolving. The answer is the renamed backup.
-	 * NotFoundError for a name not in the list. InvalidOperationError when a file named `newName` exists, or on an
+	 * `not_found` for a name not in the list. `invalid_request` when a file named `newName` exists, or on an
 	 * in-memory database.
 	 */
 	renameBackup(token: string, name: string, newName: string): Backup {
@@ -489,8 +489,8 @@ export class Api {
 	 * of the current database is made as by `createBackup`, and the file is copied over `taskwe.db` and reopened. Admin
 	 * only. The answer is the backup made before the swap. The restore is recorded as an event by the user, in the
 	 * restored database, right after the swap. Every session ends, this one and those in the file included, and the
-	 * users log in again with the passwords of the file. NotFoundError for a name not in the list.
-	 * InvalidOperationError for a file that is not a SQLite database, fails its integrity check, or has a schema version
+	 * users log in again with the passwords of the file. `not_found` for a name not in the list.
+	 * `invalid_request` for a file that is not a SQLite database, fails its integrity check, or has a schema version
 	 * or a schema other than this build's, `SchemaDifferences` in backup.ts; nothing is changed then, and no backup is
 	 * made.
 	 */
@@ -498,7 +498,7 @@ export class Api {
 		return this.core.services.backup.restoreBackup(this.ensureAdmin(token).username, name);
 	}
 
-	/** Remove the backup file `name` from `listBackups`. Admin only. NotFoundError for a name not in the list. */
+	/** Remove the backup file `name` from `listBackups`. Admin only. `not_found` for a name not in the list. */
 	deleteBackup(token: string, name: string): void {
 		this.ensureAdmin(token);
 		this.core.services.backup.deleteBackup(name);
@@ -559,7 +559,7 @@ export class Api {
 	 * of the agent with, which ends when the chat learns that the answer ended, and after 5 minutes at the latest. Any
 	 * user may call. The answer comes later, read with `getChat`. A message aiwe does not take, as when aiwe is down, not
 	 * set up, or has no agent for the user, is recorded at once as failed with the reason; nothing is sent again by
-	 * itself. One message at a time: a message while an answer is awaited is an InvalidOperationError. Only the newest 50
+	 * itself. One message at a time: a message while an answer is awaited is an `invalid_request`. Only the newest 50
 	 * messages are kept.
 	 */
 	async sendChatMessage(token: string, input: NewChatMessage): Promise<Chat> {
@@ -593,7 +593,7 @@ export class Api {
 
 	/**
 	 * The page script of voxo, a JavaScript module that takes the sound of the microphone and sends it in pieces. Any
-	 * user may call. InvalidOperationError as `dictate`.
+	 * user may call. Errors as `dictate`.
 	 */
 	async getDictationScript(token: string): Promise<string> {
 		this.ensureAuthenticated(token);
@@ -603,9 +603,9 @@ export class Api {
 	/**
 	 * Turn a piece of the sound of a dictation into text. Any user may call. `query` is the query string the page script
 	 * made, which names the dictation, the piece, and the model, and `sound` is the piece; both go to voxo as they are,
-	 * and the answer is voxo's JSON for that script. InvalidOperationError, in words for the user, when voxo is not
-	 * connected, is not reached, or refuses the piece, as for an unknown model. Takes up to a minute while voxo loads a
-	 * model.
+	 * and the answer is voxo's JSON for that script. `invalid_request` when voxo is not connected or
+	 * refuses the piece, as for an unknown model; `external_service` when it fails or is not reached. Takes up to a minute
+	 * while voxo loads a model.
 	 */
 	async dictate(token: string, query: string, sound: ArrayBuffer): Promise<string> {
 		this.ensureAuthenticated(token);
@@ -622,14 +622,14 @@ export class Api {
 		return this.core.services.draft.listDrafts(this.ensureAuthenticated(token).username);
 	}
 
-	/** The user's draft `draftNumber`, for the new task form. Any user may call. A missing one is a NotFoundError. */
+	/** The user's draft `draftNumber`, for the new task form. Any user may call. A missing one is a `not_found`. */
 	getDraft(token: string, draftNumber: number): Draft {
 		return this.core.services.draft.getDraft(this.ensureAuthenticated(token).username, draftNumber);
 	}
 
 	/**
 	 * Save a new draft of the user under the user's next draft number. Any user may call. The fields left out take the defaults of `DraftFields`, so a
-	 * title alone is enough. InvalidOperationError as `createTask` for an unknown user, an assignee who is not an editor
+	 * title alone is enough. `invalid_request` as `createTask` for an unknown user, an assignee who is not an editor
 	 * or a manager, a tag the tag list lacks, and two tags of one group with `onePerTask`.
 	 */
 	createDraft(token: string, fields: DraftFields): Draft {
@@ -638,9 +638,9 @@ export class Api {
 
 	/**
 	 * Replace every field of the user's draft `draftNumber`, checked as `createDraft`. Any user may call. A missing one is
-	 * a NotFoundError. `input.createdAt` and `input.updatedAt` are the draft's times as the form read them: a draft written
-	 * since, by the agent or from another device, is an InvalidOperationError, and another draft that got the number of
-	 * the opened one is a NotFoundError; the draft stays as it is.
+	 * a `not_found`. `input.createdAt` and `input.updatedAt` are the draft's times as the form read them: a draft written
+	 * since, by the agent or from another device, is an `invalid_request`, and another draft that got the number of
+	 * the opened one is a `not_found`; the draft stays as it is.
 	 */
 	updateDraft(token: string, draftNumber: number, input: DraftUpdate): Draft {
 		const { createdAt, updatedAt, ...fields } = input;
@@ -652,7 +652,7 @@ export class Api {
 
 	/**
 	 * Delete the user's draft `draftNumber`, also when it was written since the form read it. Any user may call. A missing
-	 * one is a NotFoundError, and so is another draft that got the number: `input.createdAt` is that of the opened draft.
+	 * one is a `not_found`, and so is another draft that got the number: `input.createdAt` is that of the opened draft.
 	 */
 	deleteDraft(token: string, draftNumber: number, input: DraftDelete): void {
 		this.core.services.draft.deleteDraft(this.ensureAuthenticated(token).username, draftNumber, input.createdAt);
@@ -660,7 +660,7 @@ export class Api {
 
 	// --- The agent ---
 	// Called by the agent of a user over MCP, with the token `sendChatMessage` gave it: the agent acts as that user. A
-	// token that ended is an UnauthorizedError.
+	// token that ended is an `unauthorized`.
 
 	/** The user the agent acts for. */
 	getAgentUser(agentToken: string): User {
@@ -704,7 +704,7 @@ export class Api {
 
 	/**
 	 * One task as it is now, with its newest comments, or those before `query.commentsBefore`, as many as fit in one
-	 * answer. A task the user is not a member of and an id no task has are one NotFoundError. The user's unread
+	 * answer. A task the user is not a member of and an id no task has are one `not_found`. The user's unread
 	 * notifications stay.
 	 */
 	agentGetTask(agentToken: string, query: AgentTaskQuery): AgentTask {
@@ -715,7 +715,7 @@ export class Api {
 
 	/**
 	 * The newest events of a task, or those before `query.eventsBefore`, as many as fit in one answer, `AgentHistoryEntry`
-	 * in chat.ts. NotFoundError as `agentGetTask`.
+	 * in chat.ts. `not_found` as `agentGetTask`.
 	 */
 	agentGetTaskHistory(agentToken: string, query: AgentHistoryQuery): AgentHistory {
 		const { user, view } = this.ensureAgent(agentToken);
@@ -728,7 +728,7 @@ export class Api {
 	}
 
 	/**
-	 * A new draft of the user, who is its assignee when `fields` names none; null is nobody. InvalidOperationError as
+	 * A new draft of the user, who is its assignee when `fields` names none; null is nobody. `invalid_request` as
 	 * `createTask` for an unknown user, an assignee who is not an editor or a manager, a tag the tag list lacks, and two
 	 * tags of one group with `onePerTask`.
 	 */
@@ -741,7 +741,7 @@ export class Api {
 	/**
 	 * Change the given fields of the user's draft `draftNumber`; the others stay as they are. The whole draft is then
 	 * checked as `createDraft`, so a tag deleted since is refused until `patch` drops it. A missing draft is a
-	 * NotFoundError. No version is compared: the last write wins.
+	 * `not_found`. No version is compared: the last write wins.
 	 */
 	agentUpdateDraft(agentToken: string, draftNumber: number, patch: AgentDraftPatch): Draft {
 		const { username } = this.getAgentUser(agentToken);
@@ -750,41 +750,41 @@ export class Api {
 		return this.core.services.draft.updateDraft(username, draftNumber, fields);
 	}
 
-	/** Delete the user's draft `draftNumber`. A missing one is a NotFoundError. */
+	/** Delete the user's draft `draftNumber`. A missing one is a `not_found`. */
 	agentDeleteDraft(agentToken: string, draftNumber: number): void {
 		this.core.services.draft.deleteDraft(this.getAgentUser(agentToken).username, draftNumber);
 	}
 
 	// --- Access rules ---
 
-	/** The user behind a live token; anyone else gets an UnauthorizedError. */
+	/** The user behind a live token; anyone else gets an `unauthorized`. */
 	private ensureAuthenticated(token: string): User {
 		const user = this.core.services.session.getUserByToken(token);
-		if (user === null) throw new UnauthorizedError("Not logged in");
+		if (user === null) throw new AppError("unauthorized", "Not logged in");
 		return user;
 	}
 
 	private ensureAdmin(token: string): User {
 		const user = this.ensureAuthenticated(token);
-		if (!user.isAdmin) throw new ForbiddenError("Only an admin can do this");
+		if (!user.isAdmin) throw new AppError("forbidden", "Only an admin can do this");
 		return user;
 	}
 
-	/** The user a live token of an agent acts for, and the view that shapes the tasks for it; else an UnauthorizedError. */
+	/** The user a live token of an agent acts for, and the view that shapes the tasks for it; else an `unauthorized`. */
 	private ensureAgent(agentToken: string): { user: User; view: TaskView } {
 		const caller = this.core.services.chat.getAgentCaller(agentToken);
-		if (caller === null) throw new UnauthorizedError("The token of the agent has ended");
+		if (caller === null) throw new AppError("unauthorized", "The token of the agent has ended");
 		return { user: this.core.services.user.getUser(caller.username), view: new TaskView(caller.timeZone) };
 	}
 
-	/** The task, for a member of it; a task of others and an id no task has are one NotFoundError. */
+	/** The task, for a member of it; a task of others and an id no task has are one `not_found`. */
 	private findReadableTask(user: User, taskId: number): Task {
 		const task = this.core.services.task.getTask(taskId);
-		if (!hasTaskRole(user, task, "viewer")) throw new NotFoundError(`No task ${taskId}`);
+		if (!hasTaskRole(user, task, "viewer")) throw new AppError("not_found", `No task ${taskId}`);
 		return task;
 	}
 
-	/** The user and the task, for a member of the task with `minRole` or a higher role; anyone else gets a ForbiddenError. */
+	/** The user and the task, for a member of the task with `minRole` or a higher role; anyone else gets a `forbidden`. */
 	private ensureTaskAccess(token: string, taskId: number, minRole: TaskRole): { user: User; task: Task } {
 		const user = this.ensureAuthenticated(token);
 		const task = this.core.services.task.getTask(taskId);
@@ -792,10 +792,10 @@ export class Api {
 		return { user, task };
 	}
 
-	/** A ForbiddenError, naming the role needed, unless the user has `minRole` or a higher role in the task. */
+	/** A `forbidden`, naming the role needed, unless the user has `minRole` or a higher role in the task. */
 	private ensureRole(user: User, task: Task, minRole: TaskRole): void {
 		if (hasTaskRole(user, task, minRole)) return;
 		const holders = { viewer: "a member", editor: "an editor or a manager", manager: "a manager" };
-		throw new ForbiddenError(`Only ${holders[minRole]} of the task can do this`);
+		throw new AppError("forbidden", `Only ${holders[minRole]} of the task can do this`);
 	}
 }

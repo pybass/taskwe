@@ -16,30 +16,30 @@ import {
 	type TaskPatch,
 } from "#shared/task.ts";
 import type { Core } from "../../core.ts";
-import { InvalidOperationError, NotFoundError } from "../../errors.ts";
+import { AppError } from "../../errors.ts";
 import type { NewTaskEvent } from "../event/service.ts";
 import { normalizeMembers, normalizeTags, READABLE_TASKS, TAGGED_TASKS, TASK_COLUMNS, TaskRow } from "./models.ts";
 
 /** An assignee must be an editor or a manager of the task. */
 function assertAssignee(members: TaskMember[], assignee: string | null): void {
 	if (assignee !== null && !canBeAssignee(members, assignee)) {
-		throw new InvalidOperationError(`User "${assignee}" is not an editor or a manager of the task`);
+		throw new AppError("invalid_request", `User "${assignee}" is not an editor or a manager of the task`);
 	}
 }
 
 /** A user to notify must be a member of the task after the write, and never the actor. */
 function assertNotifyUsers(members: TaskMember[], actor: string, usernames: string[]): void {
-	if (usernames.includes(actor)) throw new InvalidOperationError("You cannot notify yourself");
+	if (usernames.includes(actor)) throw new AppError("invalid_request", "You cannot notify yourself");
 	const outsider = usernames.find((username) => !members.some((member) => member.username === username));
-	if (outsider !== undefined) throw new InvalidOperationError(`User "${outsider}" is not a member of the task`);
+	if (outsider !== undefined) throw new AppError("invalid_request", `User "${outsider}" is not a member of the task`);
 }
 
 type ChecklistChanges = NonNullable<z.infer<typeof TaskUpdatedData>["checklist"]>;
 
 /**
  * The checklist after `patch`, and the part of it that changed something, for the event; null when nothing changed.
- * See `TaskPatch` for the rules. A renamed item the list lacks is a NotFoundError, a result with two items of one text
- * an InvalidOperationError.
+ * See `TaskPatch` for the rules. A renamed item the list lacks is a `not_found`, a result with two items of one text
+ * an `invalid_request`.
  */
 function patchChecklist(
 	items: ChecklistItem[],
@@ -50,7 +50,7 @@ function patchChecklist(
 	const removed = patch.removed.filter((text) => items.some((item) => item.text === text));
 	const renamed = patch.renamed.filter(({ from, to }) => from !== to);
 	const missing = renamed.find(({ from }) => !items.some((item) => item.text === from));
-	if (missing !== undefined) throw new NotFoundError(`No checklist item "${missing.from}"`);
+	if (missing !== undefined) throw new AppError("not_found", `No checklist item "${missing.from}"`);
 	const next = [
 		...items
 			.filter((item) => !removed.includes(item.text))
@@ -61,7 +61,7 @@ function patchChecklist(
 		...patch.added.map((text) => ({ text, checked: false })),
 	];
 	const twice = next.find((item, index) => next.findIndex((other) => other.text === item.text) !== index);
-	if (twice !== undefined) throw new InvalidOperationError(`The checklist has "${twice.text}" already`);
+	if (twice !== undefined) throw new AppError("invalid_request", `The checklist has "${twice.text}" already`);
 	const named = (patch.order ?? []).flatMap((text) => next.filter((item) => item.text === text));
 	const ordered = [...named, ...next.filter((item) => !named.includes(item))];
 	const moved = ordered.some((item, index) => item !== next[index]);
@@ -176,7 +176,7 @@ export class TaskService {
 
 	getTask(taskId: number): Task {
 		const row = this.core.db.query(`SELECT ${TASK_COLUMNS} FROM tasks WHERE id = $taskId`).get({ taskId });
-		if (row === null) throw new NotFoundError(`No task ${taskId}`);
+		if (row === null) throw new AppError("not_found", `No task ${taskId}`);
 		return TaskRow.parse(row);
 	}
 
@@ -255,27 +255,27 @@ export class TaskService {
 			...fields
 		} = patch;
 		if (closed !== undefined && (task.closedAt !== null) === closed) {
-			throw new InvalidOperationError(`The task is already ${closed ? "closed" : "open"}`);
+			throw new AppError("invalid_request", `The task is already ${closed ? "closed" : "open"}`);
 		}
 		const now = new Date().toISOString();
 		const nextRepeatDays = repeatDays === undefined ? task.repeatDays : repeatDays;
 		if (recordRepeatDone !== undefined) {
-			if (task.closedAt !== null) throw new InvalidOperationError("The task is closed");
-			if (nextRepeatDays === null) throw new InvalidOperationError("The task does not repeat");
+			if (task.closedAt !== null) throw new AppError("invalid_request", "The task is closed");
+			if (nextRepeatDays === null) throw new AppError("invalid_request", "The task does not repeat");
 		}
 		// Normalized, since the dones sort by it as text.
 		const doneAt = repeatDoneAt === undefined ? now : new Date(repeatDoneAt).toISOString();
-		if (doneAt > now) throw new InvalidOperationError("A done cannot be later than now");
+		if (doneAt > now) throw new AppError("invalid_request", "A done cannot be later than now");
 		const unknownDone = removeRepeatDones?.find((eventId) => !task.repeatDones.some((done) => done.eventId === eventId));
-		if (unknownDone !== undefined) throw new NotFoundError(`No done ${unknownDone} on task ${taskId}`);
+		if (unknownDone !== undefined) throw new AppError("not_found", `No done ${unknownDone} on task ${taskId}`);
 		// In the task's order, latest first, whatever the patch's order.
 		const removedDones = task.repeatDones.filter((done) => removeRepeatDones?.includes(done.eventId));
-		if (removedDones.length > 0 && task.closedAt !== null) throw new InvalidOperationError("The task is closed");
+		if (removedDones.length > 0 && task.closedAt !== null) throw new AppError("invalid_request", "The task is closed");
 		const members = memberList === undefined ? task.members : normalizeMembers(memberList);
 		const membersChanged = !sameMembers(members, task.members);
 		if (membersChanged) {
 			if (!members.some((member) => member.role === "manager")) {
-				throw new InvalidOperationError("A task needs at least one manager");
+				throw new AppError("invalid_request", "A task needs at least one manager");
 			}
 			this.assertUsersExist(members);
 		}
@@ -324,7 +324,7 @@ export class TaskService {
 			const { number, body } = this.core.services.comment.getComment(taskId, editComment.number);
 			if (editComment.body !== body) data.commentEdited = { number, body: { from: body, to: editComment.body } };
 		}
-		if (Object.keys(data).length === 0 && addComment === undefined) throw new InvalidOperationError("Nothing to change");
+		if (Object.keys(data).length === 0 && addComment === undefined) throw new AppError("invalid_request", "Nothing to change");
 		const event = this.core.db.transaction((): NewTaskEvent => {
 			if (addComment !== undefined) {
 				const number = this.core.services.comment.createComment(actor, taskId, addComment, now);
@@ -392,10 +392,12 @@ export class TaskService {
 		for (const [position, { text, checked }] of items.entries()) insert.run({ taskId, text, position, checked: checked ? 1 : 0 });
 	}
 
-	/** A member must be a user: an unknown username is an InvalidOperationError. */
+	/** A member must be a user: an unknown username is an `invalid_request`. */
 	private assertUsersExist(members: TaskMember[]): void {
 		const unknown = members.map((member) => member.username).filter((username) => !this.core.services.user.hasUser(username));
-		if (unknown.length > 0) throw new InvalidOperationError(`No user ${unknown.map((username) => `"${username}"`).join(", ")}`);
+		if (unknown.length > 0) {
+			throw new AppError("invalid_request", `No user ${unknown.map((username) => `"${username}"`).join(", ")}`);
+		}
 	}
 
 	/**
@@ -407,7 +409,8 @@ export class TaskService {
 		for (const group of this.core.services.tag.listTagGroups().filter((group) => group.onePerTask)) {
 			const tags = unique.filter((name) => this.core.services.tag.findGroupOfTag(name)?.name === group.name);
 			if (tags.length > 1) {
-				throw new InvalidOperationError(
+				throw new AppError(
+					"invalid_request",
 					`A task takes one tag of the group "${group.name}": pick one of ${tags.map((name) => `"${name}"`).join(", ")}`,
 				);
 			}
@@ -418,6 +421,6 @@ export class TaskService {
 	private assertTagsKnown(names: string[]): void {
 		const known = new Set(this.core.services.tag.listTags().map((tag) => tag.name));
 		const unknown = names.filter((name) => !known.has(name));
-		if (unknown.length > 0) throw new InvalidOperationError(`No tag ${unknown.map((name) => `"${name}"`).join(", ")}`);
+		if (unknown.length > 0) throw new AppError("invalid_request", `No tag ${unknown.map((name) => `"${name}"`).join(", ")}`);
 	}
 }

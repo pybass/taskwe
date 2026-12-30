@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { migrate, openDatabase, readSchemaVersion } from "./db/db.ts";
 import { SCHEMA_VERSION } from "./db/migrations.ts";
-import { InvalidOperationError } from "./errors.ts";
+import { AppError } from "./errors.ts";
 import { BackupService } from "./features/backup/service.ts";
 import { type AiweConfig, ChatService } from "./features/chat/service.ts";
 import { CommentService } from "./features/comment/service.ts";
@@ -98,10 +98,10 @@ export class Core {
 	 * everyone logs in again; every token of an agent of the chat ends too. The id counters end at the higher of the two
 	 * databases': an older backup would otherwise give new rows the ids of rows written since, and a task id lives on in
 	 * links and mentions. `record` writes the restore's event in the same transaction, after the counters, so its id
-	 * repeats no id of the replaced file. The caller checks the file first, see `BackupService.restoreBackup`. InvalidOperationError for `:memory:`.
+	 * repeats no id of the replaced file. The caller checks the file first, see `BackupService.restoreBackup`. `invalid_request` for `:memory:`.
 	 */
 	replaceDatabase(source: string, record: () => void): void {
-		if (this.dataPath === null) throw new InvalidOperationError("An in-memory database cannot be replaced");
+		if (this.dataPath === null) throw new AppError("invalid_request", "An in-memory database cannot be replaced");
 		const dbPath = join(this.dataPath, "taskwe.db");
 		copyFileSync(source, `${dbPath}.new`);
 		const counters = z
