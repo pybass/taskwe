@@ -3,6 +3,15 @@
 // comes with the same change to schema.sql, which a new database is made from; the test in tests/core.test.ts checks
 // that both give the same structure. A migration is a function, not SQL text: a step may need code, such as a value
 // read from the old rows. It inserts with its own SQL and never calls a service, whose rules may change after it ran.
+//
+// Foreign keys are off while a migration runs, see `migrate` in db.ts, so no ON DELETE or ON UPDATE action works. A
+// migration that deletes a row or changes its key does by hand what each reference to it declares: deletes the row that
+// references it, clears the column, or writes the new key.
+//
+// To rebuild a table that others reference, make the new one under a temporary name, copy the rows, drop the old one,
+// rename the new one, and make the indexes and triggers again. Renaming the old one first, as v3 does with a table
+// nothing references, would point the references at the old one. With AUTOINCREMENT, copy the counter in sqlite_sequence
+// before the drop too: it may be above the highest id, and a new row would then reuse an old id.
 
 import type { Database } from "bun:sqlite";
 
