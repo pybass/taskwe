@@ -5,7 +5,7 @@ import iconDictate from "../../frontend/icon-dictate-192.png" with { type: "file
 import index from "../../frontend/index.html";
 import sw from "../../frontend/sw.js" with { type: "file" };
 import type { Api } from "../core/api.ts";
-import { errorResponse } from "./http.ts";
+import { errorResponse, handle } from "./http.ts";
 import { createAuthRoutes } from "./routes/auth.ts";
 import { createBackupRoutes } from "./routes/backup.ts";
 import { createChatRoutes } from "./routes/chat.ts";
@@ -45,7 +45,7 @@ export function createServer(api: Api, hostname: string, secureCookie: boolean):
 			...createDraftRoutes(api),
 			...createMcpRoutes(api),
 			// Keeps an unknown API path from falling through to the SPA with a 200.
-			"/api/*": () => errorResponse(404, "Not found."),
+			"/api/*": handle(() => errorResponse(404, "Not found.")),
 			// The manifest names the icons by these paths; the HTML bundler cannot rewrite paths inside JSON, so they
 			// are fixed routes, embedded in the binary. Inside the binary `Bun.file` is an in-memory blob, which a route
 			// takes only wrapped in a Response.

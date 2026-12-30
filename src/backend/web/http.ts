@@ -1,6 +1,7 @@
 import type { BunRequest, Serve } from "bun";
 import { z } from "zod";
 import { ForbiddenError, InvalidOperationError, NotFoundError, UnauthorizedError } from "../core/errors.ts";
+import { BUILD } from "./build.ts";
 
 export const SESSION_COOKIE = "session";
 
@@ -27,9 +28,12 @@ export function errorResponse(status: number, message: string): Response {
 	return Response.json({ error: message }, { status });
 }
 
-/** Map what a handler throws to a status: api and core errors and bad input become 4xx, anything else is logged and answered 500. */
+/**
+ * Map what a handler throws to a status: api and core errors and bad input become 4xx, anything else is logged and
+ * answered 500. Every answer names the build in `x-build`, so an open page learns of a new one.
+ */
 export function handle<Path extends string>(handler: Handler<Path>): Handler<Path> {
-	return async (req) => {
+	const respond = async (req: BunRequest<Path>) => {
 		try {
 			return await handler(req);
 		} catch (e) {
@@ -42,6 +46,11 @@ export function handle<Path extends string>(handler: Handler<Path>): Handler<Pat
 			console.error(`${req.method} ${new URL(req.url).pathname} failed`, e);
 			return errorResponse(500, "Something went wrong.");
 		}
+	};
+	return async (req) => {
+		const response = await respond(req);
+		if (BUILD !== undefined) response.headers.set("x-build", BUILD);
+		return response;
 	};
 }
 

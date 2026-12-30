@@ -1,5 +1,6 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import { holdReload } from "@/api/index.ts";
 
 /** What the page script of voxo gives for each piece of sound. */
 type Answer = {
@@ -96,7 +97,8 @@ export function useDictation(boxRef: RefObject<HTMLTextAreaElement | null>, onTe
 		const dictation = running.current;
 		if (dictation === null) return null;
 		setState("ending");
-		await dictation.stop();
+		// A Send that waits for the last words goes on after the page is left, and a reload would lose the message.
+		await holdReload(dictation.stop());
 		if (running.current !== dictation) return null;
 		running.current = null;
 		setState("off");

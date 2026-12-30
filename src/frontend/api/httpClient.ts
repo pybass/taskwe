@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { checkBuild } from "./build.ts";
 import { setOffline } from "./connection.ts";
 
 /** A non-2xx answer. The message is the server's `error` text, or the status when the body has none. */
@@ -44,6 +45,7 @@ async function request(method: string, path: string, body?: unknown): Promise<un
 		// The limit is on the wait for the answer: a long one on a slow connection may take its time.
 		.finally(() => clearTimeout(timer));
 	setOffline(false);
+	checkBuild(res.headers.get("x-build"));
 	if (!res.ok) {
 		// A crash page or a proxy answer is not JSON; then the status is the message.
 		const parsed = errorBodySchema.safeParse(await res.json().catch(() => undefined));

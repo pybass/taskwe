@@ -145,6 +145,17 @@ gives no error, only silence, so the waits have limits: the page opens from the 
 after 10. A write has no limit, since the server may have done it already. Nothing is queued: a write offline fails and
 the user tries again.
 
+Update: a phone keeps the installed app open for days, so the app replaces itself after a deploy. Every answer of the API
+names the build in the `x-build` header, the hashed names of its script and stylesheet. An open page that lacks one of
+them asks `sw.js` to download the new build, and once all of it is in the cache, the page of the user's next move to
+another path reloads into it. The app does not reload:
+
+- on an answer alone, which would lose the text being typed;
+- on a move it makes itself, such as the one after a save;
+- while a write is on its way or a dictation is ending, nor on the move that starts a dictation;
+- without a network, since a new build starts without the persisted copy of the query cache;
+- without a service worker, which some in-app browsers lack: nothing there can keep the files.
+
 ## Reference files
 
 Below this doc, the code is the documentation. The rules of the data and the actions live in files whose first line

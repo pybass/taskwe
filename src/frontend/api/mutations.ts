@@ -201,9 +201,13 @@ export function useUpdateTask(task: Task, caller: string) {
 	});
 }
 
+/** The key of `useMarkTaskRead`: a task page sends it on its own as it opens, so it is no work of the user. */
+export const MARK_TASK_READ = ["markTaskRead"];
+
 /** Clears the user's unread notifications on the task up to the given event. Only the notifications go stale: no task changed. */
 export function useMarkTaskRead(taskId: number) {
 	return useMutation({
+		mutationKey: MARK_TASK_READ,
 		mutationFn: (input: MarkTaskRead) => httpClient.post(`/api/tasks/${taskId}/read`, input),
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),
 	});

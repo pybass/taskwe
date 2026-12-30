@@ -12,6 +12,7 @@ import { z } from "zod";
 import { cacheRestored, invalidateTaskQueries, load, queryClient } from "./api/index.ts";
 import { RouteError } from "./components/RouteError.tsx";
 import { routeTree } from "./routeTree.gen.ts";
+import { markUserMove, reloadOnMove } from "./utils/update.ts";
 
 /** What sw.js posts to a page: the task a push was about, and `open` when the user tapped its notification. */
 const WorkerMessage = z.object({ taskId: z.int(), open: z.boolean().default(false) });
@@ -65,6 +66,8 @@ declare module "@tanstack/react-router" {
 	}
 }
 
+reloadOnMove(router);
+
 // Golos Text: one family for everything, chosen for its Cyrillic, since most tasks are written in Russian. The sizes
 // are Mantine's defaults plus 2px on every step, for reading comfort; headings move with them so h4 stays above body
 // text. Pine green is the brand ink, on links, the current tab, and the logo; the greys carry a hint of it so the
@@ -102,7 +105,10 @@ if ("serviceWorker" in navigator) {
 	navigator.serviceWorker.onmessage = ({ data }) => {
 		invalidateTaskQueries();
 		const message = WorkerMessage.safeParse(data);
-		if (message.success && message.data.open) router.navigate({ to: "/t/$taskId", params: { taskId: message.data.taskId } });
+		if (message.success && message.data.open) {
+			markUserMove();
+			router.navigate({ to: "/t/$taskId", params: { taskId: message.data.taskId } });
+		}
 	};
 }
 

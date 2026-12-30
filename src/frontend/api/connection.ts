@@ -12,6 +12,11 @@ export function setOffline(value: boolean): void {
 	for (const listener of listeners) listener();
 }
 
+/** What `useOffline` gives, for code outside a component. */
+export function isOffline(): boolean {
+	return offline;
+}
+
 export function useOffline(): boolean {
 	return useSyncExternalStore(
 		(listener) => {

@@ -6,22 +6,47 @@
 // Bump a name to drop its cache on the next activation.
 const SHELL = "shell-v1";
 const FONTS = "fonts-v1";
+// The key, in the shell's cache, of the page of a new build that an open page had downloaded. It stays apart from "/"
+// until that page reloads: the data kept for offline belongs to the old build, so a start offline must open the old one.
+const UPDATE = "/update";
 // A bundle file: the content hash in its name makes a cached copy right for good.
 const HASHED_FILE = /-[a-z0-9]{8}\.\w+$/;
 
 // The shell is fetched here on install, since the page that registered the worker loaded its files before the
 // worker could see them. A new version takes over at once, instead of waiting for every tab of the old one to close.
-self.addEventListener("install", (event) => event.waitUntil(precache().then(() => self.skipWaiting())));
+self.addEventListener("install", (event) => event.waitUntil(precache("/").then(() => self.skipWaiting())));
 // Take control of the pages already open, not only of the ones loaded after this activation.
 self.addEventListener("activate", (event) => event.waitUntil(cleanCaches().then(() => self.clients.claim())));
 
-async function precache() {
+/**
+ * Fetch the page and every bundle file it names into the cache, the page under `key`, and return the page. The page goes
+ * in last, so a download the network breaks off leaves the old shell whole.
+ */
+async function precache(key) {
 	const cache = await caches.open(SHELL);
 	const page = await fetch("/");
 	// An error page kept as the shell would be what the app shows offline; a failed install is retried later.
 	if (!page.ok) throw new Error(`Shell fetch failed: ${page.status}`);
-	await cache.addAll(bundleFiles(await page.clone().text()));
-	await cache.put("/", page);
+	await Promise.all(
+		bundleFiles(await page.clone().text()).map(async (path) => {
+			const file = await fetch(path);
+			// The server answers an unknown path with the page: a file of a build that a deploy replaced this moment.
+			if (!file.ok || file.headers.get("content-type")?.startsWith("text/html")) throw new Error(`Bundle file missing: ${path}`);
+			await cache.put(path, file);
+		}),
+	);
+	await cache.put(key, page.clone());
+	return page;
+}
+
+/** The page for a navigation: for a reload the new build already downloaded, with no wait for the server, else the server's. */
+async function openPage(request) {
+	const cache = await caches.open(SHELL);
+	const update = request.isReloadNavigation && navigator.onLine ? await cache.match(UPDATE) : undefined;
+	if (update === undefined) return networkFirst(request, "/");
+	await cache.put("/", update.clone());
+	await cache.delete(UPDATE);
+	return update;
 }
 
 async function cleanCaches() {
@@ -42,8 +67,10 @@ self.addEventListener("fetch", (event) => {
 		if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/_bun/")) return;
 		// Every path is the same page, kept under one key. The bundle files carry a content hash in their name, so a
 		// cached one is right for good; the icons and the like do not, so they are asked for first.
-		if (request.mode === "navigate") event.respondWith(networkFirst(request, "/"));
+		if (request.mode === "navigate") event.respondWith(openPage(request));
 		else if (HASHED_FILE.test(url.pathname)) event.respondWith(cacheFirst(SHELL, request));
+		// Not a navigation: an open page asks for the new build it learned of, and goes on running the old one.
+		else if (url.pathname === "/") event.respondWith(precache(UPDATE));
 		else event.respondWith(networkFirst(request, request));
 	} else if (url.hostname.endsWith("googleapis.com") || url.hostname.endsWith("gstatic.com")) {
 		event.respondWith(cacheFirst(FONTS, request));
@@ -75,6 +102,8 @@ async function networkFirst(request, key) {
 }
 
 async function prune(cache, html) {
+	// The server's page is as new as the download, whose files may go below.
+	await cache.delete(UPDATE);
 	const named = new Set(bundleFiles(html));
 	for (const request of await cache.keys()) {
 		const path = new URL(request.url).pathname;
