@@ -59,11 +59,18 @@ export class PushService {
 
 	/**
 	 * Send the task write `event` to every subscribed device of each of `usernames`, the users the write notified. Call
-	 * after the transaction committed, without awaiting: the task row and the unread rows are read at once, and the
-	 * sends run on their own. Never rejects: a failed push is logged, since the write is done and nobody waits for the
-	 * push, and a 403, 404, or 410 forgets the subscription.
+	 * after the transaction committed: the task row and the unread rows are read at once, and the sends run on their own
+	 * after the return. Never throws: any error is logged, since the write is done and nobody waits for the push.
 	 */
-	async sendTaskPush(event: NewTaskEvent, usernames: string[]): Promise<void> {
+	sendTaskPush(event: NewTaskEvent, usernames: string[]): void {
+		this.pushToDevices(event, usernames).catch((error) => console.error(`Push for task ${event.taskId} failed`, error));
+	}
+
+	/**
+	 * The work of `sendTaskPush`. A send that fails is logged and stops no other device, and a 403, 404, or 410 forgets
+	 * the subscription. Rejects on any other error, such as one of the database.
+	 */
+	private async pushToDevices(event: NewTaskEvent, usernames: string[]): Promise<void> {
 		if (usernames.length === 0) return;
 		const { taskId } = event;
 		const title = `#${taskId} ${this.core.services.task.getTask(taskId).title}`;
