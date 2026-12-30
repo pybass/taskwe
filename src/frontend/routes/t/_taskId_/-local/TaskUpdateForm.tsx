@@ -91,7 +91,8 @@ function formValues(task: Task) {
  * `removedDones`, shows in the dones row; each without the menu, and the row's close drops it. A comment's pencil,
  * `commentEdit`, loads the comment into the box, marked "Editing comment #3", whose close drops the edit and empties
  * the box; while it edits, the write adds no new comment. "Update" sends the rows, the drafts, and the comment as one
- * patch, so one press is one change; it is disabled while the form is empty. "Update" is the only submit button,
+ * patch, so one press is one change; it is disabled while the form is empty. Until the write ends the page takes no
+ * input, since its success clears the form and the drafts. "Update" is the only submit button,
  * always: a close, a reopen, or a done is a row, never a second button that sends. "Change" also holds "Formatting",
  * which swaps the comment box for the markdown editor. The notify picker sits next to "Change"; an edit ticks nobody.
  * `onTouched` reports whether anything is typed, picked, or opened, so a fold knows what a fold would lose;
@@ -650,7 +651,7 @@ export function TaskUpdateForm({
 									</Menu.Item>
 								</Menu.Dropdown>
 							</Menu>
-							<NotifyUsersPicker members={members} value={notify} onChange={setNotify} />
+							<NotifyUsersPicker members={members} value={notify} onChange={setNotify} disabled={updateMutation.isPending} />
 						</Group>
 						<Button type="submit" disabled={!dirty} loading={updateMutation.isPending} style={{ flexShrink: 0 }}>
 							Update

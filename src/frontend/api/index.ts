@@ -8,5 +8,5 @@ export const api = { queries, mutations, cache };
 export { canReload, holdReload } from "./build.ts";
 export { useOffline } from "./connection.ts";
 export { ApiError, NetworkError } from "./httpClient.ts";
-export { MARK_TASK_READ } from "./mutations.ts";
+export { MARK_TASK_READ, UPDATE_TASK } from "./mutations.ts";
 export { cacheRestored, forgetSession, forgetTask, invalidateTaskQueries, load, queryClient } from "./queryClient.ts";

@@ -3,3 +3,9 @@
 	vertical-align: -0.1em;
 	margin-right: 0.2em;
 }
+
+/* The column takes no input while an update is on its way. It dims only after a moment, so a quick save does not blink. */
+.task-page-content[inert] {
+	opacity: 0.6;
+	transition: opacity 0.2s 0.4s;
+}

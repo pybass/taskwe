@@ -56,6 +56,8 @@ function TaskPage() {
 	const [ticks, setTicks] = useState<ChecklistTicks>(new Map());
 	const [removedDones, setRemovedDones] = useState<number[]>([]);
 	const [commentEdit, setCommentEdit] = useState<CommentEdit | null>(null);
+	// A sent update clears the form and these drafts, so what is typed or clicked while it is on its way would be lost.
+	const updating = api.mutations.useIsUpdatingTask(task.id);
 	// Whether the form's box holds text the user would lose: a pencil asks before it replaces it.
 	const boxDirty = useRef(false);
 	// Showing the events reads them: the user's notifications on the task go, up to the newest event shown. Keyed on
@@ -85,7 +87,7 @@ function TaskPage() {
 				{/* On a phone the properties come first, so they stay in reach; wider, they sit right of the body, which
 				    stops at a reading width so the spare room goes to the right end. */}
 				<Grid.Col span={{ base: 12, sm: "auto" }} order={{ base: 2, sm: 1 }} maw={760}>
-					<Stack gap="xl">
+					<Stack gap="xl" inert={updating} className="task-page-content">
 						{/* The description is the task's own text, not a message: no author, and nothing when empty. The title and
 						    the description are edited through the form's "Change" menu; its versions open from the change line. */}
 						{task.body !== "" && <Markdown fz="sm">{task.body}</Markdown>}

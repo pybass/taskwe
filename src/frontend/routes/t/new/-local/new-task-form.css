@@ -1,3 +1,9 @@
+/* The form takes no input while it is being sent. It dims only after a moment, so a quick save does not blink. */
+.new-task-form[inert] {
+	opacity: 0.6;
+	transition: opacity 0.2s 0.4s;
+}
+
 /* The title box: heading size with no frame of its own, since the composer's border frames it. Its height follows the
    text instead of the input's fixed height. */
 .new-task-form-title {

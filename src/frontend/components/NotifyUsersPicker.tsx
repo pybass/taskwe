@@ -10,6 +10,8 @@ type Props = {
 	/** Usernames of members other than the current user; a name outside `members` is not shown, and the form drops it on send. */
 	value: string[];
 	onChange: (usernames: string[]) => void;
+	/** Hides the open popover: it renders in a portal, so the form's `inert` does not reach it. */
+	disabled: boolean;
 };
 
 /**
@@ -19,7 +21,7 @@ type Props = {
  * the user list. Renders nothing when there is nobody to tell. The form ticks a new assignee and a user added to the members;
  * the user unticks or adds, rarely.
  */
-export function NotifyUsersPicker({ members, value, onChange }: Props) {
+export function NotifyUsersPicker({ members, value, onChange, disabled }: Props) {
 	const currentUser = api.cache.useCurrentUser();
 	const users = api.cache
 		.useUsers()
@@ -27,7 +29,7 @@ export function NotifyUsersPicker({ members, value, onChange }: Props) {
 	if (users.length === 0) return null;
 	const picked = users.filter((user) => value.includes(user.username));
 	return (
-		<Popover position="top-start" shadow="md">
+		<Popover position="top-start" shadow="md" disabled={disabled}>
 			<Popover.Target>
 				<Button variant="subtle" color="gray" leftSection={<IconBell size={16} />} className="notify-users-picker">
 					<span className="notify-users-picker-names">

@@ -265,7 +265,8 @@ tools and writes its instructions.
   and so does Send, which then sends the message. Nothing of the sound is stored.
 - A dictation starts from any page in one press: the microphone of the header, a large round button on a phone, or the D
   key opens the chat with the dictation on. So does Dictate in the menu of the installed app's icon, where the system
-  has such a menu, as Android does. D does nothing in a text field or on the new task page, where it would lose the form.
+  has such a menu, as Android does. D does nothing in a text field, on the new task page, where it would lose the form,
+  or while a task update is being saved.
 - The user picks the speech model, and the browser keeps the pick; none is the default. With none picked, a dictation
   asks for the model first and starts on the pick. There is no microphone, in the chat or the header, while voxo is not
   set up, is down, or has no model.

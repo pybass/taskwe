@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useIsMutating, useMutation } from "@tanstack/react-query";
 import { z } from "zod";
 import { Backup, type BackupRename, type BackupUpload } from "#shared/backup.ts";
 import { Chat, type NewChatMessage } from "#shared/chat.ts";
@@ -182,6 +182,14 @@ export function useCreateTask() {
 	});
 }
 
+/** The start of the key of `useUpdateTask`; the task's id follows. */
+export const UPDATE_TASK = ["updateTask"];
+
+/** Whether an update of the task is on its way, the refetch after it included: the task page takes no input until it ends. */
+export function useIsUpdatingTask(taskId: number): boolean {
+	return useIsMutating({ mutationKey: [...UPDATE_TASK, taskId] }) > 0;
+}
+
 /**
  * The answer is the task after the write; a patch that takes the caller off the member list still gets it. Then the
  * task's own queries are only marked stale: their refetch would fail, and the failed task query unmounts the page
@@ -189,6 +197,7 @@ export function useCreateTask() {
  */
 export function useUpdateTask(task: Task, caller: string) {
 	return useMutation({
+		mutationKey: [...UPDATE_TASK, task.id],
 		mutationFn: async (patch: TaskPatch): Promise<Task> => Task.parse(await httpClient.patch(`/api/tasks/${task.id}`, patch)),
 		onSuccess: (updated) => {
 			if (updated.members.some((member) => member.username === caller)) return invalidateTaskQueries();

@@ -68,7 +68,7 @@ function dueLabel(day: string | null, repeatDays: number | null): string {
  * a viewer is promoted. People added get `editor` until picked otherwise, and a new assignee or a person added is
  * ticked for a notification. A change of the members that demotes or drops the assignee clears it. Cmd or Ctrl+Enter
  * sends the form from any field. Save draft beside Create gives the same fields to keep as a draft; a title is enough
- * for either. The page owns the writes: it gets the values and does the navigation and the toast.
+ * for either. While one of them is on its way the form takes no input: its success leaves the page. The page owns the writes: it gets the values and does the navigation and the toast.
  * A draft fills every field once; its assignee and its people come ticked, as if picked here, and a tag the tag list
  * no longer has is dropped.
  */
@@ -161,11 +161,16 @@ export function NewTaskForm({ initialTags, draft, pending, savingDraft, error, o
 			checklist: checklistTexts(checklist),
 		};
 	};
+	// The dropdowns render in portals, which the form's `inert` does not reach: each is hidden with it. The shortcut sends
+	// the form with one still open.
+	const sending = pending || savingDraft;
 	const outsiders = users.some((user) => !canBeAssignee(members, user.username));
 	return (
 		<Box
 			component="form"
 			maw={760}
+			className="new-task-form"
+			inert={sending}
 			onKeyDown={(event) => {
 				if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
 				event.preventDefault();
@@ -173,7 +178,7 @@ export function NewTaskForm({ initialTags, draft, pending, savingDraft, error, o
 			}}
 			onSubmit={form.onSubmit((values) => {
 				// Enter and the shortcut submit the form past a disabled button.
-				if (pending || savingDraft) return;
+				if (sending) return;
 				const fields = collect(values);
 				if (fields === null) return;
 				onSubmit({ ...fields, notify: notify.filter((username) => members.some((member) => member.username === username)) });
@@ -223,7 +228,7 @@ export function NewTaskForm({ initialTags, draft, pending, savingDraft, error, o
 			</Paper>
 
 			<Group gap="xs" mt="sm">
-				<Menu position="bottom-start" width={280} shadow="md">
+				<Menu position="bottom-start" width={280} shadow="md" disabled={sending}>
 					<Menu.Target>
 						<PropertyChip empty={assignee === null} leftSection={<IconUser size={16} />}>
 							{assignee === null ? "Unassigned" : `Assigned to ${assignee === currentUser.username ? "me" : assignee}`}
@@ -252,6 +257,7 @@ export function NewTaskForm({ initialTags, draft, pending, savingDraft, error, o
 					shadow="md"
 					trapFocus
 					hideDetached={false}
+					disabled={sending}
 				>
 					<Popover.Target>
 						<PropertyChip
@@ -275,7 +281,7 @@ export function NewTaskForm({ initialTags, draft, pending, savingDraft, error, o
 				</Popover>
 
 				{tagList.length > 0 && (
-					<Popover position="bottom-start" shadow="md" trapFocus>
+					<Popover position="bottom-start" shadow="md" trapFocus disabled={sending}>
 						<Popover.Target>
 							<PropertyChip empty={tags.length === 0} leftSection={tags.length === 0 ? <IconTag size={16} /> : undefined}>
 								{tags.length === 0 ? "Tags" : <TagMarks tags={tags} />}
@@ -287,7 +293,7 @@ export function NewTaskForm({ initialTags, draft, pending, savingDraft, error, o
 					</Popover>
 				)}
 
-				<Popover position="bottom-start" width={340} shadow="md">
+				<Popover position="bottom-start" width={340} shadow="md" disabled={sending}>
 					<Popover.Target>
 						<PropertyChip
 							empty={others.length === 0}
@@ -316,7 +322,7 @@ export function NewTaskForm({ initialTags, draft, pending, savingDraft, error, o
 
 			<ErrorMessage error={error} />
 			<Group gap="xs" wrap="nowrap" mt="lg">
-				<NotifyUsersPicker members={members} value={notify} onChange={setNotify} />
+				<NotifyUsersPicker members={members} value={notify} onChange={setNotify} disabled={sending} />
 				<Group gap="sm" wrap="nowrap" ml="auto" style={{ flexShrink: 0 }}>
 					<Button
 						variant="default"

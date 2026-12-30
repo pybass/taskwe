@@ -16,7 +16,7 @@ import {
 import { Link, useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import type { User } from "#shared/user.ts";
-import { api } from "@/api/index.ts";
+import { api, queryClient, UPDATE_TASK } from "@/api/index.ts";
 import { CustomLink } from "@/components/CustomLink.tsx";
 import { LinkActionIcon } from "@/components/LinkActionIcon.tsx";
 import { LinkButton } from "@/components/LinkButton.tsx";
@@ -60,7 +60,8 @@ export function hasFloatingButtons(pathname: string): boolean {
 
 /**
  * The two ways to start something, on every page: New task, and with `canDictate` a microphone, which opens the chat
- * with a dictation on; D does the same, but not on the new task page, where a stray key would lose the form. On the
+ * with a dictation on; D does the same, but not on the new task page, where a stray key would lose the form, nor while
+ * a task update is on its way: the form then drops the cursor, and what the user goes on typing lands here. On the
  * task list the new task form presets the tags the list is filtered by. From `sm` both are buttons in the header,
  * New task the filled one. Below `sm` the header has no room for them, so they are round buttons floating in the bottom
  * right corner, the microphone the large one under the thumb, or New task alone, on the pages `hasFloatingButtons` names.
@@ -72,7 +73,16 @@ function StartButtons({ canDictate }: { canDictate: boolean }) {
 	useHotkeys(
 		canDictate && pathname !== "/t/new"
 			? // By the place of the key, so it works in a Russian layout too.
-				[["D", () => navigate({ to: "/chat", search: { dictate: true } }), { usePhysicalKeys: true }]]
+				[
+					[
+						"D",
+						() => {
+							if (queryClient.isMutating({ mutationKey: UPDATE_TASK }) === 0)
+								navigate({ to: "/chat", search: { dictate: true } });
+						},
+						{ usePhysicalKeys: true },
+					],
+				]
 			: [],
 	);
 	const { tag } = useSearch({ strict: false });
