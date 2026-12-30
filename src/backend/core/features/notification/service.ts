@@ -33,12 +33,16 @@ export class NotificationService {
 		return tasks;
 	}
 
-	/** Delete the user's unread rows on the task up to and including `upToEventId`; a newer event stays unread. */
+	/**
+	 * Delete the user's unread rows on the task up to and including `upToEventId`; a newer event stays unread. On a task
+	 * the user does not read now, the rows stay, hidden.
+	 */
 	markTaskRead(username: string, taskId: number, upToEventId: number): void {
 		this.core.db
 			.query(
 				`DELETE FROM notifications WHERE username = $username
-				AND event_id IN (SELECT id FROM events WHERE task_id = $taskId AND id <= $upToEventId)`,
+				AND event_id IN (SELECT id FROM events WHERE task_id = $taskId AND id <= $upToEventId)
+				AND $taskId IN (${READABLE_TASKS})`,
 			)
 			.run({ username, taskId, upToEventId });
 	}

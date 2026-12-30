@@ -223,7 +223,7 @@ export function TaskUpdateForm({
 	/** Take the row away and put its value back. */
 	const hide = (field: TaskField) => {
 		setShown((fields) => fields.filter((name) => name !== field));
-		if (field === "checklist") onTicks({});
+		if (field === "checklist") onTicks(new Map());
 		if (field === "dones") onRemovedDones([]);
 		if (field === "title") form.setFieldValue("title", form.getInitialValues().title);
 		if (field === "body") form.setFieldValue("body", form.getInitialValues().body);
@@ -369,7 +369,7 @@ export function TaskUpdateForm({
 				setNextDueTyped(false);
 				setShown([]);
 				setNotify([]);
-				onTicks({});
+				onTicks(new Map());
 				onRemovedDones([]);
 				onCommentEdit(null);
 				// Now, not from the effect: the fold may unmount the form before it renders the empty box.
@@ -450,8 +450,9 @@ export function TaskUpdateForm({
 								leftSection={item.checked ? <IconCheck size={14} /> : <IconCircle size={14} />}
 								rightSection={<IconX size={12} />}
 								onClick={() => {
-									const { [item.text]: _, ...others } = ticks;
-									onTicks(others);
+									const next = new Map(ticks);
+									next.delete(item.text);
+									onTicks(next);
 								}}
 							>
 								{item.text}

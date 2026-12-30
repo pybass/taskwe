@@ -53,7 +53,7 @@ function TaskPage() {
 	const [order, setOrder] = useActivityOrder();
 	// The drafts of the update form that start on the page: the checklist's unsent ticks, the dones marked for removal,
 	// and the comment a pencil loaded into the box. The page shows them and the form sends them.
-	const [ticks, setTicks] = useState<ChecklistTicks>({});
+	const [ticks, setTicks] = useState<ChecklistTicks>(new Map());
 	const [removedDones, setRemovedDones] = useState<number[]>([]);
 	const [commentEdit, setCommentEdit] = useState<CommentEdit | null>(null);
 	// Whether the form's box holds text the user would lose: a pencil asks before it replaces it.

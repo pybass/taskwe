@@ -31,7 +31,8 @@ export const queryClient = new QueryClient({
 
 /**
  * Keeps a copy of the cache in localStorage, so the app opens with what it showed last, with no network too.
- * Resolves once the last copy is back in the cache; the app renders after it, so the loaders find it. The copy is
+ * Resolves once the last copy is back in the cache; the app renders after it, so the loaders find it. It never rejects:
+ * a copy that cannot be read is deleted and logged, and the app starts without it. The copy is
  * dropped after a week, and on a new build: restored data skips the schemas, so a copy from another build could carry
  * shapes the code no longer reads. The build is known by the hashed URL of the page's one script, not by
  * `import.meta.url`, which never changes in development. Past localStorage's quota, the oldest queries are left out of
@@ -42,7 +43,7 @@ export const cacheRestored = persistQueryClient({
 	persister: createAsyncStoragePersister({ storage: localStorage, key: "taskwe-cache", retry: removeOldestQuery }),
 	maxAge: WEEK,
 	buster: document.scripts[0]?.src,
-})[1];
+})[1].catch((error: unknown) => console.error("The saved copy of the query cache cannot be read", error));
 
 /**
  * A route loader's read: the cached data when there is any, however old, else a fetch. The page's own

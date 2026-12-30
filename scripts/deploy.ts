@@ -128,6 +128,12 @@ run("enable the service and reload caddy", [
 	"systemctl daemon-reload && systemctl enable taskwe && systemctl reload caddy",
 ]);
 run(`upload to ${host}:${BIN_DIR}/taskwe.new`, ["scp", "dist/taskwe", `${host}:${BIN_DIR}/taskwe.new`]);
+// Before the swap, not after: a new binary that does not start ends the script there, and that is when it is needed.
+console.log(`==> rollback, if needed after the swap:
+    ssh ${host} 'cd ${BIN_DIR} && mv taskwe.prev taskwe && systemctl restart taskwe'
+    If this deploy migrated the database, ${DATA_DIR}/backups/ has a new file *-before-v*.db, and the previous binary
+    does not start on the migrated database. After the command above, restore that file by hand: docs/deployment.md,
+    "Backup and restore". The restore loses everything written since the deploy.`);
 // The rename is atomic and the running process keeps the old file open, so the upload never hits "text file busy".
 // `is-active` fails when the new binary died right after the restart, which `restart` itself does not report.
 run("swap and restart", [
@@ -135,6 +141,4 @@ run("swap and restart", [
 	host,
 	`cd ${BIN_DIR} && chown ${SERVICE_USER}:${SERVICE_USER} taskwe.new && ([ ! -e taskwe ] || mv -f taskwe taskwe.prev) && mv taskwe.new taskwe && systemctl restart taskwe && sleep 1 && systemctl is-active taskwe`,
 ]);
-console.log(
-	`==> done: https://${domain} (rollback: ssh ${host} 'cd ${BIN_DIR} && mv taskwe.prev taskwe && systemctl restart taskwe')`,
-);
+console.log(`==> done: https://${domain}`);

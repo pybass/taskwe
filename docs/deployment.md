@@ -197,4 +197,4 @@ Rollback is the reverse: move `taskwe.prev` back and restart.
 
 Migrations run at start, so a restart is also the migration. The app backs up the database first, into `backups/` as
 `taskwe-2026-09-12T10-30-00Z-before-v3.db`. Trap: a rollback to `taskwe.prev` needs that file restored by hand, as
-above.
+above, after the binary is moved back: the new binary would migrate the restored file again.

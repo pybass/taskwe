@@ -3,9 +3,10 @@ import type { ChecklistItem, Task } from "#shared/task.ts";
 
 /**
  * The ticks the user clicked on the task page and has not sent yet: an item's text and the state the user wants. A
- * draft of the update form, which sends it with its other rows as one patch.
+ * draft of the update form, which sends it with its other rows as one patch. A map, not an object: an item may be named
+ * `constructor`, which every object already has.
  */
-export type ChecklistTicks = Record<string, boolean>;
+export type ChecklistTicks = ReadonlyMap<string, boolean>;
 
 /**
  * The items whose wanted state in `ticks` differs from the task's, in the list's order, each with that state: what an
@@ -13,7 +14,7 @@ export type ChecklistTicks = Record<string, boolean>;
  */
 export function pendingTicks(task: Task, ticks: ChecklistTicks): ChecklistItem[] {
 	return task.checklist.flatMap((item) => {
-		const wanted = ticks[item.text];
+		const wanted = ticks.get(item.text);
 		return wanted === undefined || wanted === item.checked ? [] : [{ text: item.text, checked: wanted }];
 	});
 }
@@ -64,7 +65,7 @@ export function TaskChecklist({
 	onTicks?: (ticks: ChecklistTicks) => void;
 }) {
 	if (task.checklist.length === 0) return null;
-	const checked = task.checklist.filter((item) => ticks[item.text] ?? item.checked).length;
+	const checked = task.checklist.filter((item) => ticks.get(item.text) ?? item.checked).length;
 	const unsaved = pendingTicks(task, ticks).length;
 	return (
 		<Stack gap="xs">
@@ -81,13 +82,15 @@ export function TaskChecklist({
 				<ChecklistRow
 					key={item.text}
 					item={item}
-					wanted={ticks[item.text]}
+					wanted={ticks.get(item.text)}
 					onTick={
 						onTicks === undefined
 							? undefined
 							: (value) => {
-									const { [item.text]: _, ...others } = ticks;
-									onTicks(value === item.checked ? others : { ...others, [item.text]: value });
+									const next = new Map(ticks);
+									if (value === item.checked) next.delete(item.text);
+									else next.set(item.text, value);
+									onTicks(next);
 								}
 					}
 				/>
