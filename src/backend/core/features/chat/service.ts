@@ -90,6 +90,8 @@ the address, such as [Draft 12: Buy milk](/t/new?draft=12). The user opens the d
 export class ChatService {
 	/** The short tokens the agent calls taskwe with, by token. In memory only: a restart ends them all. */
 	private readonly agentTokens = new Map<string, { username: string; timeZone: string; expiresAt: number }>();
+	/** The users whose message is on its way to aiwe and not recorded yet, so `pendingMessage` does not show it. */
+	private readonly sending = new Set<string>();
 
 	constructor(private readonly core: Core) {}
 
@@ -160,19 +162,23 @@ export class ChatService {
 
 	/**
 	 * Send a message of `username` to their agent and record it: pending when aiwe took it, else failed with the reason,
-	 * so the text is never lost. A message while another is pending is an `invalid_request`. Older messages beyond
-	 * the kept ones are deleted.
+	 * so the text is never lost. A message while another is pending or on its way to aiwe is an `invalid_request`. Older
+	 * messages beyond the kept ones are deleted.
 	 */
 	async sendMessage(username: string, input: NewChatMessage): Promise<void> {
 		await this.refreshAnswer(username);
-		if (this.pendingMessage(username) !== null) {
+		if (this.sending.has(username) || this.pendingMessage(username) !== null) {
 			throw new AppError("invalid_request", "The agent still writes the answer to your last message: wait for it or stop it");
 		}
 		let error: string | null = null;
+		this.sending.add(username);
 		try {
 			await this.startAnswer(username, input);
 		} catch (e) {
 			error = failureReason(username, e);
+		} finally {
+			// No await from here to the insert below, or a second message could pass the check in between.
+			this.sending.delete(username);
 		}
 		const now = new Date().toISOString();
 		this.core.db.transaction(() => {
