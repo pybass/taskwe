@@ -18,8 +18,8 @@ export function PushSwitch() {
 	useEffect(() => {
 		if (supported) getPushSubscription().then((subscription) => setSubscribed(subscription !== null));
 	}, [supported]);
-	const { vapidPublicKey } = useSuspenseQuery(api.queries.getPushConfig()).data;
-	const toggleMutation = api.mutations.useSetPushEnabled(vapidPublicKey);
+	const { vapidPublicKey } = useSuspenseQuery(api.push.getPushConfig()).data;
+	const toggleMutation = api.push.useSetPushEnabled(vapidPublicKey);
 	if (!supported) return null;
 	const yesNo = (value: boolean) => (value ? "yes" : "no");
 	return (

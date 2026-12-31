@@ -4,8 +4,9 @@ import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { z } from "zod";
-import { api, queryClient } from "@/api/index.ts";
-import { ErrorMessage } from "@/components/ErrorMessage.tsx";
+import { api } from "@/api/index.ts";
+import { ErrorMessage } from "@/components/ui/ErrorMessage.tsx";
+import { queryClient } from "@/lib/queryClient.ts";
 import { today } from "@/utils/format.ts";
 import { HomeTitle } from "../-shared/HomeTitle.tsx";
 import { ChatEntry } from "./-local/ChatEntry.tsx";
@@ -16,7 +17,7 @@ export const Route = createFileRoute("/_auth/_home/chat")({
 	// `dictate` starts a dictation at once and then leaves the URL, so a reload or a way back does not start another.
 	validateSearch: z.object({ dictate: z.union([z.boolean(), z.stringbool()]).default(false) }),
 	search: { middlewares: [stripSearchParams({ dictate: false })] },
-	loader: ({ context }) => context.load(api.queries.getChat()),
+	loader: ({ context }) => context.load(api.chat.getChat()),
 	component: ChatPage,
 });
 
@@ -29,20 +30,20 @@ export const Route = createFileRoute("/_auth/_home/chat")({
  */
 function ChatPage() {
 	const chat = useSuspenseQuery({
-		...api.queries.getChat(),
+		...api.chat.getChat(),
 		refetchInterval: (query) => (query.state.data?.messages.at(-1)?.status === "writing" ? 1500 : false),
 	}).data;
 	const { dictate } = Route.useSearch();
 	const navigate = Route.useNavigate();
-	const sendMutation = api.mutations.useSendChatMessage();
-	const stopMutation = api.mutations.useStopChatAnswer();
+	const sendMutation = api.chat.useSendChatMessage();
+	const stopMutation = api.chat.useStopChatAnswer();
 	const [text, setText] = useState("");
 	const last = chat.messages.at(-1);
 	// Only the last message can be: the next one is sent once its answer has ended.
 	const writing = last?.status === "writing";
 	const endRef = useRef<HTMLDivElement>(null);
 	// Not in the loader: the chat opens without waiting for voxo, and works without it.
-	const speechModelsQuery = useQuery(api.queries.listSpeechModels());
+	const speechModelsQuery = useQuery(api.dictation.listSpeechModels());
 	const speechModels = speechModelsQuery.data ?? [];
 	const noModels = !speechModelsQuery.isFetching && speechModels.length === 0;
 	const [cannotDictate, setCannotDictate] = useState(false);
@@ -56,7 +57,7 @@ function ChatPage() {
 	// The agent writes drafts while it answers, and only this page learns that an answer has ended: the Drafts page and
 	// the number on its menu entry follow the agent from here.
 	useEffect(() => {
-		if (last?.status !== "writing") queryClient.invalidateQueries({ queryKey: api.queries.listDrafts().queryKey, exact: true });
+		if (last?.status !== "writing") queryClient.invalidateQueries({ queryKey: api.draft.listDrafts().queryKey, exact: true });
 	}, [last?.status]);
 	// A new message and the end of its answer bring the bottom of the page into view.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the effect reads neither; they are when it must run

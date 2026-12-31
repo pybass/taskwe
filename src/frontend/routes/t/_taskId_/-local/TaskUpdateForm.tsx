@@ -33,20 +33,20 @@ import {
 	type TaskMember,
 	type TaskPatch,
 } from "#shared/models/task.ts";
-import { api, forgetTask } from "@/api/index.ts";
-import { type ChecklistDraftItem, ChecklistEditor, checklistChange, checklistDraft } from "@/components/ChecklistEditor.tsx";
-import { DayInput } from "@/components/DayInput.tsx";
-import { DueDateFields, type DueDateValue } from "@/components/DueDateEditor.tsx";
-import { ErrorMessage } from "@/components/ErrorMessage.tsx";
-import { MarkdownEditor } from "@/components/MarkdownEditor.tsx";
-import { NotifyUsersPicker } from "@/components/NotifyUsersPicker.tsx";
-import { TagsField } from "@/components/TagsField.tsx";
-import { TaskMembersEditor } from "@/components/TaskMembersEditor.tsx";
-import { UserSelect } from "@/components/UserSelect.tsx";
-import { zodResolver } from "@/utils/form.ts";
+import { api } from "@/api/index.ts";
+import { NotifyUsersPicker } from "@/components/notification/NotifyUsersPicker.tsx";
+import { TagsField } from "@/components/tag/TagsField.tsx";
+import { type ChecklistDraftItem, ChecklistEditor, checklistChange, checklistDraft } from "@/components/task/ChecklistEditor.tsx";
+import { DueDateFields, type DueDateValue } from "@/components/task/DueDateEditor.tsx";
+import { TaskMembersEditor } from "@/components/task/TaskMembersEditor.tsx";
+import { DayInput } from "@/components/ui/DayInput.tsx";
+import { ErrorMessage } from "@/components/ui/ErrorMessage.tsx";
+import { UserSelect } from "@/components/user/UserSelect.tsx";
+import { zodResolver } from "@/lib/form.ts";
 import { addDays, formatDay, formatShortDate, localNoon, today } from "@/utils/format.ts";
 import { COMMENT_PLACEHOLDER } from "./ComposerFold.tsx";
 import { pendingRemovals } from "./DoneRemoval.tsx";
+import { MarkdownEditor } from "./MarkdownEditor.tsx";
 import { type ChecklistTicks, pendingTicks } from "./TaskChecklist.tsx";
 
 /** A comment a pencil loaded into the box: its number and its text when loaded. */
@@ -123,12 +123,12 @@ export function TaskUpdateForm({
 	onTouched: (touched: boolean) => void;
 	onSent: () => void;
 }) {
-	const users = api.cache.useUsers();
-	const tagNames = api.cache.useTags().map((tag) => tag.name);
-	const currentUser = api.cache.useCurrentUser();
+	const users = api.user.useUsers();
+	const tagNames = api.tag.useTags().map((tag) => tag.name);
+	const currentUser = api.auth.useCurrentUser();
 	const navigate = useNavigate();
 	const manages = hasTaskRole(currentUser, task, "manager");
-	const updateMutation = api.mutations.useUpdateTask(task, currentUser.username);
+	const updateMutation = api.task.useUpdateTask(task, currentUser.username);
 	// A comment is a short message, so the box starts plain; the editor is a pick, for this form's life.
 	const [formatting, setFormatting] = useState(false);
 	// The form is uncontrolled, so a change does not render; the buttons need the values, hence the tick.
@@ -390,7 +390,7 @@ export function TaskUpdateForm({
 				// page is gone, the task's cached copy goes too.
 				if (!updated.members.some((member) => member.username === currentUser.username)) {
 					notifications.show({ message: `You left task #${updated.id}`, color: "green" });
-					navigate({ to: "/", ignoreBlocker: true }).then(() => forgetTask(updated.id));
+					navigate({ to: "/", ignoreBlocker: true }).then(() => api.task.forgetTask(updated.id));
 					return;
 				}
 				notifications.show({ message, color: "green" });

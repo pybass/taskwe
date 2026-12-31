@@ -11,7 +11,7 @@ import {
 	IconListNumbers,
 } from "@tabler/icons-react";
 import { useRef, useState } from "react";
-import { Markdown } from "./Markdown.tsx";
+import { Markdown } from "@/components/task/Markdown.tsx";
 
 // A toolbar button either wraps the selection in `wrap` or puts `linePrefix` at the start of every selected line.
 type Action = {

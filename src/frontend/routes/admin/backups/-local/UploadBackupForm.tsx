@@ -4,12 +4,12 @@ import { notifications } from "@mantine/notifications";
 import { useState } from "react";
 import { BackupUpload } from "#shared/models/backup.ts";
 import { api } from "@/api/index.ts";
-import { ErrorMessage } from "@/components/ErrorMessage.tsx";
-import { zodResolver } from "@/utils/form.ts";
+import { ErrorMessage } from "@/components/ui/ErrorMessage.tsx";
+import { zodResolver } from "@/lib/form.ts";
 
 /** A file and the name to save it under, prefilled from the file's name so a `(1)` or a space can be fixed before sending. */
 export function UploadBackupForm() {
-	const uploadMutation = api.mutations.useUploadBackup();
+	const uploadMutation = api.backup.useUploadBackup();
 	const [file, setFile] = useState<File | null>(null);
 	const form = useForm({
 		mode: "uncontrolled",

@@ -5,7 +5,7 @@ import { ActivityList } from "../-shared/ActivityList.tsx";
 import { HomeTitle } from "../-shared/HomeTitle.tsx";
 
 export const Route = createFileRoute("/_auth/_home/activity")({
-	loader: ({ context }) => context.load(api.queries.listActivity()),
+	loader: ({ context }) => context.load(api.event.listActivity()),
 	component: ActivityPage,
 });
 
@@ -14,7 +14,7 @@ function ActivityPage() {
 	return (
 		<>
 			<HomeTitle mb="md">Activity</HomeTitle>
-			<ActivityList entries={useSuspenseQuery(api.queries.listActivity()).data} empty="Nothing yet." />
+			<ActivityList entries={useSuspenseQuery(api.event.listActivity()).data} empty="Nothing yet." />
 		</>
 	);
 }

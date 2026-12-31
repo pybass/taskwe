@@ -66,7 +66,7 @@ function parseDraftLink(href: string): number | null {
  * has, and a deleted task all show as unavailable, one answer so the mention tells a stranger nothing.
  */
 function TaskMentionLink({ taskId, hash, children }: { taskId: number; hash?: string; children?: ReactNode }) {
-	const mention = useQuery({ ...api.queries.getTaskMention(taskId), enabled: children === undefined });
+	const mention = useQuery({ ...api.task.getTaskMention(taskId), enabled: children === undefined });
 	if (mention.data === null) {
 		return (
 			<Text span inherit c="dimmed">

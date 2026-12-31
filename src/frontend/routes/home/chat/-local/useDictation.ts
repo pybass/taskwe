@@ -1,7 +1,7 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { ErrorBody } from "#shared/error.ts";
-import { holdReload } from "@/api/index.ts";
+import { holdReload } from "@/lib/build.ts";
 
 /** What the page script of voxo gives for each piece of sound. */
 type Answer = {

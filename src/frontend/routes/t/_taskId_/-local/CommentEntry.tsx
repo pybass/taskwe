@@ -4,9 +4,9 @@ import { useLocation } from "@tanstack/react-router";
 import type { TaskEvent } from "#shared/models/event.ts";
 import type { Task } from "#shared/models/task.ts";
 import { api } from "@/api/index.ts";
-import { ChangeSentence } from "@/components/ChangeSentence.tsx";
-import { Markdown } from "@/components/Markdown.tsx";
-import { Username } from "@/components/Username.tsx";
+import { ChangeSentence } from "@/components/event/ChangeSentence.tsx";
+import { Markdown } from "@/components/task/Markdown.tsx";
+import { Username } from "@/components/user/Username.tsx";
 import { formatShortDate } from "@/utils/format.ts";
 import { DoneRemoval, type DoneRemovals, isRemovalPending } from "./DoneRemoval.tsx";
 import { bodyVersions, commentVersions, TextHistoryLink } from "./TextHistory.tsx";
@@ -35,7 +35,7 @@ type Props = {
  * tinted while the URL points at it.
  */
 export function CommentEntry({ event, task, events, edits, editingComment, onEditComment, removals }: Props) {
-	const currentUser = api.cache.useCurrentUser();
+	const currentUser = api.auth.useCurrentUser();
 	const hash = useLocation({ select: (location) => location.hash });
 	if (event.kind !== "task.updated" || event.data.commentAdded === undefined) return null;
 	const { commentAdded, ...rest } = event.data;

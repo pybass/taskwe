@@ -1,11 +1,11 @@
 import { Text } from "@mantine/core";
 import type { ActivityEntry } from "#shared/models/event.ts";
-import { ChangeSentence } from "@/components/ChangeSentence.tsx";
-import { CustomLink } from "@/components/CustomLink.tsx";
-import { Markdown } from "@/components/Markdown.tsx";
-import { TagMarks } from "@/components/TagMarks.tsx";
-import { TaskTitle } from "@/components/TaskTitle.tsx";
-import { Username } from "@/components/Username.tsx";
+import { ChangeSentence } from "@/components/event/ChangeSentence.tsx";
+import { TagMarks } from "@/components/tag/TagMarks.tsx";
+import { Markdown } from "@/components/task/Markdown.tsx";
+import { TaskTitle } from "@/components/task/TaskTitle.tsx";
+import { CustomLink } from "@/components/ui/CustomLink.tsx";
+import { Username } from "@/components/user/Username.tsx";
 import { formatShortDate } from "@/utils/format.ts";
 import "./activity-list.css";
 

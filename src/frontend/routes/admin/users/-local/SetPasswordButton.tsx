@@ -5,12 +5,12 @@ import { notifications } from "@mantine/notifications";
 import { IconKey } from "@tabler/icons-react";
 import { PasswordSet, type User } from "#shared/models/user.ts";
 import { api } from "@/api/index.ts";
-import { ErrorMessage } from "@/components/ErrorMessage.tsx";
-import { zodResolver } from "@/utils/form.ts";
+import { ErrorMessage } from "@/components/ui/ErrorMessage.tsx";
+import { zodResolver } from "@/lib/form.ts";
 
 /** Mounted only while the modal is open, so every opening starts fresh. */
 function SetPasswordForm({ user, onClose }: { user: User; onClose: () => void }) {
-	const setMutation = api.mutations.useSetPassword(user.username);
+	const setMutation = api.user.useSetPassword(user.username);
 	const form = useForm({ mode: "uncontrolled", initialValues: { password: "" }, validate: zodResolver(PasswordSet) });
 	return (
 		<form

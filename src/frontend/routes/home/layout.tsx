@@ -6,7 +6,7 @@ import "./home-layout.css";
 /** Parent of the task list, Notifications, Drafts, Activity, Chat, and a task: the left column beside the page. */
 export const Route = createFileRoute("/_auth/_home")({
 	// What the menu shows beside the auth layout's data: the unread count and the drafts, for their number.
-	loader: ({ context }) => Promise.all([context.load(api.queries.countUnreadTasks()), context.load(api.queries.listDrafts())]),
+	loader: ({ context }) => Promise.all([context.load(api.notification.countUnreadTasks()), context.load(api.draft.listDrafts())]),
 	component: HomeLayout,
 });
 

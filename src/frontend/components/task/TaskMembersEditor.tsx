@@ -1,8 +1,8 @@
 import { CloseButton, Group, Select, Stack, Text } from "@mantine/core";
 import { TASK_ROLES, type TaskMember, TaskRole } from "#shared/models/task.ts";
 import { api } from "@/api/index.ts";
-import { Username } from "./Username.tsx";
-import { UserSelect } from "./UserSelect.tsx";
+import { Username } from "@/components/user/Username.tsx";
+import { UserSelect } from "@/components/user/UserSelect.tsx";
 
 const ROLE_OPTIONS = TASK_ROLES.map((role) => ({ value: role, label: role }));
 
@@ -24,8 +24,8 @@ type Props = {
  * form is.
  */
 export function TaskMembersEditor({ value, onChange, locked, withinPortal = true }: Props) {
-	const users = api.cache.useUsers();
-	const currentUser = api.cache.useCurrentUser();
+	const users = api.user.useUsers();
+	const currentUser = api.auth.useCurrentUser();
 	const others = users.filter((user) => !value.some((member) => member.username === user.username));
 	return (
 		<Stack gap={6}>

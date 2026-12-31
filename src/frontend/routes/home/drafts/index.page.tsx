@@ -1,13 +1,13 @@
-import { Text } from "@mantine/core";
+import { Stack, Text } from "@mantine/core";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { api } from "@/api/index.ts";
-import { DraftRow } from "@/components/TaskRow.tsx";
+import { DraftRow } from "@/components/task/TaskRow.tsx";
 import { today } from "@/utils/format.ts";
 import { HomeTitle } from "../-shared/HomeTitle.tsx";
 
 export const Route = createFileRoute("/_auth/_home/drafts")({
-	loader: ({ context }) => context.load(api.queries.listDrafts()),
+	loader: ({ context }) => context.load(api.draft.listDrafts()),
 	component: DraftsPage,
 });
 
@@ -16,7 +16,7 @@ export const Route = createFileRoute("/_auth/_home/drafts")({
  * task list's.
  */
 function DraftsPage() {
-	const drafts = useSuspenseQuery(api.queries.listDrafts()).data;
+	const drafts = useSuspenseQuery(api.draft.listDrafts()).data;
 	const day = today();
 	return (
 		<>
@@ -24,11 +24,11 @@ function DraftsPage() {
 			{drafts.length === 0 ? (
 				<Text c="dimmed">No drafts. Save draft in the new task form makes one.</Text>
 			) : (
-				<div className="task-list">
+				<Stack gap={0}>
 					{drafts.map((draft) => (
 						<DraftRow key={draft.number} draft={draft} day={day} />
 					))}
-				</div>
+				</Stack>
 			)}
 		</>
 	);

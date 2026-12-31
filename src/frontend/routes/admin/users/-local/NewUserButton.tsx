@@ -4,12 +4,12 @@ import { useDisclosure } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { NewUser } from "#shared/models/user.ts";
 import { api } from "@/api/index.ts";
-import { ErrorMessage } from "@/components/ErrorMessage.tsx";
-import { zodResolver } from "@/utils/form.ts";
+import { ErrorMessage } from "@/components/ui/ErrorMessage.tsx";
+import { zodResolver } from "@/lib/form.ts";
 
 /** Mounted only while the modal is open, so every opening starts fresh. */
 function NewUserForm({ onClose }: { onClose: () => void }) {
-	const createMutation = api.mutations.useCreateUser();
+	const createMutation = api.user.useCreateUser();
 	const form = useForm({
 		mode: "uncontrolled",
 		initialValues: { username: "", password: "", isAdmin: false },

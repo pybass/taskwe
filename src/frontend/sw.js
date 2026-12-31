@@ -1,7 +1,7 @@
 // The service worker: the browser keeps it registered after the page is gone and starts it for an event. Plain JS
 // served as is at /sw.js, so that its scope is the whole site. It keeps the shell, the page with its bundle files
 // and the fonts, in the browser's cache, so the app opens without a network; the data is TanStack Query's, kept in
-// localStorage by queryClient.ts, so /api/* is never cached here.
+// localStorage by lib/queryClient.ts, so /api/* is never cached here.
 
 // Bump a name to drop its cache on the next activation.
 const SHELL = "shell-v1";

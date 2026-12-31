@@ -4,9 +4,11 @@ import { IconWifiOff } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Outlet, redirect, useLocation, useMatch, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { api, forgetSession, queryClient, useOffline } from "../../api/index.ts";
-import { AppVersion } from "../../components/AppVersion.tsx";
-import { canPush, syncPushSubscription } from "../../utils/push.ts";
+import { api } from "@/api/index.ts";
+import { AppVersion } from "@/components/ui/AppVersion.tsx";
+import { useOffline } from "@/lib/connection.ts";
+import { CURRENT_USER_KEY, forgetSession, queryClient } from "@/lib/queryClient.ts";
+import { canPush, syncPushSubscription } from "@/utils/push.ts";
 import { Header, hasFloatingButtons } from "./-local/Header.tsx";
 
 /** Parent of every page that needs a user. A visitor without a session goes to /login and comes back after. */
@@ -14,7 +16,7 @@ export const Route = createFileRoute("/_auth")({
 	beforeLoad: async ({ context, location }) => {
 		// `load`, since a failed refetch makes the cached user stale: a plain read would then ask the server on every
 		// navigation, and offline each would end on the error page.
-		const currentUser = await context.load(api.queries.currentUser());
+		const currentUser = await context.load(api.auth.getCurrentUser());
 		if (currentUser === null) throw redirect({ to: "/login", search: { redirect: location.href } });
 		return { currentUser };
 	},
@@ -22,10 +24,10 @@ export const Route = createFileRoute("/_auth")({
 	// with the task counts, so all four load here, once for every page.
 	loader: async ({ context }) => {
 		await Promise.all([
-			context.load(api.queries.listUsers()),
-			context.load(api.queries.listTags()),
-			context.load(api.queries.listTagGroups()),
-			context.load(api.queries.getTaskCounts()),
+			context.load(api.user.listUsers()),
+			context.load(api.tag.listTags()),
+			context.load(api.tag.listTagGroups()),
+			context.load(api.task.countOpenTasks()),
 		]);
 	},
 	pendingComponent: () => (
@@ -37,7 +39,7 @@ export const Route = createFileRoute("/_auth")({
 });
 
 function AuthLayout() {
-	const currentUser = api.cache.useOptionalCurrentUser();
+	const currentUser = api.auth.useOptionalCurrentUser();
 	const offline = useOffline();
 	const navigate = useNavigate();
 	const router = useRouter();
@@ -46,9 +48,9 @@ function AuthLayout() {
 	// shows an admin flag change. Offline it fails and the cached user stays. A user restored from the
 	// persisted copy is older than this page load; one beforeLoad just fetched is not, and is not fetched again.
 	useEffect(() => {
-		const state = queryClient.getQueryState(["currentUser"]);
+		const state = queryClient.getQueryState(CURRENT_USER_KEY);
 		if (state !== undefined && state.dataUpdatedAt < performance.timeOrigin) {
-			queryClient.refetchQueries({ queryKey: ["currentUser"] });
+			queryClient.refetchQueries({ queryKey: CURRENT_USER_KEY });
 		}
 	}, []);
 	// Null after a logout or a restore, or once any request found the session ended: the user's data goes, the persisted
@@ -64,10 +66,10 @@ function AuthLayout() {
 	// app comes to the foreground, and every task write and read invalidates it, so the badge follows the menu.
 	// `setAppBadge` is typed as always present, but Firefox lacks it, and Android Chrome accepts the call and ignores it:
 	// there the launcher counts the notifications in the tray instead.
-	const unread = useQuery({ ...api.queries.countUnreadTasks(), enabled: currentUser !== null }).data?.tasks;
+	const unread = useQuery({ ...api.notification.countUnreadTasks(), enabled: currentUser !== null }).data?.tasks;
 	// Observed on every page, so a task write refetches the counts at once: the task list decides on the cached copy
 	// whether to show Mine, and an inactive query would keep a stale zero that hides the user's tasks.
-	useQuery({ ...api.queries.getTaskCounts(), enabled: currentUser !== null });
+	useQuery({ ...api.task.countOpenTasks(), enabled: currentUser !== null });
 	useEffect(() => {
 		if (unread !== undefined) navigator.setAppBadge?.(unread);
 	}, [unread]);
@@ -79,12 +81,12 @@ function AuthLayout() {
 		[],
 	);
 	// Asked here, not in the loader: every page opens without waiting for voxo.
-	const canDictate = (useQuery({ ...api.queries.listSpeechModels(), enabled: currentUser !== null }).data ?? []).length > 0;
+	const canDictate = (useQuery({ ...api.dictation.listSpeechModels(), enabled: currentUser !== null }).data ?? []).length > 0;
 	const pathname = useLocation({ select: (location) => location.pathname });
 	// A login makes a new session with no subscription, so the browser's, when it has one, is sent again on every load,
 	// remade first when the server's key changed.
-	const pushConfig = useQuery({ ...api.queries.getPushConfig(), enabled: currentUser !== null && canPush() }).data;
-	const { mutate: sendPushSubscription } = api.mutations.useSetPushSubscription();
+	const pushConfig = useQuery({ ...api.push.getPushConfig(), enabled: currentUser !== null && canPush() }).data;
+	const { mutate: sendPushSubscription } = api.push.useSetPushSubscription();
 	useEffect(() => {
 		if (pushConfig === undefined) return;
 		syncPushSubscription(pushConfig.vapidPublicKey).then(

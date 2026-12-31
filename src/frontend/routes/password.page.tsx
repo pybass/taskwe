@@ -4,15 +4,15 @@ import { notifications } from "@mantine/notifications";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { PasswordChange } from "#shared/models/auth.ts";
 import { api } from "@/api/index.ts";
-import { ErrorMessage } from "@/components/ErrorMessage.tsx";
-import { PageHeader } from "@/components/PageHeader.tsx";
-import { zodResolver } from "@/utils/form.ts";
+import { ErrorMessage } from "@/components/ui/ErrorMessage.tsx";
+import { PageHeader } from "@/components/ui/PageHeader.tsx";
+import { zodResolver } from "@/lib/form.ts";
 
 export const Route = createFileRoute("/_auth/password")({ component: ChangePasswordPage });
 
 function ChangePasswordPage() {
 	const navigate = useNavigate();
-	const changeMutation = api.mutations.useChangePassword();
+	const changeMutation = api.auth.useChangePassword();
 	const form = useForm({
 		mode: "uncontrolled",
 		initialValues: { currentPassword: "", newPassword: "" },

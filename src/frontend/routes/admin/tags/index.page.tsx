@@ -1,6 +1,6 @@
 import { Text } from "@mantine/core";
 import { createFileRoute } from "@tanstack/react-router";
-import { PageHeader } from "@/components/PageHeader.tsx";
+import { PageHeader } from "@/components/ui/PageHeader.tsx";
 import { NewTagGroupButton } from "./-local/NewTagGroupButton.tsx";
 import { TagGroupList } from "./-local/TagGroupList.tsx";
 

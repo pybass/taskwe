@@ -25,8 +25,8 @@ type Props = {
  */
 export function TagChecklist({ names, value, onChange, onePerTask = false }: Props) {
 	const [query, setQuery] = useState("");
-	const tags = api.cache.useTags();
-	const groups = api.cache.useTagGroups();
+	const tags = api.tag.useTags();
+	const groups = api.tag.useTagGroups();
 	const text = query.trim().toLowerCase();
 	const found = names.filter((name) => name.toLowerCase().includes(text));
 	const groupOf = (name: string) => groups.find((group) => group.name === tags.find((tag) => tag.name === name)?.groupName);

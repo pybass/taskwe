@@ -69,7 +69,7 @@ export function TaskActivity({
 	showChanges,
 	onShowChanges,
 }: Props) {
-	const events = useSuspenseQuery(api.queries.listTaskEvents(task.id)).data;
+	const events = useSuspenseQuery(api.event.listTaskEvents(task.id)).data;
 	const comments = events.filter(isComment);
 	const changes = events.length - comments.length;
 	const shown = showChanges ? [...events] : comments;

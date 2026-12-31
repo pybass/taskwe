@@ -8,7 +8,7 @@ import "./tag-marks.css";
 
 /** Tag names in the order every page shows them: the ones the tag list has, in its order, then the bare names sorted. */
 export function useOrderedTags(names: string[]): string[] {
-	const known = api.cache
+	const known = api.tag
 		.useTags()
 		.filter((tag) => names.includes(tag.name))
 		.map((tag) => tag.name);
@@ -33,8 +33,8 @@ export function GroupIcon({ group, stroke, color }: { group: TagGroup | undefine
  * icon out, for a list that shows it once beside the group's name; a light color then shows nowhere.
  */
 export function TagMark({ name, icon = true }: { name: string; icon?: boolean }) {
-	const tag = api.cache.useTags().find((entry) => entry.name === name);
-	const group = api.cache.useTagGroups().find((entry) => entry.name === tag?.groupName);
+	const tag = api.tag.useTags().find((entry) => entry.name === name);
+	const group = api.tag.useTagGroups().find((entry) => entry.name === tag?.groupName);
 	// Its luminance threshold, the one a Badge's `autoContrast` uses, tells a tag color too light to be text.
 	const theme = useMantineTheme();
 	if (tag === undefined)
@@ -68,7 +68,7 @@ export function TagMark({ name, icon = true }: { name: string; icon?: boolean })
  * it now, as in an event from before a rename or a delete.
  */
 export function TagGroupMark({ name }: { name: string }) {
-	const group = api.cache.useTagGroups().find((entry) => entry.name === name);
+	const group = api.tag.useTagGroups().find((entry) => entry.name === name);
 	if (group === undefined) return name;
 	return (
 		<span className="tag-mark">

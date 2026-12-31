@@ -2,7 +2,6 @@
 // Mantine's last.
 import "@mantine/core/styles.layer.css";
 import "@mantine/notifications/styles.layer.css";
-import "./app.css";
 import { Center, createTheme, Loader, MantineProvider, rem } from "@mantine/core";
 import { ModalsProvider } from "@mantine/modals";
 import { Notifications } from "@mantine/notifications";
@@ -11,37 +10,15 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { z } from "zod";
-import { cacheRestored, invalidateTaskQueries, load, queryClient } from "./api/index.ts";
-import { RouteError } from "./components/RouteError.tsx";
+import { api } from "./api/index.ts";
+import { RouteError } from "./components/ui/RouteError.tsx";
+import { cacheRestored, load, queryClient } from "./lib/queryClient.ts";
+import { parseSearch, stringifySearch } from "./lib/search.ts";
+import { markUserMove, reloadOnMove } from "./lib/update.ts";
 import { routeTree } from "./routeTree.gen.ts";
-import { markUserMove, reloadOnMove } from "./utils/update.ts";
 
 /** What sw.js posts to a page: the task a push was about, and `open` when the user tapped its notification. */
 const WorkerMessage = z.object({ taskId: z.int(), open: z.boolean().default(false) });
-
-/**
- * The search params as plain query parameters, `?tag=family&tag=car`, so a view is a link a person can read and type.
- * Every value comes out a string, and a key given twice or more an array: each route's schema coerces and wraps.
- */
-function parseSearch(text: string): Record<string, unknown> {
-	const params = new URLSearchParams(text);
-	const search: Record<string, unknown> = {};
-	for (const key of params.keys()) {
-		const values = params.getAll(key);
-		search[key] = values.length === 1 ? values[0] : values;
-	}
-	return search;
-}
-
-/** The inverse of `parseSearch`: an array as its key repeated, any other value as its text; `undefined` is left out. */
-function stringifySearch(search: Record<string, unknown>): string {
-	const params = new URLSearchParams();
-	for (const [key, value] of Object.entries(search)) {
-		for (const item of Array.isArray(value) ? value : [value]) if (item !== undefined) params.append(key, String(item));
-	}
-	const text = params.toString();
-	return text === "" ? "" : `?${text}`;
-}
 
 const router = createRouter({
 	routeTree,
@@ -68,7 +45,8 @@ declare module "@tanstack/react-router" {
 	}
 }
 
-reloadOnMove(router);
+// The microphone: a page just loaded has had no tap yet, and a browser tab gives it no sound without one.
+reloadOnMove(router, (to) => new URLSearchParams(to.searchStr).has("dictate"));
 
 // Golos Text: one family for everything, chosen for its Cyrillic, since most tasks are written in Russian. The sizes
 // are Mantine's defaults plus 2px on every step, for reading comfort; headings move with them so h4 stays above body
@@ -105,7 +83,7 @@ if ("serviceWorker" in navigator) {
 	// A message from the worker means a push arrived: someone wrote a task. A tapped notification also says which
 	// task to open.
 	navigator.serviceWorker.onmessage = ({ data }) => {
-		invalidateTaskQueries();
+		api.task.invalidateTaskQueries();
 		const message = WorkerMessage.safeParse(data);
 		if (message.success && message.data.open) {
 			markUserMove();
@@ -116,6 +94,8 @@ if ("serviceWorker" in navigator) {
 
 const root = document.getElementById("root");
 if (root === null) throw new Error("#root element not found");
+// The key an earlier build kept the copy of the query cache under: nothing reads or clears it now.
+localStorage.removeItem("taskwe-cache");
 // The loaders run on the first render, and must find what the last open left in the cache.
 await cacheRestored;
 createRoot(root).render(

@@ -8,7 +8,7 @@ import { TagModal } from "./TagModal.tsx";
 
 /** A pencil that opens the tag modal on the tag and saves its changes. */
 export function EditTagButton({ tag }: { tag: Tag }) {
-	const updateMutation = api.mutations.useUpdateTag(tag.name);
+	const updateMutation = api.tag.useUpdateTag(tag.name);
 	const [opened, { open, close }] = useDisclosure(false, { onClose: updateMutation.reset });
 	return (
 		<>

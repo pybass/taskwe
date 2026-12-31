@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { defaultTaskOrder, type TaskListQuery, type TaskSort } from "#shared/models/task.ts";
 import { api } from "@/api/index.ts";
-import { TagMark, useOrderedTags } from "@/components/TagMarks.tsx";
+import { TagMark, useOrderedTags } from "@/components/tag/TagMarks.tsx";
 import "./task-filters.css";
 
 // The sort control's entries: a sort and an order as one choice, the default order of each sort first.
@@ -25,7 +25,7 @@ function currentSort(query: TaskListQuery) {
 
 /** The text a filter shows for a username: "me" for the caller. */
 function useUserLabel(): (username: string) => string {
-	const currentUser = api.cache.useCurrentUser();
+	const currentUser = api.auth.useCurrentUser();
 	return (username) => (username === currentUser.username ? "me" : username);
 }
 
@@ -86,9 +86,9 @@ export function TaskFilterButton({
 	mine: boolean;
 	onChange: (patch: Partial<TaskListQuery>) => void;
 }) {
-	const users = api.cache.useUsers();
-	const currentUser = api.cache.useCurrentUser();
-	const tags = api.cache.useTags();
+	const users = api.user.useUsers();
+	const currentUser = api.auth.useCurrentUser();
+	const tags = api.tag.useTags();
 	const userLabel = useUserLabel();
 	// The caller first, as "me", then the others.
 	const people = [currentUser.username, ...users.map((user) => user.username).filter((name) => name !== currentUser.username)];

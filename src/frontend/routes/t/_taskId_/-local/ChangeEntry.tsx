@@ -1,8 +1,8 @@
 import { Text } from "@mantine/core";
 import type { TaskEvent } from "#shared/models/event.ts";
 import type { Task } from "#shared/models/task.ts";
-import { ChangeSentence } from "@/components/ChangeSentence.tsx";
-import { Username } from "@/components/Username.tsx";
+import { ChangeSentence } from "@/components/event/ChangeSentence.tsx";
+import { Username } from "@/components/user/Username.tsx";
 import { formatShortDate } from "@/utils/format.ts";
 import { DoneRemoval, type DoneRemovals, isRemovalPending } from "./DoneRemoval.tsx";
 import { bodyVersions, commentVersions, TextHistoryLink } from "./TextHistory.tsx";

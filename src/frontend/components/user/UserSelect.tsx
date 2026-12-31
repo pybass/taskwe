@@ -1,6 +1,6 @@
 import { Select, type SelectProps } from "@mantine/core";
 import type { User } from "#shared/models/user.ts";
-import { Username } from "@/components/Username.tsx";
+import { Username } from "./Username.tsx";
 
 /**
  * A picker of one of `users`, in the order given; the value is the username. Each option is the `Username` mark; the

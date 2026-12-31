@@ -6,7 +6,7 @@ import { TagGroupModal } from "./TagGroupModal.tsx";
 
 /** The "New group" button: opens the group modal and creates the group. */
 export function NewTagGroupButton() {
-	const createMutation = api.mutations.useCreateTagGroup();
+	const createMutation = api.tag.useCreateTagGroup();
 	const [opened, { open, close }] = useDisclosure(false, { onClose: createMutation.reset });
 	return (
 		<>

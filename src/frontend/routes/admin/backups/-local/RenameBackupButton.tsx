@@ -5,12 +5,12 @@ import { notifications } from "@mantine/notifications";
 import { IconPencil } from "@tabler/icons-react";
 import { type Backup, BackupRename } from "#shared/models/backup.ts";
 import { api } from "@/api/index.ts";
-import { ErrorMessage } from "@/components/ErrorMessage.tsx";
-import { zodResolver } from "@/utils/form.ts";
+import { ErrorMessage } from "@/components/ui/ErrorMessage.tsx";
+import { zodResolver } from "@/lib/form.ts";
 
 /** Mounted only while the modal is open, so every opening starts fresh. */
 function RenameBackupForm({ backup, onClose }: { backup: Backup; onClose: () => void }) {
-	const renameMutation = api.mutations.useRenameBackup(backup.name);
+	const renameMutation = api.backup.useRenameBackup(backup.name);
 	const form = useForm({ mode: "uncontrolled", initialValues: { name: backup.name }, validate: zodResolver(BackupRename) });
 	return (
 		<form

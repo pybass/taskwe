@@ -9,15 +9,15 @@ import { PushSwitch } from "./-local/PushSwitch.tsx";
 
 export const Route = createFileRoute("/_auth/_home/notifications")({
 	loader: async ({ context }) => {
-		await Promise.all([context.load(api.queries.listUnreadNotifications()), context.load(api.queries.getPushConfig())]);
+		await Promise.all([context.load(api.notification.listUnreadNotifications()), context.load(api.push.getPushConfig())]);
 	},
 	component: NotificationsPage,
 });
 
 /** What others chose to tell the user, unread, in the activity list's shape, under a toolbar of the push switch and "Mark all read". */
 function NotificationsPage() {
-	const entries = useSuspenseQuery(api.queries.listUnreadNotifications()).data;
-	const markAllMutation = api.mutations.useMarkAllNotificationsRead();
+	const entries = useSuspenseQuery(api.notification.listUnreadNotifications()).data;
+	const markAllMutation = api.notification.useMarkAllNotificationsRead();
 	return (
 		<>
 			<HomeTitle mb="md">Notifications</HomeTitle>

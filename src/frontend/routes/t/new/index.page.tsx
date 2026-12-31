@@ -6,9 +6,9 @@ import { z } from "zod";
 import type { Draft } from "#shared/models/draft.ts";
 import { TaskListQuery } from "#shared/models/task.ts";
 import { api } from "@/api/index.ts";
-import { DeleteButton } from "@/components/DeleteButton.tsx";
-import { ErrorMessage } from "@/components/ErrorMessage.tsx";
-import { PageHeader } from "@/components/PageHeader.tsx";
+import { DeleteButton } from "@/components/ui/DeleteButton.tsx";
+import { ErrorMessage } from "@/components/ui/ErrorMessage.tsx";
+import { PageHeader } from "@/components/ui/PageHeader.tsx";
 import { NewTaskForm } from "./-local/NewTaskForm.tsx";
 
 export const Route = createFileRoute("/_auth/t/new")({
@@ -29,8 +29,8 @@ export const Route = createFileRoute("/_auth/t/new")({
 		handler: async ({ context, deps }) => {
 			if (deps.draft === undefined) return;
 			await Promise.all([
-				context.queryClient.fetchQuery(api.queries.getDraft(deps.draft)),
-				context.queryClient.fetchQuery(api.queries.listTags()),
+				context.queryClient.fetchQuery(api.draft.getDraft(deps.draft)),
+				context.queryClient.fetchQuery(api.tag.listTags()),
 			]);
 		},
 	},
@@ -54,12 +54,12 @@ function NewTaskPage() {
  * and deletes the draft, and Delete draft deletes it.
  */
 function DraftTask({ draftNumber }: { draftNumber: number }) {
-	const fetched = useSuspenseQuery(api.queries.getDraft(draftNumber)).data;
+	const fetched = useSuspenseQuery(api.draft.getDraft(draftNumber)).data;
 	// The draft as the form took it. A refetch must not move its times on under a form that still shows the old fields:
 	// the server compares them to refuse a write over a draft written since, or over another one that got the number.
 	const [draft] = useState(fetched);
 	const navigate = useNavigate();
-	const deleteMutation = api.mutations.useDeleteDraft();
+	const deleteMutation = api.draft.useDeleteDraft();
 	return (
 		<>
 			<PageHeader
@@ -86,8 +86,8 @@ function DraftTask({ draftNumber }: { draftNumber: number }) {
  */
 function CreateTaskForm({ initialTags = [], draft }: { initialTags?: string[]; draft?: Draft }) {
 	const navigate = useNavigate();
-	const createMutation = api.mutations.useCreateTask();
-	const saveMutation = api.mutations.useSaveDraft();
+	const createMutation = api.task.useCreateTask();
+	const saveMutation = api.draft.useSaveDraft();
 	return (
 		<NewTaskForm
 			initialTags={initialTags}

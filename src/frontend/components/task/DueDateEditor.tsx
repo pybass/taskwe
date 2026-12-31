@@ -1,8 +1,8 @@
 import { Anchor, CloseButton, Group, type MantineSize, NumberInput, Stack, Text } from "@mantine/core";
 import { useState } from "react";
 import { RepeatDays } from "#shared/models/task.ts";
+import { DayInput } from "@/components/ui/DayInput.tsx";
 import { addDays, today } from "@/utils/format.ts";
-import { DayInput } from "./DayInput.tsx";
 
 /**
  * A due date being edited: the day, `invalidDay` when the field holds text that is not a day, so the null must not be

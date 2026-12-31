@@ -8,7 +8,7 @@ import { TagGroupModal } from "./TagGroupModal.tsx";
 
 /** A pencil that opens the group modal on the group and saves its changes. */
 export function EditTagGroupButton({ group }: { group: TagGroup }) {
-	const updateMutation = api.mutations.useUpdateTagGroup(group.name);
+	const updateMutation = api.tag.useUpdateTagGroup(group.name);
 	const [opened, { open, close }] = useDisclosure(false, { onClose: updateMutation.reset });
 	return (
 		<>

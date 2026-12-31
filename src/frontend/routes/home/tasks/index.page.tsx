@@ -1,11 +1,11 @@
-import { CloseButton, Group, Pagination, Text } from "@mantine/core";
+import { CloseButton, Group, Pagination, Stack, Text } from "@mantine/core";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
 import { z } from "zod";
 import { TASK_PAGE_SIZE, type Task, TaskListQuery } from "#shared/models/task.ts";
 import { api } from "@/api/index.ts";
-import { TagMark } from "@/components/TagMarks.tsx";
-import { TaskRow } from "@/components/TaskRow.tsx";
+import { TagMark } from "@/components/tag/TagMarks.tsx";
+import { TaskRow } from "@/components/task/TaskRow.tsx";
 import { addDays, today } from "@/utils/format.ts";
 import { HomeTitle } from "../-shared/HomeTitle.tsx";
 import { TaskFilterButton, TaskFilterPlaques, TaskTabs } from "./-local/TaskFilters.tsx";
@@ -27,8 +27,8 @@ export const Route = createFileRoute("/_auth/_home/")({
 	search: { middlewares: [stripSearchParams({ tab: "mine", page: 1, tag: [], sort: "updated" })] },
 	loaderDeps: ({ search }) => search,
 	loader: async ({ context, deps }) => {
-		const mine = myTasks(await context.load(api.queries.listMyTasks()), deps, today());
-		await context.load(api.queries.listTasks(apiQuery(deps, shownTab(deps.tab, mine.length))));
+		const mine = myTasks(await context.load(api.task.listMyTasks()), deps, today());
+		await context.load(api.task.listTasks(apiQuery(deps, shownTab(deps.tab, mine.length))));
 	},
 	component: TasksPage,
 });
@@ -81,10 +81,10 @@ function TasksPage() {
 	const navigate = Route.useNavigate();
 	const setSearch = (patch: Partial<TaskListQuery>) => navigate({ to: "/", search: (prev) => ({ ...prev, page: 1, ...patch }) });
 	const day = today();
-	const mine = myTasks(useSuspenseQuery(api.queries.listMyTasks()).data, search, day);
+	const mine = myTasks(useSuspenseQuery(api.task.listMyTasks()).data, search, day);
 	const tab = shownTab(search.tab, mine.length);
 	const query = apiQuery(search, tab);
-	const taskPage = useSuspenseQuery(api.queries.listTasks(query)).data;
+	const taskPage = useSuspenseQuery(api.task.listTasks(query)).data;
 	const titleTag = search.tag[0];
 	const tasks = tab === "mine" ? mine : taskPage.tasks;
 	const filtered = query.tag.length > 0 || query.author !== undefined || query.assignee !== undefined;
@@ -116,11 +116,11 @@ function TasksPage() {
 					{filtered ? "Nothing matches the filter." : tab === "closed" ? "Nothing closed yet." : "Nothing open."}
 				</Text>
 			) : (
-				<div className="task-list">
+				<Stack gap={0}>
 					{tasks.map((task) => (
 						<TaskRow key={task.id} task={task} day={day} lateRow={tab === "mine"} />
 					))}
-				</div>
+				</Stack>
 			)}
 			{/* The pager stays past the first page even when the total shrank under it, so an empty page has a way back. */}
 			{tab !== "mine" && (search.page > 1 || taskPage[tab] > TASK_PAGE_SIZE) && (

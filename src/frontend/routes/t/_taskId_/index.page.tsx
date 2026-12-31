@@ -5,8 +5,9 @@ import { createFileRoute, notFound, rootRouteId, stripSearchParams, useNavigate 
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { hasTaskRole } from "#shared/models/task.ts";
-import { ApiError, api } from "@/api/index.ts";
-import { Markdown } from "@/components/Markdown.tsx";
+import { api } from "@/api/index.ts";
+import { Markdown } from "@/components/task/Markdown.tsx";
+import { ApiError } from "@/lib/httpClient.ts";
 import { useActivityOrder } from "./-local/ActivityMenu.tsx";
 import { ComposerFold } from "./-local/ComposerFold.tsx";
 import { pendingRemovals } from "./-local/DoneRemoval.tsx";
@@ -31,7 +32,7 @@ export const Route = createFileRoute("/_auth/_home/t/$taskId")({
 		stringify: ({ taskId }) => ({ taskId: String(taskId) }),
 	},
 	loader: ({ context, params }) =>
-		Promise.all([context.load(api.queries.getTask(params.taskId)), context.load(api.queries.listTaskEvents(params.taskId))]),
+		Promise.all([context.load(api.task.getTask(params.taskId)), context.load(api.event.listTaskEvents(params.taskId))]),
 	// A link from one task to another stays in this route, so the page with its form must get a new instance.
 	remountDeps: ({ params }) => params,
 	component: TaskPage,
@@ -41,15 +42,15 @@ function TaskPage() {
 	const { taskId } = Route.useParams();
 	const { changes } = Route.useSearch();
 	const navigate = useNavigate();
-	const taskQuery = useSuspenseQuery(api.queries.getTask(taskId));
+	const taskQuery = useSuspenseQuery(api.task.getTask(taskId));
 	// The loader shows a cached copy and the refetch behind it may find the user taken off the task: the page then
 	// stops showing the copy, which the failed refetch keeps. Offline the refetch fails otherwise, and the copy stays.
 	if (taskQuery.error instanceof ApiError && (taskQuery.error.code === "forbidden" || taskQuery.error.code === "not_found")) {
 		throw notFound({ routeId: rootRouteId });
 	}
 	const task = taskQuery.data;
-	const currentUser = api.cache.useCurrentUser();
-	const events = useSuspenseQuery(api.queries.listTaskEvents(task.id)).data;
+	const currentUser = api.auth.useCurrentUser();
+	const events = useSuspenseQuery(api.event.listTaskEvents(task.id)).data;
 	const [order, setOrder] = useActivityOrder();
 	// The drafts of the update form that start on the page: the checklist's unsent ticks, the dones marked for removal,
 	// and the comment a pencil loaded into the box. The page shows them and the form sends them.
@@ -57,12 +58,12 @@ function TaskPage() {
 	const [removedDones, setRemovedDones] = useState<number[]>([]);
 	const [commentEdit, setCommentEdit] = useState<CommentEdit | null>(null);
 	// A sent update clears the form and these drafts, so what is typed or clicked while it is on its way would be lost.
-	const updating = api.mutations.useIsUpdatingTask(task.id);
+	const updating = api.task.useIsUpdatingTask(task.id);
 	// Whether the form's box holds text the user would lose: a pencil asks before it replaces it.
 	const boxDirty = useRef(false);
 	// Showing the events reads them: the user's notifications on the task go, up to the newest event shown. Keyed on
 	// that id, so an event arriving while the page is open is marked too.
-	const markReadMutation = api.mutations.useMarkTaskRead(task.id);
+	const markReadMutation = api.task.useMarkTaskRead(task.id);
 	const newestEventId = events.at(-1)?.id;
 	useEffect(() => {
 		if (newestEventId !== undefined) markReadMutation.mutate({ upToEventId: newestEventId });

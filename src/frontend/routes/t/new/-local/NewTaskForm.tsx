@@ -17,15 +17,15 @@ import { type Ref, useState } from "react";
 import type { DraftFields } from "#shared/models/draft.ts";
 import { canBeAssignee, NewTask, RepeatDays, type TaskMember } from "#shared/models/task.ts";
 import { api } from "@/api/index.ts";
-import { type ChecklistDraftItem, ChecklistEditor, checklistDraft, checklistTexts } from "@/components/ChecklistEditor.tsx";
-import { DueDateFields, type DueDateValue } from "@/components/DueDateEditor.tsx";
-import { ErrorMessage } from "@/components/ErrorMessage.tsx";
-import { NotifyUsersPicker } from "@/components/NotifyUsersPicker.tsx";
-import { TagChecklist } from "@/components/TagChecklist.tsx";
-import { TagMarks } from "@/components/TagMarks.tsx";
-import { TaskMembersEditor } from "@/components/TaskMembersEditor.tsx";
-import { Username } from "@/components/Username.tsx";
-import { zodResolver } from "@/utils/form.ts";
+import { NotifyUsersPicker } from "@/components/notification/NotifyUsersPicker.tsx";
+import { TagChecklist } from "@/components/tag/TagChecklist.tsx";
+import { TagMarks } from "@/components/tag/TagMarks.tsx";
+import { type ChecklistDraftItem, ChecklistEditor, checklistDraft, checklistTexts } from "@/components/task/ChecklistEditor.tsx";
+import { DueDateFields, type DueDateValue } from "@/components/task/DueDateEditor.tsx";
+import { TaskMembersEditor } from "@/components/task/TaskMembersEditor.tsx";
+import { ErrorMessage } from "@/components/ui/ErrorMessage.tsx";
+import { Username } from "@/components/user/Username.tsx";
+import { zodResolver } from "@/lib/form.ts";
 import { formatDueDay, formatRepeat } from "@/utils/format.ts";
 import "./new-task-form.css";
 
@@ -73,9 +73,9 @@ function dueLabel(day: string | null, repeatDays: number | null): string {
  * no longer has is dropped.
  */
 export function NewTaskForm({ initialTags, draft, pending, savingDraft, error, onSubmit, onSaveDraft }: Props) {
-	const users = api.cache.useUsers();
-	const currentUser = api.cache.useCurrentUser();
-	const tagList = api.cache.useTags();
+	const users = api.user.useUsers();
+	const currentUser = api.auth.useCurrentUser();
+	const tagList = api.tag.useTags();
 	const form = useForm({
 		mode: "uncontrolled",
 		initialValues: { title: draft?.title ?? "", body: draft?.body ?? "" },

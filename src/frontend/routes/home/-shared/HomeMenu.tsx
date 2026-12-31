@@ -3,8 +3,8 @@ import { IconActivity, IconBell, IconList, IconMessageCircle, IconNotes } from "
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useLocation, useSearch } from "@tanstack/react-router";
 import { api } from "@/api/index.ts";
-import { AppVersion } from "@/components/AppVersion.tsx";
-import { TagMark } from "@/components/TagMarks.tsx";
+import { TagMark } from "@/components/tag/TagMarks.tsx";
+import { AppVersion } from "@/components/ui/AppVersion.tsx";
 import "./home-menu.css";
 
 /**
@@ -21,10 +21,10 @@ import "./home-menu.css";
  * thumb. `onNavigate` runs on the click of any item, so the sheet closes.
  */
 export function HomeMenu({ sheet = false, onNavigate }: { sheet?: boolean; onNavigate?: () => void }) {
-	const counts = useSuspenseQuery(api.queries.getTaskCounts()).data;
-	const unread = useSuspenseQuery(api.queries.countUnreadTasks()).data.tasks;
-	const drafts = useSuspenseQuery(api.queries.listDrafts()).data.length;
-	const tags = api.cache.useTags();
+	const counts = useSuspenseQuery(api.task.countOpenTasks()).data;
+	const unread = useSuspenseQuery(api.notification.countUnreadTasks()).data.tasks;
+	const drafts = useSuspenseQuery(api.draft.listDrafts()).data.length;
+	const tags = api.tag.useTags();
 	const pathname = useLocation({ select: (location) => location.pathname });
 	// Undefined off the task list.
 	const taskList = useSearch({

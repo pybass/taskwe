@@ -17,8 +17,8 @@ import { IconGripVertical, IconTag } from "@tabler/icons-react";
 import { type ReactNode, type Ref, useState } from "react";
 import type { Tag, TagGroup } from "#shared/models/tag.ts";
 import { api } from "@/api/index.ts";
-import { DeleteButton } from "@/components/DeleteButton.tsx";
-import { TagGroupMark, TagMark } from "@/components/TagMarks.tsx";
+import { TagGroupMark, TagMark } from "@/components/tag/TagMarks.tsx";
+import { DeleteButton } from "@/components/ui/DeleteButton.tsx";
 import { EditTagButton } from "./EditTagButton.tsx";
 import { EditTagGroupButton } from "./EditTagGroupButton.tsx";
 import { NewTagButton } from "./NewTagButton.tsx";
@@ -73,7 +73,7 @@ function TagRow({ tag, locked }: { tag: Tag; locked: boolean }) {
 		id: tagId(tag.name),
 		disabled: locked,
 	});
-	const deleteMutation = api.mutations.useDeleteTag();
+	const deleteMutation = api.tag.useDeleteTag();
 	return (
 		<div
 			ref={setNodeRef}
@@ -103,7 +103,7 @@ function TagRow({ tag, locked }: { tag: Tag; locked: boolean }) {
 
 /** The tags of one section in their order, or a line that says where a dragged tag may go. */
 function TagRows({ names, empty, locked }: { names: string[]; empty: string; locked: boolean }) {
-	const tags = api.cache.useTags();
+	const tags = api.tag.useTags();
 	return (
 		<SortableContext items={names.map(tagId)} strategy={verticalListSortingStrategy}>
 			{names.length === 0 ? (
@@ -157,7 +157,7 @@ function GroupSection({ group, names, locked }: { group: TagGroup; names: string
 		id: groupId(group.name),
 		disabled: locked,
 	});
-	const deleteMutation = api.mutations.useDeleteTagGroup();
+	const deleteMutation = api.tag.useDeleteTagGroup();
 	return (
 		<div
 			ref={setNodeRef}
@@ -219,10 +219,10 @@ function NoGroupSection({ names, locked }: { names: string[]; locked: boolean })
  * No drag starts during a save: it would start from the order before that save.
  */
 export function TagGroupList() {
-	const groups = api.cache.useTagGroups();
-	const tags = api.cache.useTags();
-	const orderTags = api.mutations.useOrderTags();
-	const orderGroups = api.mutations.useOrderTagGroups();
+	const groups = api.tag.useTagGroups();
+	const tags = api.tag.useTags();
+	const orderTags = api.tag.useOrderTags();
+	const orderGroups = api.tag.useOrderTagGroups();
 	const sensors = useSensors(useSensor(PointerSensor));
 	const [dragged, setDragged] = useState<Layout | null>(null);
 	const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);

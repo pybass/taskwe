@@ -7,7 +7,7 @@ import { TagModal } from "./TagModal.tsx";
 
 /** The "Add tag" button of a section: opens the tag modal on `groupName`, null for no group, and creates the tag. */
 export function NewTagButton({ groupName }: { groupName: string | null }) {
-	const createMutation = api.mutations.useCreateTag();
+	const createMutation = api.tag.useCreateTag();
 	const [opened, { open, close }] = useDisclosure(false, { onClose: createMutation.reset });
 	return (
 		<>

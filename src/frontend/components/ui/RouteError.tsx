@@ -1,7 +1,8 @@
 import { Alert } from "@mantine/core";
 import { type ErrorComponentProps, Navigate, useLocation } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ApiError, forgetSession } from "../api/index.ts";
+import { ApiError } from "@/lib/httpClient.ts";
+import { forgetSession } from "@/lib/queryClient.ts";
 import { NotFoundPage } from "./NotFoundPage.tsx";
 
 /**

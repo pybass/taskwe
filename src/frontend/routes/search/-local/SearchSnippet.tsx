@@ -2,7 +2,7 @@ import { Mark, Text } from "@mantine/core";
 import { IconMessage } from "@tabler/icons-react";
 import { Fragment } from "react";
 import type { SearchFound } from "#shared/models/search.ts";
-import { Username } from "@/components/Username.tsx";
+import { Username } from "@/components/user/Username.tsx";
 
 /** The excerpt under a result, at most two lines, the matching words marked; a comment's starts with its author. */
 export function SearchSnippet({ found }: { found: Exclude<SearchFound, { in: "title" }> }) {

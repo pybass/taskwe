@@ -6,14 +6,14 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import type { Backup, BackupInfo } from "#shared/models/backup.ts";
 import { api } from "@/api/index.ts";
-import { DeleteButton } from "@/components/DeleteButton.tsx";
-import { PageHeader } from "@/components/PageHeader.tsx";
+import { DeleteButton } from "@/components/ui/DeleteButton.tsx";
+import { PageHeader } from "@/components/ui/PageHeader.tsx";
 import { formatDateTime } from "@/utils/format.ts";
 import { RenameBackupButton } from "./-local/RenameBackupButton.tsx";
 import { UploadBackupForm } from "./-local/UploadBackupForm.tsx";
 
 export const Route = createFileRoute("/_auth/_admin/admin/backups")({
-	loader: ({ context }) => Promise.all([context.load(api.queries.listBackups()), context.load(api.queries.checkSchema())]),
+	loader: ({ context }) => Promise.all([context.load(api.backup.listBackups()), context.load(api.backup.checkSchema())]),
 	component: BackupsPage,
 });
 
@@ -27,7 +27,7 @@ function Differences({ differences }: { differences: string[] }) {
 
 /** Whether the live database matches the build's schema; the differences, when any. */
 function SchemaCheck() {
-	const differences = useSuspenseQuery(api.queries.checkSchema()).data;
+	const differences = useSuspenseQuery(api.backup.checkSchema()).data;
 	if (differences.length === 0) {
 		return (
 			<Alert color="green" icon={<IconCheck size={18} />} py="xs">
@@ -99,10 +99,10 @@ function InfoCells({ info }: { info: Backup["info"] }) {
 
 /** The backup files: each to rename, download, restore, or delete, a button to make one, and a form to upload one. */
 function BackupsPage() {
-	const backups = useSuspenseQuery(api.queries.listBackups()).data;
-	const createMutation = api.mutations.useCreateBackup();
-	const restoreMutation = api.mutations.useRestoreBackup();
-	const deleteMutation = api.mutations.useDeleteBackup();
+	const backups = useSuspenseQuery(api.backup.listBackups()).data;
+	const createMutation = api.backup.useCreateBackup();
+	const restoreMutation = api.backup.useRestoreBackup();
+	const deleteMutation = api.backup.useDeleteBackup();
 
 	const confirmRestore = (name: string) =>
 		modals.openConfirmModal({

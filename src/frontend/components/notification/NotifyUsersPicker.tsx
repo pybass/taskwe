@@ -22,8 +22,8 @@ type Props = {
  * the user unticks or adds, rarely.
  */
 export function NotifyUsersPicker({ members, value, onChange, disabled }: Props) {
-	const currentUser = api.cache.useCurrentUser();
-	const users = api.cache
+	const currentUser = api.auth.useCurrentUser();
+	const users = api.user
 		.useUsers()
 		.filter((user) => user.username !== currentUser.username && members.some((member) => member.username === user.username));
 	if (users.length === 0) return null;

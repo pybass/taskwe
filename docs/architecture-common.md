@@ -21,28 +21,28 @@ The examples use an imaginary feature, `note`.
 
 In every app:
 
-| Library                                        | For                                            |
-| ---------------------------------------------- | ---------------------------------------------- |
-| [Bun](https://bun.sh)                          | runtime, HTTP server, packages, bundler, tests |
-| TypeScript                                     | the code of the backend and the clients        |
-| SQLite, through `bun:sqlite`                   | the database                                   |
-| [zod](https://zod.dev/)                        | the models, and the check of data from outside |
-| React                                          | the web client                                 |
-| [TanStack Router](https://tanstack.com/router) | the pages and their addresses                  |
-| [TanStack Query](https://tanstack.com/query)   | loading data from the server, and its cache    |
-| [Mantine](https://mantine.dev/)                | the UI components, forms, and styles           |
-| [Tabler Icons](https://tabler.io/icons)        | the icons                                      |
-| [Biome](https://biomejs.dev/)                  | formatting and lint                            |
-| [just](https://just.systems)                   | the commands                                   |
+| Library                                                                          | For                                            |
+| -------------------------------------------------------------------------------- | ---------------------------------------------- |
+| [Bun](https://bun.sh)                                                            | runtime, HTTP server, packages, bundler, tests |
+| TypeScript                                                                       | the code of the backend and the clients        |
+| SQLite, through `bun:sqlite`                                                     | the database                                   |
+| [zod](https://zod.dev/)                                                          | the models, and the check of data from outside |
+| React                                                                            | the web client                                 |
+| [TanStack Router](https://tanstack.com/router)                                   | the pages and their addresses                  |
+| [TanStack Query](https://tanstack.com/query)                                     | loading data from the server, and its cache    |
+| `@tanstack/query-persist-client-core`, `@tanstack/query-async-storage-persister` | keeping the loaded data for work offline       |
+| [Mantine](https://mantine.dev/)                                                  | the UI components, forms, and styles           |
+| [Tabler Icons](https://tabler.io/icons)                                          | the icons                                      |
+| [Biome](https://biomejs.dev/)                                                    | formatting and lint                            |
+| [just](https://just.systems)                                                     | the commands                                   |
 
 Only when an app needs it:
 
-| Library                                                                          | For                                  |
-| -------------------------------------------------------------------------------- | ------------------------------------ |
-| `@dnd-kit/core`, `@dnd-kit/sortable`                                             | dragging                             |
-| `react-markdown`, `remark-gfm`, `remark-breaks`                                  | showing markdown                     |
-| `web-push`                                                                       | notifications on a phone             |
-| `@tanstack/query-persist-client-core`, `@tanstack/query-async-storage-persister` | keeping loaded data for work offline |
+| Library                                         | For                      |
+| ----------------------------------------------- | ------------------------ |
+| `@dnd-kit/core`, `@dnd-kit/sortable`            | dragging                 |
+| `react-markdown`, `remark-gfm`, `remark-breaks` | showing markdown         |
+| `web-push`                                      | notifications on a phone |
 
 There is no web framework on the backend and no ORM. The versions of the libraries are in
 `package.json`, and that of Bun is in the README.
@@ -94,10 +94,13 @@ src/
     web/               the HTTP server
       routes/          one file per feature
   frontend/
+    main.tsx           starts the web client; the theme
+    sw.js              the service worker
     routes/            the pages
     components/        what more than one page uses
-    api/               the calls to the server
-    utils/
+    api/               the queries and the mutations, one file per feature
+    lib/               what is the same in every app
+    utils/             the helpers of this app
 scripts/               development and deploy
 ```
 
@@ -118,7 +121,7 @@ web client → web/ → AccessGate → service → SQLite
 - `base.ts`: the basic types, such as an id, a time, and a day, and the values that arrive in a URL as strings.
 - `error.ts`: the error answer of the API, and the HTTP status of each code.
 - `operation.ts`: how an operation is described. Two functions use the descriptions: `serve` in
-  `src/backend/web/http.ts` and `call` in `src/frontend/api/httpClient.ts`.
+  `src/backend/web/http.ts` and `call` in `src/frontend/lib/httpClient.ts`.
 
 **Models.** Every model of the app is in `models/`, also one that only the server uses now. It is a zod schema, or a plain
 type when nothing parses it.
@@ -223,16 +226,46 @@ several pages is a `layout.tsx`.
 - `components/ui/`: what knows nothing of the data of the app, such as `PageHeader`.
 - `components/<feature>/`: what belongs to one feature, such as `components/note/NoteRow.tsx`.
 - A file has one main component and its name: `NoteRow.tsx`.
+- `ui/` imports nothing of `api/` or of a feature folder. It may import `lib/` and `utils/`.
 
-**Data.** `api/` is the only place that calls the operations of the API. It has the queries, which read, and the
-mutations, which write.
+**Lib.** `lib/` has the code that knows nothing of the features: the call of an operation, the cache of the queries, the
+work offline, the update to a new build, the search params, and the check of a form. It imports nothing of `api/`,
+`components/`, or `routes/`.
 
-- A page usually loads its data in the `loader` of its route, and reads the same query in the component.
+**Data.** `api/` is the only place that calls the operations of the API. A feature has one file there, such as
+`api/note.ts`, with its queries, which read, and its mutations, which write.
+
+- A query has the name of its operation, and a mutation is a hook: `api.note.getNote(noteId)`,
+  `api.note.useUpdateNote(noteId)`.
 - The key of a query follows the path of the API where it can: `["notes", noteId]` for `/api/notes/:noteId`. So one call
   refreshes all the queries under a path. A query that must refresh with the notes, such as a search in them, has a key
   under `notes` too.
+- A file takes the key of another feature from its query, `listNotes().queryKey`.
 - The server is the source of truth. After a write, the queries it changed are usually loaded again.
-- An `unauthorized` error means that the session has ended: the client forgets the data and opens the login page.
+
+**Loading.** A page loads its data in the `loader` of its route with `context.load`: the cached data, however old, else a
+fetch. The component reads the same query with `useSuspenseQuery`, which refreshes old data. So a page opens at once with
+what it showed last.
+
+**Session.** Every page that needs a user is under the layout `auth`.
+
+- Without a session, the layout sends the visitor to `/login?redirect=<address>`, and the login returns them there.
+  `redirect` accepts only a path of this site.
+- After a logout or an `unauthorized` error, the current user in the cache becomes null. The layout then forgets all the
+  data and opens the login page.
+- The loader of the layout loads what every page shows, such as the users.
+
+**Search params** are plain query parameters, `?tag=a&tag=b`, not the JSON of the router. Every value arrives as a string,
+or as an array for a repeated key, and the schema in `validateSearch` converts it. The defaults stay out of the address.
+
+**Forms.**
+
+- A form is `useForm` with a schema from `shared/`: `validate: zodResolver(NewNote)`.
+- An error of the server is shown in the form, with `ErrorMessage`. A button without a form shows it in a toast.
+- A form in a modal is mounted only while the modal is open, so it always starts fresh.
+
+**Imports.** A file in the same folder or below it, or in a `-shared/` above it, is imported by a relative path. Any other
+file of the frontend is imported by `@/`, and `src/shared/` by `#shared/`.
 
 **Styles.**
 
@@ -241,9 +274,37 @@ mutations, which write.
   the component: `note-row-title`. It never styles an element of another file.
 - A file that uses a class imports the CSS file that defines it.
 - A state that the CSS reads is a `data-*` attribute, not a class: `.tab[data-current]`, not `.tab-current`.
-- `app.css` is the only file with classes that belong to no component. `main.tsx` imports it once.
+- Every CSS file belongs to one component or page. There are no common classes: the look of the whole app is the theme of
+  Mantine, in `main.tsx`.
 - Colors, spacing, and sizes are the variables of Mantine, and a breakpoint is its step in `em`. A raw `px` is only for a
   thin line or a drawing.
+
+### Offline
+
+The installed app opens without a network and shows what it loaded last. `lib/queryClient.ts` keeps a copy of the query
+cache in localStorage, restored before the first render and dropped after a week or on a new build. `sw.js` keeps the
+page, its bundle files, and the fonts in the cache of the browser.
+
+- A request that cannot reach the server fails at once. The layout shows a banner until one gets through, and a page with
+  nothing cached shows the error.
+- A dead connection gives no error, only silence, so the waits have limits: the page opens from the cache after 3 seconds,
+  and a read fails after 10. A write has no limit, since the server may have done it already.
+- Nothing is queued: a write without a network fails, and the user tries again.
+- The end of a session drops every cached record, the copy in localStorage included.
+
+### Update
+
+A phone keeps the installed app open for days, so the app replaces itself after a deploy. Every answer of the API names
+the build in the `x-build` header, the hashed names of its script and stylesheet. An open page that lacks one of them
+asks `sw.js` to download the new build. Once all of it is in the cache, the page of the user's next move to another path
+reloads into it. The app does not reload:
+
+- on an answer alone, which would lose the text being typed;
+- on a move it makes itself, such as the one after a save;
+- while a write is on its way, or other work that the app gave to `holdReload`;
+- on a move to a page that a reload would break, which the app names in `main.tsx`;
+- without a network, since a new build starts without the persisted copy of the query cache;
+- without a service worker, which some in-app browsers lack: nothing there can keep the files.
 
 ## Comments in place of documents
 
@@ -265,19 +326,24 @@ name the symbol, such as `AccessGate.updateNote`, not the file.
 
 These files know nothing of the features. A new app copies them from an existing one:
 
-| File                                                | Holds                                                                    |
-| --------------------------------------------------- | ------------------------------------------------------------------------ |
-| `src/shared/base.ts`, `error.ts`, `operation.ts`    | the basic types, the error answer, how an operation is described         |
-| `src/backend/core/errors.ts`                        | `AppError`                                                               |
-| `src/backend/core/db/db.ts`                         | opens and migrates the database; one error text in it has the app's name |
-| `src/backend/core/db/json.ts`, `sql.d.ts`           | reads a JSON column; the type of an imported `.sql` file                 |
-| `src/backend/core/db/structure.ts`                  | compares the structure of two databases                                  |
-| `tests/core.test.ts`, the test of the two schemas   | checks that `schema.sql` and the migrations give the same structure      |
-| `src/backend/web/http.ts`, `build.ts`               | `serve`, the error answers, and the name of the build                    |
-| `src/frontend/api/httpClient.ts`, `call` and errors | calls an operation from the web client                                   |
+| File                                              | Holds                                                                    |
+| ------------------------------------------------- | ------------------------------------------------------------------------ |
+| `src/shared/base.ts`, `error.ts`, `operation.ts`  | the basic types, the error answer, how an operation is described         |
+| `src/backend/core/errors.ts`                      | `AppError`                                                               |
+| `src/backend/core/db/db.ts`                       | opens and migrates the database; one error text in it has the app's name |
+| `src/backend/core/db/json.ts`, `sql.d.ts`         | reads a JSON column; the type of an imported `.sql` file                 |
+| `src/backend/core/db/structure.ts`                | compares the structure of two databases                                  |
+| `tests/core.test.ts`, the test of the two schemas | checks that `schema.sql` and the migrations give the same structure      |
+| `src/backend/web/http.ts`, `build.ts`             | `serve`, the error answers, and the name of the build                    |
+| `src/frontend/lib/`, the whole folder             | the code of the web client that knows no feature                         |
+| `src/frontend/components/ui/`, what the app needs | the general components                                                   |
+| `src/frontend/sw.js`                              | the work offline, the download of a new build, and push                  |
 
-`main.ts`, `core.ts`, `accessGate.ts`, and `web/server.ts` name the features, so a new app writes its own after the same
-model.
+An app without push removes the handlers of `push` and `notificationclick` from `sw.js`. With push, it changes there what
+names its records.
+
+`main.ts`, `core.ts`, `accessGate.ts`, `web/server.ts`, and `main.tsx` name the features, so a new app writes its own
+after the same model.
 
 ## How to add a feature
 
@@ -289,5 +355,5 @@ For the feature `note`:
 4. `src/backend/core/accessGate.ts`: its methods, with the access checks.
 5. `src/shared/api/note.ts`: its operations, added to `index.ts` there.
 6. `src/backend/web/routes/note.ts`: its routes, added to `web/server.ts`.
-7. `src/frontend/api/`: its queries and mutations.
+7. `src/frontend/api/note.ts`: its queries and mutations, added to `index.ts` there.
 8. `src/frontend/routes/` and `src/frontend/components/note/`: its pages, listed in `routes.ts`, and its components.

@@ -1,7 +1,7 @@
 import { Group, Paper, Table, Text } from "@mantine/core";
 import { createFileRoute } from "@tanstack/react-router";
 import { api } from "@/api/index.ts";
-import { PageHeader } from "@/components/PageHeader.tsx";
+import { PageHeader } from "@/components/ui/PageHeader.tsx";
 import { AdminSwitch } from "./-local/AdminSwitch.tsx";
 import { NewUserButton } from "./-local/NewUserButton.tsx";
 import { SetPasswordButton } from "./-local/SetPasswordButton.tsx";
@@ -10,7 +10,7 @@ export const Route = createFileRoute("/_auth/_admin/admin/users")({ component: U
 
 /** Every user with the admin flag, each to give a new password. A username never changes. */
 function UsersPage() {
-	const users = api.cache.useUsers();
+	const users = api.user.useUsers();
 	return (
 		<>
 			<PageHeader title="Users" bottomActions={<NewUserButton />} />

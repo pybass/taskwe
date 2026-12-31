@@ -16,12 +16,13 @@ import {
 import { Link, useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import type { User } from "#shared/models/user.ts";
-import { api, queryClient, UPDATE_TASK } from "@/api/index.ts";
-import { CustomLink } from "@/components/CustomLink.tsx";
-import { LinkActionIcon } from "@/components/LinkActionIcon.tsx";
-import { LinkButton } from "@/components/LinkButton.tsx";
-import { SearchInput } from "@/components/SearchInput.tsx";
-import { Username } from "@/components/Username.tsx";
+import { api } from "@/api/index.ts";
+import { SearchInput } from "@/components/search/SearchInput.tsx";
+import { CustomLink } from "@/components/ui/CustomLink.tsx";
+import { LinkActionIcon } from "@/components/ui/LinkActionIcon.tsx";
+import { LinkButton } from "@/components/ui/LinkButton.tsx";
+import { Username } from "@/components/user/Username.tsx";
+import { queryClient } from "@/lib/queryClient.ts";
 import "./header.css";
 
 /**
@@ -77,7 +78,7 @@ function StartButtons({ canDictate }: { canDictate: boolean }) {
 					[
 						"D",
 						() => {
-							if (queryClient.isMutating({ mutationKey: UPDATE_TASK }) === 0)
+							if (queryClient.isMutating({ mutationKey: api.task.UPDATE_TASK }) === 0)
 								navigate({ to: "/chat", search: { dictate: true } });
 						},
 						{ usePhysicalKeys: true },
@@ -174,7 +175,7 @@ function Logo() {
  * on it. The bell shows even at zero: the push switch is on that page.
  */
 export function Header({ user, unread, canDictate }: { user: User; unread: number; canDictate: boolean }) {
-	const logoutMutation = api.mutations.useLogout();
+	const logoutMutation = api.auth.useLogout();
 	const pathname = useLocation({ select: (location) => location.pathname });
 	const iconSize = useHeaderIconSize();
 	return (

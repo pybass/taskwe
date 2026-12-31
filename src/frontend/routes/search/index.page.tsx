@@ -1,17 +1,17 @@
-import { Box, Flex, Pagination, Text } from "@mantine/core";
+import { Box, Flex, Pagination, Stack, Text } from "@mantine/core";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, stripSearchParams, useNavigate } from "@tanstack/react-router";
 import { SearchQuery } from "#shared/models/search.ts";
 import { TASK_PAGE_SIZE } from "#shared/models/task.ts";
 import { api } from "@/api/index.ts";
-import { SearchInput } from "@/components/SearchInput.tsx";
-import { TabCount, TabLink } from "@/components/TabLink.tsx";
-import { TagsField } from "@/components/TagsField.tsx";
-import { TaskRow } from "@/components/TaskRow.tsx";
+import { SearchInput } from "@/components/search/SearchInput.tsx";
+import { TagsField } from "@/components/tag/TagsField.tsx";
+import { TaskRow } from "@/components/task/TaskRow.tsx";
+import { TabCount, TabLink } from "@/components/ui/TabLink.tsx";
 import { today } from "@/utils/format.ts";
 import { SearchSnippet } from "./-local/SearchSnippet.tsx";
 // The tab bar is written here as `tab-*` classes.
-import "@/components/tab-link.css";
+import "@/components/ui/tab-link.css";
 
 export const Route = createFileRoute("/_auth/search")({
 	validateSearch: SearchQuery,
@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_auth/search")({
 	search: { middlewares: [stripSearchParams({ q: "", status: "all", tag: [], page: 1 })] },
 	loaderDeps: ({ search }) => search,
 	loader: async ({ context, deps }) => {
-		if (deps.q !== "") await context.load(api.queries.searchTasks(deps));
+		if (deps.q !== "") await context.load(api.search.searchTasks(deps));
 	},
 	component: SearchPage,
 });
@@ -54,14 +54,14 @@ function SearchPage() {
 function SearchResults({ search }: { search: SearchQuery }) {
 	const navigate = useNavigate();
 	// The tag list plus a name of the URL it lacks, so the filter shows it.
-	const tagNames = [...new Set([...api.cache.useTags().map((tag) => tag.name), ...search.tag])];
-	const page = useSuspenseQuery(api.queries.searchTasks(search)).data;
+	const tagNames = [...new Set([...api.tag.useTags().map((tag) => tag.name), ...search.tag])];
+	const page = useSuspenseQuery(api.search.searchTasks(search)).data;
 	const counts = { all: page.open + page.closed, open: page.open, closed: page.closed };
 	const day = today();
 	return (
 		<>
 			{/* The tag filter goes to its own line when the tabs leave no room, as on a phone. */}
-			<Flex className="list-toolbar" wrap="wrap" rowGap="xs">
+			<Flex align="center" columnGap={{ base: "md", sm: "xl" }} rowGap="xs" wrap="wrap" mt="sm" mb="lg">
 				<nav className="tab-bar">
 					{STATUS_TABS.map(({ value, label }) => (
 						<TabLink
@@ -92,13 +92,13 @@ function SearchResults({ search }: { search: SearchQuery }) {
 					Nothing found.
 				</Text>
 			) : (
-				<div className="task-list">
+				<Stack gap={0}>
 					{page.results.map(({ task, found }) => (
 						<TaskRow key={task.id} task={task} day={day} hash={found.in === "comment" ? `c${found.number}` : undefined}>
 							{found.in === "title" ? undefined : <SearchSnippet found={found} />}
 						</TaskRow>
 					))}
-				</div>
+				</Stack>
 			)}
 			{/* The pager stays past the first page even when the total shrank under it, so an empty page has a way back. */}
 			{(search.page > 1 || counts[search.status] > TASK_PAGE_SIZE) && (

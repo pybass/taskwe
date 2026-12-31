@@ -1,8 +1,8 @@
 import { Anchor, Group, Modal, Paper, Stack, Text } from "@mantine/core";
 import { useState } from "react";
 import type { TaskEvent } from "#shared/models/event.ts";
-import { Markdown } from "@/components/Markdown.tsx";
-import { Username } from "@/components/Username.tsx";
+import { Markdown } from "@/components/task/Markdown.tsx";
+import { Username } from "@/components/user/Username.tsx";
 import { formatShortDate } from "@/utils/format.ts";
 
 /** One text a record had, with the event that set it. */

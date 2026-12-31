@@ -5,8 +5,8 @@ import { api } from "@/api/index.ts";
 
 /** Sets the flag on change. The server's answer, not the switch, is the state: a refused change leaves it as it was. */
 export function AdminSwitch({ user }: { user: User }) {
-	const currentUser = api.cache.useCurrentUser();
-	const setMutation = api.mutations.useSetAdmin(user.username);
+	const currentUser = api.auth.useCurrentUser();
+	const setMutation = api.user.useSetAdmin(user.username);
 	return (
 		<Switch
 			checked={user.isAdmin}

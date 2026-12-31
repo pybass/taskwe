@@ -2,9 +2,9 @@ import { Button, ColorInput, Group, Modal, Select, Stack, TextInput } from "@man
 import { useForm } from "@mantine/form";
 import { NewTag, type Tag } from "#shared/models/tag.ts";
 import { api } from "@/api/index.ts";
-import { ErrorMessage } from "@/components/ErrorMessage.tsx";
-import { TagGroupMark } from "@/components/TagMarks.tsx";
-import { zodResolver } from "@/utils/form.ts";
+import { TagGroupMark } from "@/components/tag/TagMarks.tsx";
+import { ErrorMessage } from "@/components/ui/ErrorMessage.tsx";
+import { zodResolver } from "@/lib/form.ts";
 
 // GitHub's default label colors, as the swatches of the color field.
 const PALETTE = [
@@ -45,7 +45,7 @@ function toNewTag(values: { name: string; groupName: string | null; color: strin
 
 /** The fields of a tag, mounted only while the modal is open, so every opening starts fresh. */
 function TagForm({ tag, groupName, pending, error, onSubmit }: Omit<Props, "opened" | "onClose">) {
-	const groups = api.cache.useTagGroups();
+	const groups = api.tag.useTagGroups();
 	// A new tag starts in the group of the section it was added in, and without a color, since most tags need none.
 	const form = useForm({
 		mode: "uncontrolled",

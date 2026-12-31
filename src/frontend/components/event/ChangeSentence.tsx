@@ -2,10 +2,10 @@ import { Fragment, type ReactNode } from "react";
 import type { z } from "zod";
 import type { AdminEvent, Event, TaskUpdatedData } from "#shared/models/event.ts";
 import type { TaskMember } from "#shared/models/task.ts";
+import { TagGroupMark, TagMark, TagMarks } from "@/components/tag/TagMarks.tsx";
+import { DueDate } from "@/components/task/DueDate.tsx";
+import { Username } from "@/components/user/Username.tsx";
 import { formatRepeat, formatShortDate } from "@/utils/format.ts";
-import { DueDate } from "./DueDate.tsx";
-import { TagGroupMark, TagMark, TagMarks } from "./TagMarks.tsx";
-import { Username } from "./Username.tsx";
 
 /** The two edits whose versions a page may be able to show. */
 type TextEditKey = "body" | "commentEdited";

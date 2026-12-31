@@ -2,8 +2,9 @@ import { Button, Center, Paper, PasswordInput, Stack, TextInput, Title } from "@
 import { useForm } from "@mantine/form";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
-import { api, NetworkError } from "../api/index.ts";
-import { ErrorMessage } from "../components/ErrorMessage.tsx";
+import { api } from "@/api/index.ts";
+import { ErrorMessage } from "@/components/ui/ErrorMessage.tsx";
+import { NetworkError } from "@/lib/httpClient.ts";
 
 export const Route = createFileRoute("/login")({
 	// Where to go after login. A path within the site only, so a crafted URL cannot name another host, and never the
@@ -18,7 +19,7 @@ export const Route = createFileRoute("/login")({
 	}),
 	// A database with no user has no one to log in: its first admin is made at /setup. Offline the login shows anyway.
 	beforeLoad: async ({ context }) => {
-		const state = await context.queryClient.fetchQuery(api.queries.getSetupState()).catch((e: unknown) => {
+		const state = await context.queryClient.fetchQuery(api.auth.getSetupState()).catch((e: unknown) => {
 			if (e instanceof NetworkError) return { needed: false };
 			throw e;
 		});
@@ -30,7 +31,7 @@ export const Route = createFileRoute("/login")({
 function LoginPage() {
 	const { redirect } = Route.useSearch();
 	const navigate = useNavigate();
-	const loginMutation = api.mutations.useLogin();
+	const loginMutation = api.auth.useLogin();
 	const form = useForm({ mode: "uncontrolled", initialValues: { username: "", password: "" } });
 
 	return (

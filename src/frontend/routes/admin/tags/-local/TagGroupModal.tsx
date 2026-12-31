@@ -5,9 +5,9 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { COMMON_ICONS, type IconDrawing, NewTagGroup, type TagGroup } from "#shared/models/tag.ts";
 import { api } from "@/api/index.ts";
-import { ErrorMessage } from "@/components/ErrorMessage.tsx";
-import { IconSvg } from "@/components/IconSvg.tsx";
-import { zodResolver } from "@/utils/form.ts";
+import { IconSvg } from "@/components/tag/IconSvg.tsx";
+import { ErrorMessage } from "@/components/ui/ErrorMessage.tsx";
+import { zodResolver } from "@/lib/form.ts";
 
 type Props = {
 	/** The group to edit; none for a new one. */
@@ -34,8 +34,8 @@ function IconField({
 	const [words, setWords] = useState("");
 	const [query] = useDebouncedValue(words.trim(), 200);
 	// The last icons stay while the next ones load, so the grid does not blink on every letter.
-	const { data: found, error } = useQuery({ ...api.queries.searchIcons(query), placeholderData: keepPreviousData });
-	const { data: common } = useQuery(api.queries.searchIcons(""));
+	const { data: found, error } = useQuery({ ...api.tag.searchIcons(query), placeholderData: keepPreviousData });
+	const { data: common } = useQuery(api.tag.searchIcons(""));
 	const { name } = picked;
 	const drawing = picked.drawing ?? common?.find((icon) => icon.name === name)?.drawing;
 	const pickedFound = found?.some((icon) => icon.name === name) ?? false;
@@ -85,7 +85,7 @@ function IconField({
 
 /** The fields of a group, mounted only while the modal is open, so every opening starts fresh. */
 function TagGroupForm({ group, pending, error, onSubmit }: Omit<Props, "opened" | "onClose">) {
-	const groups = api.cache.useTagGroups();
+	const groups = api.tag.useTagGroups();
 	// A new group starts with a common icon no other group has, while there is one.
 	const form = useForm({
 		mode: "uncontrolled",

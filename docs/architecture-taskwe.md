@@ -5,8 +5,6 @@ first. What the app does is in [domain.md](domain.md).
 
 ## Where taskwe departs from the common architecture
 
-- **Components.** All shared components are in one folder, `src/frontend/components/`, without `ui/` and a folder per
-  feature. They are not moved yet.
 - **Names.** Some features do not have one name in every layer. The tools of the agent are in the models as `agent`, in
   the routes as `mcp`, and in core as `chat`. The icons have a service of their own, but their model and operation are
   with the tags.
@@ -56,38 +54,10 @@ the host, see [deployment.md](deployment.md).
   must be a plain string, such as a toast, a modal title, or the label of a form control, has the bare name.
 - **No accessibility work.** There is no screen reader support, so no `aria-*` attributes and no hidden text for controls
   with only an icon.
-- **Search params** are plain query parameters, `?tag=family&tag=car`, not the JSON of the router. Every value reaches
-  `validateSearch` as a string, or an array of strings for a repeated key, so each schema coerces and wraps.
 - **Data of every page.** The loader of the auth layout loads the users, the tags, their groups, and the task counts once,
   so every page under it reads them with no request.
-- **Cached data first.** A loader reads through `context.load`: the cached data when there is any, however old, else a
-  fetch. The page's own query then fetches again. So a page opens at once with what it showed last.
-
-### Offline
-
-The installed app opens without a network and shows what it loaded last. `api/queryClient.ts` keeps a copy of the query
-cache in localStorage, restored before the first render and dropped after a week or on a new build. `sw.js` keeps the
-page, its bundle files, and the fonts in the cache of the browser.
-
-- A request that cannot reach the server fails at once. The layout shows a banner until one gets through, and a page with
-  nothing cached shows the error.
-- A dead connection gives no error, only silence, so the waits have limits: the page opens from the cache after 3 seconds,
-  and a read fails after 10. A write has no limit, since the server may have done it already.
-- Nothing is queued: a write without a network fails, and the user tries again.
-- The end of a session drops every cached record, the copy in localStorage included.
-
-### Update
-
-A phone keeps the installed app open for days, so the app replaces itself after a deploy. Every answer of the API names
-the build in the `x-build` header, the hashed names of its script and stylesheet. An open page that lacks one of them
-asks `sw.js` to download the new build. Once all of it is in the cache, the page of the user's next move to another path
-reloads into it. The app does not reload:
-
-- on an answer alone, which would lose the text being typed;
-- on a move it makes itself, such as the one after a save;
-- while a write is on its way or a dictation is ending, nor on the move that starts a dictation;
-- without a network, since a new build starts without the persisted copy of the query cache;
-- without a service worker, which some in-app browsers lack: nothing there can keep the files.
+- **Update and dictation.** The app does not reload into a new build on the move that starts a dictation, nor while a
+  dictation is ending.
 
 ## Reference files
 

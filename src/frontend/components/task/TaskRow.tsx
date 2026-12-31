@@ -4,11 +4,11 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { Draft } from "#shared/models/draft.ts";
 import type { Task } from "#shared/models/task.ts";
-import { dueColor } from "@/components/DueDate.tsx";
-import { TagMarks } from "@/components/TagMarks.tsx";
-import { TaskTitle } from "@/components/TaskTitle.tsx";
-import { Username } from "@/components/Username.tsx";
+import { TagMarks } from "@/components/tag/TagMarks.tsx";
+import { Username } from "@/components/user/Username.tsx";
 import { addDays, formatDueDay } from "@/utils/format.ts";
+import { dueColor } from "./DueDate.tsx";
+import { TaskTitle } from "./TaskTitle.tsx";
 import "./task-row.css";
 
 /**

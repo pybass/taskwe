@@ -12,10 +12,27 @@ import { ApiError } from "./httpClient.ts";
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 
-// An `unauthorized` from any request means the session ended: the user goes to null, and AuthLayout forgets the rest and leaves for
-// the login page, so no page keeps showing a cached copy the server no longer gives this browser.
+declare module "@tanstack/react-query" {
+	interface Register {
+		/** `background`: a page sends the write on its own as it opens, and again after a reload, so a reload need not wait for it. */
+		mutationMeta: { background?: boolean };
+	}
+}
+
+/** The key of the query of the current user, whose data is null when there is no session. */
+export const CURRENT_USER_KEY = ["currentUser"];
+
+/**
+ * Sets the current user to null, once the session has ended: AuthLayout then forgets the rest and leaves for the login
+ * page, so no page keeps showing a cached copy the server no longer gives this browser.
+ */
+export function endSession(): void {
+	queryClient.setQueryData(CURRENT_USER_KEY, null);
+}
+
+// An `unauthorized` from any request means the session ended.
 const endSessionOnUnauthorized = (error: Error) => {
-	if (error instanceof ApiError && error.code === "unauthorized") queryClient.setQueryData(["currentUser"], null);
+	if (error instanceof ApiError && error.code === "unauthorized") endSession();
 };
 
 // No retries: a 4xx is final, and the API is on the same host, so a failed request is not a passing network glitch.
@@ -42,7 +59,7 @@ export const queryClient = new QueryClient({
  */
 export const cacheRestored = persistQueryClient({
 	queryClient,
-	persister: createAsyncStoragePersister({ storage: localStorage, key: "taskwe-cache", retry: removeOldestQuery }),
+	persister: createAsyncStoragePersister({ storage: localStorage, key: "query-cache", retry: removeOldestQuery }),
 	maxAge: WEEK,
 	buster: document.scripts[0]?.src,
 	dehydrateOptions: {
@@ -62,23 +79,7 @@ export function load<TQueryFnData, TError = DefaultError, TData = TQueryFnData, 
 	return queryClient.query({ ...options, staleTime: "static" });
 }
 
-/**
- * After a task write, the user's own or one a push tells of: everything keyed by task goes stale, the lists and the
- * counts included, and the notifications, whose entries show the task as it is now.
- */
-export function invalidateTaskQueries(): Promise<unknown> {
-	return Promise.all([
-		queryClient.invalidateQueries({ queryKey: ["tasks"] }),
-		queryClient.invalidateQueries({ queryKey: ["notifications"] }),
-	]);
-}
-
 /** Forgets every record but the current user, and so the persisted copy: nothing of a session stays on the device after it. */
 export function forgetSession(): void {
-	queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== "currentUser" });
-}
-
-/** Forgets every record of the task `taskId`, so a task the user no longer reads leaves no copy on the device. */
-export function forgetTask(taskId: number): void {
-	queryClient.removeQueries({ queryKey: ["tasks", taskId] });
+	queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== CURRENT_USER_KEY[0] });
 }

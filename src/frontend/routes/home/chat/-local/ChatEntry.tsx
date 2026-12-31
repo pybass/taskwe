@@ -1,6 +1,6 @@
 import { Button, Group, Loader, Paper, Stack, Text } from "@mantine/core";
 import type { ChatMessage } from "#shared/models/chat.ts";
-import { Markdown } from "@/components/Markdown.tsx";
+import { Markdown } from "@/components/task/Markdown.tsx";
 import "./chat-entry.css";
 
 /**
