@@ -102,6 +102,7 @@ src/
     lib/               what is the same in every app
     utils/             the helpers of this app
 scripts/               development and deploy
+tests/                 the tests
 ```
 
 The calls go one way:
@@ -143,6 +144,9 @@ and out. The server and every client use this description, so the type check fin
 server. The server checks what comes in, and the client checks the answer. The name of an operation is the name of its
 method in `AccessGate`. Files, and protocols that are not ours, have routes of their own without a description.
 
+A `GET` never does an action of the user, such as a change or a delete: the browser sends the session cookie also when
+the user follows a link from another site.
+
 ## Backend
 
 **Core.** `core/` is the whole app. It knows nothing of its clients or of the requests they send. The class `Core` opens
@@ -163,6 +167,8 @@ and its rules.
 - How the rows of the database become models is in the service, or in `rows.ts` beside it. Another service that reads
   the same rows imports it.
 - A write that changes several rows is one transaction.
+- A transaction has no `await` in it: `bun:sqlite` commits at the first one, and a later error undoes nothing. Another app
+  is called before or after the transaction.
 - When the app calls another app, one service does it. The address and the token of that app never reach a client.
 
 **AccessGate.** The class `AccessGate` is the only way into the app for a client. A client gets `AccessGate` and never
@@ -185,6 +191,7 @@ The web client keeps the session token in a cookie that its scripts cannot read.
   mistake is fixed by a new one. A change of the schema is made in both files.
 - A test checks that `schema.sql` and the migrations give the same structure. Every app has this test, also a prototype:
   the schema is written in two places, and without the test they would differ unnoticed.
+- Before it migrates an existing database, the app saves a copy of it in `backups/`, in the data folder.
 - Each migration runs in one transaction. Foreign keys are off while it runs and are checked before it is saved.
 - The app does not open a database that a newer version has migrated.
 - `db/db.ts` opens the database, the same way in every app: foreign keys are on, and a missing query parameter is an error.
@@ -208,7 +215,8 @@ user is named by the role of the user, such as `author`, else `username`.
 - A new code is added only when a client must act differently on it.
 - When another app fails, the code is `external_service`. When it refuses the request, it is `invalid_request`.
 - Any other error is a bug. The client gets the code `internal`, without details.
-- Bugs and failures of other apps go to the log.
+- Bugs and failures of other apps go to the log, those of a request with its method and path. There is no log file: the
+  log is stderr, which is the journal on a server.
 
 ## Frontend
 
@@ -281,30 +289,25 @@ file of the frontend is imported by `@/`, and `src/shared/` by `#shared/`.
 
 ### Offline
 
-The installed app opens without a network and shows what it loaded last. `lib/queryClient.ts` keeps a copy of the query
-cache in localStorage, restored before the first render and dropped after a week or on a new build. `sw.js` keeps the
-page, its bundle files, and the fonts in the cache of the browser.
+The installed app opens without a network and shows what it loaded last. `lib/queryClient.ts` keeps the data, and `sw.js`
+keeps the page and its files.
 
 - A request that cannot reach the server fails at once. The layout shows a banner until one gets through, and a page with
   nothing cached shows the error.
-- A dead connection gives no error, only silence, so the waits have limits: the page opens from the cache after 3 seconds,
-  and a read fails after 10. A write has no limit, since the server may have done it already.
 - Nothing is queued: a write without a network fails, and the user tries again.
-- The end of a session drops every cached record, the copy in localStorage included.
+- The end of a session drops every cached record, the copy on the device included.
 
 ### Update
 
-A phone keeps the installed app open for days, so the app replaces itself after a deploy. Every answer of the API names
-the build in the `x-build` header, the hashed names of its script and stylesheet. An open page that lacks one of them
-asks `sw.js` to download the new build. Once all of it is in the cache, the page of the user's next move to another path
-reloads into it. The app does not reload:
+A phone keeps the installed app open for days, so the app replaces itself after a deploy. It downloads the new build in
+the background, and the page of the user's next move to another path reloads into it. The rules are in `lib/build.ts` and
+`lib/update.ts`. A reload waits for the mutations by itself. The rest the app has to say:
 
-- on an answer alone, which would lose the text being typed;
-- on a move it makes itself, such as the one after a save;
-- while a write is on its way, or other work that the app gave to `holdReload`;
-- on a move to a page that a reload would break, which the app names in `main.tsx`;
-- without a network, since a new build starts without the persisted copy of the query cache;
-- without a service worker, which some in-app browsers lack: nothing there can keep the files.
+- Other work that a reload would break is given to `holdReload`.
+- A page that a reload would break is named in `main.tsx`, in the call of `reloadOnMove`.
+- A `navigate` that is the user's own move, such as a tap on a notification, has `markUserMove` before it. A `navigate`
+  without it never reloads the page.
+- A mutation that a page sends on its own as it opens has `meta: { background: true }`: a reload does not wait for it.
 
 ## Comments in place of documents
 
@@ -326,24 +329,33 @@ name the symbol, such as `AccessGate.updateNote`, not the file.
 
 These files know nothing of the features. A new app copies them from an existing one:
 
-| File                                              | Holds                                                                    |
-| ------------------------------------------------- | ------------------------------------------------------------------------ |
-| `src/shared/base.ts`, `error.ts`, `operation.ts`  | the basic types, the error answer, how an operation is described         |
-| `src/backend/core/errors.ts`                      | `AppError`                                                               |
-| `src/backend/core/db/db.ts`                       | opens and migrates the database; one error text in it has the app's name |
-| `src/backend/core/db/json.ts`, `sql.d.ts`         | reads a JSON column; the type of an imported `.sql` file                 |
-| `src/backend/core/db/structure.ts`                | compares the structure of two databases                                  |
-| `tests/core.test.ts`, the test of the two schemas | checks that `schema.sql` and the migrations give the same structure      |
-| `src/backend/web/http.ts`, `build.ts`             | `serve`, the error answers, and the name of the build                    |
-| `src/frontend/lib/`, the whole folder             | the code of the web client that knows no feature                         |
-| `src/frontend/components/ui/`, what the app needs | the general components                                                   |
-| `src/frontend/sw.js`                              | the work offline, the download of a new build, and push                  |
+| File                                                   | Holds                                                                    |
+| ------------------------------------------------------ | ------------------------------------------------------------------------ |
+| `src/shared/base.ts`, `error.ts`, `operation.ts`       | the basic types, the error answer, how an operation is described         |
+| `src/backend/core/errors.ts`                           | `AppError`                                                               |
+| `src/backend/core/db/db.ts`                            | opens and migrates the database; one error text in it has the app's name |
+| `src/backend/core/db/json.ts`, `sql.d.ts`              | reads a JSON column; the type of an imported `.sql` file                 |
+| `src/backend/core/db/structure.ts`                     | compares the structure of two databases                                  |
+| `tests/core.test.ts`, the test of the two schemas      | checks that `schema.sql` and the migrations give the same structure      |
+| `src/backend/web/http.ts`, `build.ts`                  | `serve`, the error answers, and the name of the build                    |
+| `src/frontend/lib/`, the whole folder                  | the code of the web client that knows no feature                         |
+| `src/frontend/components/ui/`, what the app needs      | the general components                                                   |
+| `src/frontend/sw.js`                                   | the work offline, the download of a new build, and push                  |
+| `justfile`, `scripts/dev.ts`, `scripts/deploy.ts`      | the commands, the development server, and the deploy                     |
+| `biome.json`, `bunfig.toml`, `tsr.config.json`         | the settings of Biome, Bun, and the generator of the routes              |
+| `tsconfig.base.json`, both `tsconfig.json`             | the settings of TypeScript, for the backend and for the frontend         |
+| `.editorconfig`, `.gitattributes`, `.gitignore`        | the settings of the editor and of Git                                    |
+| `src/backend/web/assets.d.ts`, `src/frontend/css.d.ts` | the types of the imported images, `sw.js`, and CSS files                 |
 
 An app without push removes the handlers of `push` and `notificationclick` from `sw.js`. With push, it changes there what
 names its records.
 
-`main.ts`, `core.ts`, `accessGate.ts`, `web/server.ts`, and `main.tsx` name the features, so a new app writes its own
-after the same model.
+Users and the login are features, but every app has them. So a new app also copies `user` and `auth` in every layer, with
+their tables, the login page, and the layout `auth`, and takes out what is special in the other app. `lib/queryClient.ts`
+needs them: when a session ends, it sets the cached current user to null, and the layout does the rest.
+
+`main.ts`, `core.ts`, `accessGate.ts`, `web/server.ts`, and `main.tsx` name the features, and `index.html` and
+`manifest.json` name the app, so a new app writes its own after the same model.
 
 ## How to add a feature
 

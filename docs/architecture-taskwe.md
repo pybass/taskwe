@@ -45,9 +45,6 @@ version.
 **Routes without a description** in `src/shared/api/`: `/mcp`, the upload and the download of a backup, the sound of a
 dictation, and the script of voxo.
 
-**Log.** There is no log file: errors go to stderr with the method and the path of the request, which is the journal on
-the host, see [deployment.md](deployment.md).
-
 ## Frontend
 
 - **Username.** A username on a page is always the `Username` component: the person icon, then the name. Only text that

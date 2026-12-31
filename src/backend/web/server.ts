@@ -26,7 +26,7 @@ import { createUserRoutes } from "./routes/user.ts";
  * `hostname` is the address to listen on: loopback when the reverse proxy is on the same host, `0.0.0.0` in a
  * container. `secureCookie`: whether the site is served over HTTPS, so the session cookie gets `Secure`.
  */
-export function createServer(gate: AccessGate, hostname: string, secureCookie: boolean): Server<undefined> {
+export function createServer(gate: AccessGate, hostname: string, port: number, secureCookie: boolean): Server<undefined> {
 	// By the names of `ops`, so the type check fails when a group is not served.
 	const tables: Record<keyof typeof ops, RouteTable> = {
 		auth: createAuthRoutes(gate, secureCookie),
@@ -43,8 +43,8 @@ export function createServer(gate: AccessGate, hostname: string, secureCookie: b
 		user: createUserRoutes(gate),
 	};
 	return Bun.serve({
-		// PORT comes from the environment, read by Bun.serve itself.
 		hostname,
+		port,
 		// No `development`: Bun serves a production bundle, and a development one with hot reload under `bun --watch`,
 		// which only scripts/dev.ts uses.
 		routes: {
