@@ -3,11 +3,10 @@ set default-list := true
 # The declared version: the footer shows it, and `release` tags it.
 version := `jq -r .version package.json`
 
-# Install/update dependencies (writes bun.lock) and activate git hooks.
+# Install/update dependencies (writes bun.lock).
 [group('env')]
 sync:
     bun install
-    uvx pre-commit install
 
 # Bring node_modules to the exact locked state — the gate every env-consuming recipe depends on.
 [private]
@@ -16,7 +15,7 @@ env:
 
 # Canonical full gate - run before a PR or release.
 [group('check')]
-check: pre-commit lint test audit
+check: lint test audit
 
 # Modifies only src/frontend/routeTree.gen.ts, and only when it was stale.
 # Code checks: regenerate the route tree, Biome (format + lint), then tsc for the backend and for the frontend.
@@ -32,19 +31,14 @@ lint: env
 test: env
     bun test
 
-# Run all pre-commit hooks against every file.
-[group('check')]
-pre-commit:
-    uvx pre-commit run --all-files
-
 # Vulnerability scan of the locked tree (bun audit).
 [group('check')]
 audit: env
     bun audit
 
-# Apply every autofix: Biome formatting + safe lint fixes, then pre-commit hooks.
+# Apply every autofix: Biome formatting + safe lint fixes.
 [group('fix')]
-fix: env && pre-commit
+fix: env
     bunx biome check --write .
 
 # Start the dev server on the given port: a frontend change reaches the browser by itself, a backend one restarts the server.

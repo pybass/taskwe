@@ -126,7 +126,7 @@ export class DraftService {
 		this.core.db
 			.query(
 				`UPDATE drafts SET data = json_set(data, '$.tags', json((
-					SELECT json_group_array(DISTINCT iif(value = $from, $to, value)) -- codespell:ignore iif: a function of SQLite
+					SELECT json_group_array(DISTINCT iif(value = $from, $to, value))
 					FROM json_each(drafts.data, '$.tags')
 				)))
 				WHERE $from IN (SELECT value FROM json_each(drafts.data, '$.tags'))`,

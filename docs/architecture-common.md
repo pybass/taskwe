@@ -1,6 +1,6 @@
 # Common architecture
 
-Last edited: 2026-12-30
+Last edited: 2026-12-31
 
 How our apps are built: the parts, who calls whom, where things are, and how they are named. What is special in an app,
 and where it departs from this file and why, is in its own `architecture-<app>.md`.
@@ -34,7 +34,6 @@ In every app:
 | [Tabler Icons](https://tabler.io/icons)        | the icons                                      |
 | [Biome](https://biomejs.dev/)                  | formatting and lint                            |
 | [just](https://just.systems)                   | the commands                                   |
-| [uv](https://docs.astral.sh/uv/)               | running the Git hooks, `pre-commit`            |
 
 Only when an app needs it:
 
@@ -55,17 +54,17 @@ in one folder, with the SQLite file in it. The settings are environment variable
 
 The commands have the same names in every app:
 
-| Command        | Does                                                         |
-| -------------- | ------------------------------------------------------------ |
-| `just sync`    | installs the dependencies and the Git hooks                  |
-| `just dev`     | runs the app for development                                 |
-| `just check`   | runs all the checks: the hooks, `lint`, `test`, and an audit |
-| `just lint`    | checks the format, the lint rules, and the types             |
-| `just test`    | runs the tests                                               |
-| `just fix`     | formats the code and applies the safe fixes                  |
-| `just build`   | builds the executable file                                   |
-| `just deploy`  | builds the app and puts it on a server                       |
-| `just release` | checks the app, tags the version, and pushes the tag         |
+| Command        | Does                                                 |
+| -------------- | ---------------------------------------------------- |
+| `just sync`    | installs the dependencies                            |
+| `just dev`     | runs the app for development                         |
+| `just check`   | runs all the checks: `lint`, `test`, and an audit    |
+| `just lint`    | checks the format, the lint rules, and the types     |
+| `just test`    | runs the tests                                       |
+| `just fix`     | formats the code and applies the safe fixes          |
+| `just build`   | builds the executable file                           |
+| `just deploy`  | builds the app and puts it on a server               |
+| `just release` | checks the app, tags the version, and pushes the tag |
 
 How a server is set up is in `docs/deployment.md` of each app.
 

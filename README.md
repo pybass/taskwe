@@ -18,7 +18,7 @@ same username in both.
 ## Requirements
 
 - Server: a Linux host, x64 or arm64. The binary bundles the runtime and the web app, so nothing else.
-- Development: [Bun](https://bun.sh) 1.5, [just](https://just.systems), and [uv](https://docs.astral.sh/uv/) for the git hooks.
+- Development: [Bun](https://bun.sh) 1.5 and [just](https://just.systems).
 
 ## Run
 
@@ -51,8 +51,8 @@ A browser gives the microphone only over HTTPS or on `localhost`.
 
 `just` lists the recipes. `just sync` installs; `just dev` runs the server on port 3000 against `data/taskwe.db`,
 `just dev 3001` on another port; `just seed` fills the database with demo data; `just check` runs the lint, the type
-checks, and the tests. A release is a tag: bump `version` in `package.json`, commit, push, then `just release` checks
-and tags `v<version>`.
+checks, the tests, and the audit. A release is a tag: bump `version` in `package.json`, commit, push, then
+`just release` checks and tags `v<version>`.
 
 ## Docs
 

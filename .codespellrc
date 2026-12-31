@@ -1,4 +1,0 @@
-[codespell]
-skip = bun.lock
-# Matched in lowercase: onText is a callback, not "context".
-ignore-words-list = ontext
