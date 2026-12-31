@@ -7,11 +7,9 @@ first. What the app does is in [domain.md](domain.md).
 
 - **Components.** All shared components are in one folder, `src/frontend/components/`, without `ui/` and a folder per
   feature. They are not moved yet.
-- **Login limit.** The limit of failed logins, 5 in 15 minutes, is in `web/routes/auth.ts`, not in core. So it holds only
-  for clients that come over HTTP.
-- **Names.** Some features do not have one name in every layer. The login is `auth` in the API, `session` in core, and
-  `user` in the models. The tools of the agent are in the models as `agent`, in the routes as `mcp`, and in core as
-  `chat`. The icons have a service of their own, but their model and operation are with the tags.
+- **Names.** Some features do not have one name in every layer. The tools of the agent are in the models as `agent`, in
+  the routes as `mcp`, and in core as `chat`. The icons have a service of their own, but their model and operation are
+  with the tags.
 - **Chat messages.** A message has an `id`, not a number in the chat of its user.
 - **Events.** A stored event is read with more than the types: its schema also refuses an empty change. The same schema
   checks an event before it is written, to catch a bug of ours. So these checks never become stricter.
@@ -35,8 +33,8 @@ in memory: a restart ends them. Nothing polls in the background: the page asks f
 failed message is a normal answer of the chat, with the reason in it, so the service logs the failure itself.
 
 **The agent of the chat.** The agent calls the MCP server at `/mcp`, in `web/routes/mcp.ts`. Each tool calls one method of
-the agent in `Api`, which takes the short token in place of a session token. The chat service names the tools in the
-instructions it writes for the agent, so a renamed tool is changed there too.
+the agent in `AccessGate`, which takes the short token in place of a session token. The chat service names the tools in
+the instructions it writes for the agent, so a renamed tool is changed there too.
 
 **voxo.** `features/dictation/service.ts` is the one client of voxo, which turns speech into text, with `VOXO_URL` and
 `VOXO_TOKEN`. The browser runs the page script of voxo and sends the sound to taskwe, which passes it on.
@@ -98,7 +96,8 @@ taskwe. The reference files that every app has are in [architecture-common.md](a
 
 | File                                | Holds                                                                                            |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `src/shared/models/user.ts`         | A user and the username, the login body, the create body, and the setup of the first admin.      |
+| `src/shared/models/auth.ts`         | The login, the setup of the first admin, and the change of one's own password.                   |
+| `src/shared/models/user.ts`         | A user, the username, a password, and the bodies an admin sends to create and change a user.     |
 | `src/shared/models/tag.ts`          | A tag and a group of tags, and the bodies that create, change, and order them.                   |
 | `src/shared/models/task.ts`         | A task, its members, repeat, and checklist, the role check, the task routes' bodies and queries. |
 | `src/shared/models/comment.ts`      | A comment on a task, its number, and who adds and edits one.                                     |

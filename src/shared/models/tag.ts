@@ -84,8 +84,9 @@ export const COMMON_ICONS: readonly string[] = [
  * creates, changes, and deletes groups. A new database has none. Every write of a group but a change of their order
  * records an event, see `AdminEvent`.
  * - A rename keeps the tags in the group. A delete leaves them with no group. Either way they get no event of their own.
- * - A rule acts only in a write of a task, `Api.createTask` and `Api.updateTask`, and in the check of a draft. Turning
- *   one on, or moving a tag into the group, changes no task: a task that breaks the rule stays so until a write adds a tag of the group to it or closes it.
+ * - A rule acts only in a write of a task, `AccessGate.createTask` and `AccessGate.updateTask`, and in the check of a draft.
+ *   Turning one on, or moving a tag into the group, changes no task: a task that breaks the rule stays so until a write
+ *   adds a tag of the group to it or closes it.
  */
 export const TagGroup = z.object({
 	// The key, unique among the groups, exact match.

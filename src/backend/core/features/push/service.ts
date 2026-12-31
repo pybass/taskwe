@@ -75,9 +75,9 @@ export class PushService {
 		const { taskId } = event;
 		const title = `#${taskId} ${this.core.services.task.getTask(taskId).title}`;
 		const body = `${event.actor} ${describe(event)}`;
-		const vapidDetails = { subject: this.core.siteUrl, ...this.getVapidKeys() };
+		const vapidDetails = { subject: this.core.config.siteUrl, ...this.getVapidKeys() };
 		const sends = usernames.flatMap((username) => {
-			const subscriptions = this.core.services.session.listPushSubscriptions(username);
+			const subscriptions = this.core.services.auth.listPushSubscriptions(username);
 			if (subscriptions.length === 0) return [];
 			const unreadTaskCount = this.core.services.notification.countUnreadTasks(username);
 			const payload: PushPayload = { taskId, title, body, unreadTaskCount };
@@ -103,7 +103,7 @@ export class PushService {
 					// 404 and 410: the browser dropped the subscription. 403: it was made with another server key, so no
 					// push will ever reach it; the app subscribes again on its next open and sends the new one.
 					if ([403, 404, 410].includes(error.statusCode)) {
-						this.core.services.session.clearPushSubscription(subscription.endpoint);
+						this.core.services.auth.clearPushSubscription(subscription.endpoint);
 					}
 				} else {
 					console.error(`Push to ${host} failed`, error);

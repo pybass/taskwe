@@ -114,24 +114,44 @@ export class BackupService {
 
 	/**
 	 * Replace the live database with the backup file `name`, by `actor`, in this order: the file is checked, the current
-	 * database is backed up with `createBackup`, and `Core.replaceDatabase` swaps the file in, which then records the
-	 * restore's event in the restored database. The answer is the backup made before the swap. `not_found` as
-	 * `getBackupPath`. `invalid_request` for a file that is not a SQLite database, fails its integrity check, or has
-	 * a schema version or a schema other than this build's: a backup restores only with a binary of its schema.
+	 * database is backed up with `createBackup`, and `Core.replaceDatabase` swaps the file in. Then every session of the
+	 * file is deleted, so everyone logs in again, every token of an agent of the chat ends, and the restore's event is
+	 * recorded in the restored database. The id counters end at the higher of the two databases': an older backup would
+	 * otherwise give new rows the ids of rows written since, and a task id lives on in links and mentions. The answer is
+	 * the backup made before the swap. `not_found` as `getBackupPath`. `invalid_request` for a file that is not a SQLite
+	 * database, fails its integrity check, or has a schema version or a schema other than this build's: a backup restores
+	 * only with a binary of its schema.
 	 */
 	restoreBackup(actor: string, name: string): Backup {
 		const source = this.getBackupPath(name);
 		this.checkBackupFile(source);
 		const backup = this.createBackup();
-		this.core.replaceDatabase(source, () =>
+		const counters = z
+			.array(z.object({ name: z.string(), seq: z.int() }))
+			.parse(this.core.db.query("SELECT name, seq FROM sqlite_sequence").all());
+		this.core.replaceDatabase(source);
+		this.core.services.chat.revokeAllAgentTokens();
+		this.core.db.transaction(() => {
+			// The file's sessions include tokens that browsers may still hold, a logged-out one too: none survives.
+			this.core.services.auth.deleteAllSessions();
+			// sqlite_sequence has no key: a table without rows has no row, and a lower one is replaced.
+			for (const { name, seq } of counters) {
+				this.core.db.query("DELETE FROM sqlite_sequence WHERE name = $name AND seq < $seq").run({ name, seq });
+				this.core.db
+					.query(
+						"INSERT INTO sqlite_sequence (name, seq) SELECT $name, $seq WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = $name)",
+					)
+					.run({ name, seq });
+			}
+			// After the counters, so the id of the event repeats no id of the replaced database.
 			this.core.services.event.recordEvent({
 				kind: "backup.restored",
 				taskId: null,
 				actor,
 				data: { name },
 				createdAt: new Date().toISOString(),
-			}),
-		);
+			});
+		})();
 		return backup;
 	}
 
@@ -158,7 +178,7 @@ export class BackupService {
 	}
 
 	private backupsDir(): string {
-		if (this.core.dataPath === null) throw new AppError("invalid_request", "An in-memory database has no backups");
-		return join(this.core.dataPath, "backups");
+		if (this.core.config.dataPath === null) throw new AppError("invalid_request", "An in-memory database has no backups");
+		return join(this.core.config.dataPath, "backups");
 	}
 }

@@ -1,10 +1,12 @@
 import type { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
-import { Core } from "../src/backend/core/core.ts";
+import { type Config, Core } from "../src/backend/core/core.ts";
 import { openDatabase } from "../src/backend/core/db/db.ts";
 import { MIGRATIONS, SCHEMA_VERSION } from "../src/backend/core/db/migrations.ts";
 import SCHEMA from "../src/backend/core/db/schema.sql" with { type: "text" };
 import { readStructure } from "../src/backend/core/db/structure.ts";
+
+const IN_MEMORY: Config = { dataPath: null, siteUrl: "https://localhost", aiwe: null, voxo: null };
 
 /** What `build` makes in an empty database, `readStructure` in structure.ts. */
 function structure(build: (db: Database) => void): Record<string, unknown> {
@@ -25,7 +27,7 @@ test("the full schema and the migrations give the same structure", () => {
 });
 
 test("a new database gets the latest schema with foreign keys on", () => {
-	const core = new Core(":memory:");
+	const core = new Core(IN_MEMORY);
 	expect(core.db.query("PRAGMA user_version").get()).toEqual({ user_version: SCHEMA_VERSION });
 	expect(core.db.query("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
 	const tables = core.db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
@@ -61,7 +63,7 @@ test("a new database gets the latest schema with foreign keys on", () => {
 });
 
 test("a new database has no user, so the first admin is made at setup", () => {
-	const core = new Core(":memory:");
+	const core = new Core(IN_MEMORY);
 	expect(core.db.query("SELECT count(*) AS users FROM users").get()).toEqual({ users: 0 });
 	core.close();
 });

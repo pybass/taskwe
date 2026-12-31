@@ -30,8 +30,8 @@ function assertUnchanged(draft: Draft, updatedAt: string): void {
 }
 
 /**
- * Owner of the `drafts` table: the drafts of new tasks, by their author or the agent of the chat, and of
- * `users.draft_cycle_position`, which numbers them. Writes no event.
+ * Owner of the `drafts` table: the drafts of new tasks, by their author or the agent of the chat. Writes no event. Writes
+ * `users.draft_cycle_position` of the user service too: it numbers the drafts of the user and says nothing about the user.
  */
 export class DraftService {
 	constructor(private readonly core: Core) {}

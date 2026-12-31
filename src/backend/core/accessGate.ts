@@ -13,6 +13,7 @@ import {
 	type AgentTaskQuery,
 	type AgentTaskSearch,
 } from "#shared/models/agent.ts";
+import type { PasswordChange, Setup, SetupState } from "#shared/models/auth.ts";
 import type { Backup, SchemaDifferences } from "#shared/models/backup.ts";
 import type { Chat, NewChatMessage } from "#shared/models/chat.ts";
 import type { Draft, DraftDelete, DraftFields, DraftUpdate } from "#shared/models/draft.ts";
@@ -43,7 +44,7 @@ import {
 	type TaskPatch,
 	type TaskRole,
 } from "#shared/models/task.ts";
-import type { NewUser, PasswordChange, Setup, SetupState, User } from "#shared/models/user.ts";
+import type { NewUser, User } from "#shared/models/user.ts";
 import type { Core } from "./core.ts";
 import { schemaDifferences } from "./db/structure.ts";
 import { AppError } from "./errors.ts";
@@ -52,7 +53,7 @@ import { TaskView } from "./features/chat/taskView.ts";
 /**
  * The checked door into Core. Every method but `login`, `logout`, `getSetupState`, `setup`, and those of the agent takes
  * the session token that `login` or `setup` returned, resolves the user behind it, checks who may act, and delegates to
- * a service. Core trusts its caller; Api trusts nobody. The access rules are stated on each method and checked by the
+ * a service. Core trusts its caller; AccessGate trusts nobody. The access rules are stated on each method and checked by the
  * private methods at the end; they live here and nowhere else.
  *
  * - Each task has its own members, each with a role, `TaskRole` in models/task.ts; roles rank viewer < editor < manager: a
@@ -64,8 +65,8 @@ import { TaskView } from "./features/chat/taskView.ts";
  *   names nothing; `invalid_request` when the operation would break a rule of the model, listed per method. The record
  *   an access rule is checked on is looked up first, so an unknown key is a `not_found` even for a stranger.
  *   `external_service` comes only from the dictation: a failure of aiwe is recorded in the chat.
- * - A body arrives parsed by its schema in src/shared/models, which owns the format, length, and default rules; Api does not
- *   check them again.
+ * - A body arrives parsed by its schema in src/shared/models, which owns the format, length, and default rules; AccessGate
+ *   does not check them again.
  * - A write is one transaction: an error leaves nothing behind. Every write of data records one event with the user
  *   as actor, `Event` in models/event.ts, which says what each kind records and lists the writes that record none. A user
  *   changes a task only through `createTask` and `updateTask`: each moves the task's `updatedAt` to the write's time,
@@ -77,23 +78,24 @@ import { TaskView } from "./features/chat/taskView.ts";
  *   the agent acts as that user. It reads every task the user is a member of, with its comments and its history, and
  *   writes only the drafts.
  */
-export class Api {
+export class AccessGate {
 	constructor(private readonly core: Core) {}
 
-	// --- Session ---
+	// --- Auth ---
 
 	/**
-	 * Start a session. Anyone may call. Returns the user and the token to pass to every other method, or null when the
-	 * username or the password is wrong, the same answer for both. The session lasts 30 days from its last use: every
+	 * Start a session. Anyone may call. Returns the user and the token to pass to every other method. A wrong username
+	 * and a wrong password are the same `invalid_request`. After 5 of them for a username within 15 minutes, every login
+	 * for it is an `invalid_request` until the window has passed. The session lasts 30 days from its last use: every
 	 * method that takes the token moves its expiry forward. Deletes the expired sessions of every user on the way.
 	 */
-	login(username: string, password: string): { user: User; token: string } | null {
-		return this.core.services.session.login(username, password);
+	login(username: string, password: string): { user: User; token: string } {
+		return this.core.services.auth.login(username, password);
 	}
 
 	/** End the session behind the token. An unknown or expired token is a no-op: never throws. */
 	logout(token: string): void {
-		this.core.services.session.logout(token);
+		this.core.services.auth.logout(token);
 	}
 
 	/** The user behind the token. The cheapest way to learn whether a session is still live: `unauthorized` when not. */
@@ -101,7 +103,7 @@ export class Api {
 		return this.ensureAuthenticated(token);
 	}
 
-	/** Whether the database has no user yet, `SetupState` in models/user.ts. Anyone may call, logged in or not. */
+	/** Whether the database has no user yet, `SetupState` in models/auth.ts. Anyone may call, logged in or not. */
 	getSetupState(): SetupState {
 		return { needed: this.core.services.user.isEmpty() };
 	}
@@ -115,7 +117,20 @@ export class Api {
 	setup(input: Setup): { user: User; token: string } {
 		if (!this.core.services.user.isEmpty()) throw new AppError("invalid_request", "The app is set up already: log in");
 		const user = this.core.services.user.createUser(input.username, { ...input, isAdmin: true });
-		return { user, token: this.core.services.session.createSession(user.username) };
+		return { user, token: this.core.services.auth.createSession(user.username) };
+	}
+
+	/**
+	 * Change the password of the user behind the token. Any user may call. `input.currentPassword` must be the password
+	 * in force; else `invalid_request`, and nothing changes. Every other session of the user ends; the session behind
+	 * `token` stays, so the user stays logged in. An admin who forgot theirs is reset by another admin with `setPassword`.
+	 */
+	changePassword(token: string, input: PasswordChange): void {
+		const user = this.ensureAuthenticated(token);
+		if (!this.core.services.user.checkPassword(user.username, input.currentPassword)) {
+			throw new AppError("invalid_request", "The current password is wrong");
+		}
+		this.core.services.user.setPassword(user.username, user.username, input.newPassword, token);
 	}
 
 	// --- Users ---
@@ -144,19 +159,6 @@ export class Api {
 		const user = this.ensureAdmin(token);
 		if (username === user.username && !isAdmin) throw new AppError("invalid_request", "You cannot clear your own admin flag");
 		return this.core.services.user.setAdmin(user.username, username, isAdmin);
-	}
-
-	/**
-	 * Change the password of the user behind the token. Any user may call. `input.currentPassword` must be the password
-	 * in force; else `invalid_request`, and nothing changes. Every other session of the user ends; the session behind
-	 * `token` stays, so the user stays logged in. An admin who forgot theirs is reset by another admin with `setPassword`.
-	 */
-	changePassword(token: string, input: PasswordChange): void {
-		const user = this.ensureAuthenticated(token);
-		if (!this.core.services.user.checkPassword(user.username, input.currentPassword)) {
-			throw new AppError("invalid_request", "The current password is wrong");
-		}
-		this.core.services.user.setPassword(user.username, user.username, input.newPassword, token);
 	}
 
 	/**
@@ -535,13 +537,13 @@ export class Api {
 	 */
 	setPushSubscription(token: string, device: PushDevice): void {
 		this.ensureAuthenticated(token);
-		this.core.services.session.setPushSubscription(token, device);
+		this.core.services.auth.setPushSubscription(token, device);
 	}
 
 	/** Take the push subscription off the caller's session, when the user turns push off on the device. Any user may call. */
 	removePushSubscription(token: string): void {
 		this.ensureAuthenticated(token);
-		this.core.services.session.removePushSubscription(token);
+		this.core.services.auth.removePushSubscription(token);
 	}
 
 	// --- Chat ---
@@ -763,7 +765,7 @@ export class Api {
 
 	/** The user behind a live token; anyone else gets an `unauthorized`. */
 	private ensureAuthenticated(token: string): User {
-		const user = this.core.services.session.getUserByToken(token);
+		const user = this.core.services.auth.getUserByToken(token);
 		if (user === null) throw new AppError("unauthorized", "Not logged in");
 		return user;
 	}

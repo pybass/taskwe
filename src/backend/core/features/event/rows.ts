@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ActivityEntry, AdminEvent, TaskEvent } from "#shared/models/event.ts";
 import { jsonText } from "../../db/json.ts";
-import { tagsJson } from "../task/models.ts";
+import { tagsJson } from "../task/rows.ts";
 
 /** An event's columns aliased to the JSON names, qualified so a join is unambiguous; parsed with the rows below. */
 export const EVENT_COLUMNS =

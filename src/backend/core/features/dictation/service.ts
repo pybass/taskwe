@@ -2,9 +2,6 @@ import { z } from "zod";
 import type { Core } from "../../core.ts";
 import { AppError } from "../../errors.ts";
 
-/** Where voxo is and its token, from `VOXO_URL` and `VOXO_TOKEN`. */
-export type VoxoConfig = { url: string; token: string };
-
 /** The speech models as voxo lists them; only a downloaded one can take a dictation. */
 const VoxoModels = z.array(z.object({ id: z.string(), downloaded: z.boolean() }));
 
@@ -17,7 +14,7 @@ export class DictationService {
 	 * goes to the log, for the admin, since the chat works without a microphone.
 	 */
 	async listSpeechModels(): Promise<string[]> {
-		if (this.core.voxo === null) return [];
+		if (this.core.config.voxo === null) return [];
 		try {
 			return VoxoModels.parse(JSON.parse(await this.callVoxo("GET", "/models", 5_000)))
 				.filter((model) => model.downloaded)
@@ -45,7 +42,7 @@ export class DictationService {
 
 	/** The body of the answer of voxo to one request with its token; anything but a success is an error, see `dictate`. */
 	private async callVoxo(method: string, path: string, timeoutMs: number, sound?: ArrayBuffer): Promise<string> {
-		const voxo = this.core.voxo;
+		const { voxo } = this.core.config;
 		if (voxo === null) {
 			throw new AppError("invalid_request", "Dictation is not set up: the admin has not connected voxo to taskwe.");
 		}

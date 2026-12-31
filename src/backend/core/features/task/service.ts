@@ -18,7 +18,7 @@ import {
 import type { Core } from "../../core.ts";
 import { AppError } from "../../errors.ts";
 import type { NewTaskEvent } from "../event/service.ts";
-import { normalizeMembers, normalizeTags, READABLE_TASKS, TAGGED_TASKS, TASK_COLUMNS, TaskRow } from "./models.ts";
+import { normalizeMembers, normalizeTags, READABLE_TASKS, TAGGED_TASKS, TASK_COLUMNS, TaskRow } from "./rows.ts";
 
 /** An assignee must be an editor or a manager of the task. */
 function assertAssignee(members: TaskMember[], assignee: string | null): void {
@@ -78,8 +78,8 @@ function patchChecklist(
 }
 
 /**
- * Owner of the `tasks`, `task_members`, `task_repeat_dones`, and `task_checklist_items` tables and of the rows of `task_tags`;
- * the tag service renames the names in them.
+ * Owner of the `tasks`, `task_members`, `task_repeat_dones`, `task_checklist_items`, and `task_tags` tables. The tag service
+ * writes `task_tags` too: a rename of a tag changes its name on every task in one update, which is no change of a task.
  */
 export class TaskService {
 	constructor(private readonly core: Core) {}
@@ -181,7 +181,7 @@ export class TaskService {
 	}
 
 	/**
-	 * The members of a new task by `author`, the author a manager among them, after the checks of `Api.createTask` that
+	 * The members of a new task by `author`, the author a manager among them, after the checks of `AccessGate.createTask` that
 	 * do not involve `notify`; a draft is checked with it too.
 	 */
 	checkNewTask(author: string, input: DraftFields): TaskMember[] {
@@ -196,7 +196,7 @@ export class TaskService {
 		return members;
 	}
 
-	/** Create a task; `author` is its author and a manager of it. The rules are on `Api.createTask`. */
+	/** Create a task; `author` is its author and a manager of it. The rules are on `AccessGate.createTask`. */
 	createTask(author: string, input: NewTask): Task {
 		const members = this.checkNewTask(author, input);
 		assertNotifyUsers(members, author, input.notify);
@@ -236,7 +236,7 @@ export class TaskService {
 		return this.getTask(event.taskId);
 	}
 
-	/** Apply a patch by `actor` in one transaction at one time; the rules and the errors are on `Api.updateTask`. */
+	/** Apply a patch by `actor` in one transaction at one time; the rules and the errors are on `AccessGate.updateTask`. */
 	updateTask(actor: string, taskId: number, patch: TaskPatch): Task {
 		const task = this.getTask(taskId);
 		const {

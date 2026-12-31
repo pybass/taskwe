@@ -2,9 +2,12 @@ import { z } from "zod";
 import type { PushDevice } from "#shared/models/push.ts";
 import type { User } from "#shared/models/user.ts";
 import type { Core } from "../../core.ts";
+import { AppError } from "../../errors.ts";
 
 export const SESSION_MS = 30 * 24 * 60 * 60 * 1000; // a session lasts this long from its last use; the cookie's Max-Age
 const DAY_MS = 24 * 60 * 60 * 1000;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_FAILURES = 5;
 
 /** Only the hash is stored, so a copy of the database gives away no live token. */
 function hashToken(token: string): string {
@@ -12,13 +15,44 @@ function hashToken(token: string): string {
 }
 
 /** Owner of the `sessions` table. A token is the cookie value; the table holds its hash. A session is never exposed. */
-export class SessionService {
+export class AuthService {
+	/**
+	 * The times of the failed logins per username within the window, in memory: a restart forgets them. Keyed by
+	 * username, not by address, since behind the proxy every request has one address. Only a known username costs a
+	 * password hash, so the cap bounds the hashing an attacker can cause per user; it also locks a user out after 5
+	 * wrong passwords. Swept on every login, so the map holds at most the usernames tried in the last window.
+	 */
+	private readonly loginFailures = new Map<string, number[]>();
+
 	constructor(private readonly core: Core) {}
 
-	/** Start a session; null for a wrong username or password. Expired sessions of every user are deleted on the way. */
-	login(username: string, password: string): { user: User; token: string } | null {
-		if (!this.core.services.user.checkPassword(username, password)) return null;
+	/**
+	 * Start a session. A wrong username or password is an `invalid_request`, and so is any login for a username with 5
+	 * failures in the last 15 minutes. Expired sessions of every user are deleted on the way.
+	 */
+	login(username: string, password: string): { user: User; token: string } {
+		const now = Date.now();
+		this.sweepLoginFailures(now);
+		const failures = this.loginFailures.get(username) ?? [];
+		if (failures.length >= LOGIN_MAX_FAILURES) {
+			throw new AppError("invalid_request", "Too many failed logins. Try again in 15 minutes.");
+		}
+		if (!this.core.services.user.checkPassword(username, password)) {
+			this.loginFailures.set(username, [...failures, now]);
+			// Not `unauthorized`, which tells a client that a session has ended.
+			throw new AppError("invalid_request", "Wrong username or password.");
+		}
+		this.loginFailures.delete(username);
 		return { user: this.core.services.user.getUser(username), token: this.createSession(username) };
+	}
+
+	/** Forget the failed logins older than the window, as of `now`. */
+	private sweepLoginFailures(now: number): void {
+		for (const [username, times] of this.loginFailures) {
+			const recent = times.filter((time) => now - time < LOGIN_WINDOW_MS);
+			if (recent.length === 0) this.loginFailures.delete(username);
+			else this.loginFailures.set(username, recent);
+		}
 	}
 
 	/** A new session of the user, with its token. Expired sessions of every user are deleted on the way. */
@@ -100,6 +134,11 @@ export class SessionService {
 		this.core.db
 			.query("UPDATE sessions SET push_endpoint = NULL, push_p256dh = NULL, push_auth = NULL WHERE push_endpoint = $endpoint")
 			.run({ endpoint });
+	}
+
+	/** End every session of every user; call inside the caller's transaction. */
+	deleteAllSessions(): void {
+		this.core.db.run("DELETE FROM sessions");
 	}
 
 	/** End the user's sessions except the one behind `keepToken`; call inside the caller's transaction. */

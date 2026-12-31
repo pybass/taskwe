@@ -1,5 +1,6 @@
 import { useIsMutating, useMutation } from "@tanstack/react-query";
 import { ops } from "#shared/api/index.ts";
+import type { Credentials, PasswordChange, Setup } from "#shared/models/auth.ts";
 import { Backup, type BackupRename, type BackupUpload } from "#shared/models/backup.ts";
 import type { NewChatMessage } from "#shared/models/chat.ts";
 import type { Draft, DraftFields } from "#shared/models/draft.ts";
@@ -7,7 +8,7 @@ import type { MarkTaskRead } from "#shared/models/notification.ts";
 import type { PushDevice } from "#shared/models/push.ts";
 import type { NewTag, NewTagGroup, TagGroupOrder, TagGroupPatch, TagOrder, TagPatch } from "#shared/models/tag.ts";
 import type { NewTask, Task, TaskPatch } from "#shared/models/task.ts";
-import type { Credentials, NewUser, PasswordChange, PasswordSet, Setup } from "#shared/models/user.ts";
+import type { NewUser, PasswordSet } from "#shared/models/user.ts";
 import { subscribeToPush, unsubscribeFromPush } from "../utils/push.ts";
 import { call, postForm } from "./httpClient.ts";
 import { invalidateTaskQueries, queryClient } from "./queryClient.ts";

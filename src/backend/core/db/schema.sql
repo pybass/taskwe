@@ -15,7 +15,7 @@
 -- columns are events.data and drafts.data, documents that no read filters on; a tag rename finds and rewrites the tags
 -- in drafts.data.
 -- AUTOINCREMENT on the ids of tasks, events, and chat messages: an id is never reused after a delete. A
--- restore keeps the counters at the higher of the two databases' (Core.replaceDatabase), so a task id in a link never
+-- restore keeps the counters at the higher of the two databases' (BackupService.restoreBackup), so a task id in a link never
 -- names a second task.
 
 -- A user; see models/user.ts. Never renamed and never deleted by the app: every author, member, and assignee column below,

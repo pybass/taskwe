@@ -15,13 +15,13 @@ export const BackupFileName = z
 /**
  * The name an admin gives a backup: a `BackupFileName`, 100 characters at most. A new backup is named by its UTC time,
  * `taskwe-2026-09-12T10-30-00Z.db`. The one the app makes at start before a migration adds `-before-v3`, v3 the first
- * migration applied. An admin renames a backup to anything that fits, see `Api.renameBackup`.
+ * migration applied. An admin renames a backup to anything that fits, see `AccessGate.renameBackup`.
  */
 export const BackupName = BackupFileName.max(100);
 
 /**
  * How a database differs from the schema of this build, one line each, empty when it matches: the live one on
- * `Api.checkSchema`, a backup file in its `BackupInfo`. A line names the schema version, or an object missing, extra,
+ * `AccessGate.checkSchema`, a backup file in its `BackupInfo`. A line names the schema version, or an object missing, extra,
  * or different, a difference down to the part of a table: `differs: table sessions indexes`, with the expected and the
  * found value.
  */
@@ -29,7 +29,7 @@ export const SchemaDifferences = z.array(z.string());
 export type SchemaDifferences = z.infer<typeof SchemaDifferences>;
 
 /**
- * What a backup file holds, read from the file itself each time the list is built, see `Api.listBackups`. A few small
+ * What a backup file holds, read from the file itself each time the list is built, see `AccessGate.listBackups`. A few small
  * indexed queries and the schema pragmas on the file opened read-only; the live database is not touched.
  */
 export const BackupInfo = z.object({
@@ -44,9 +44,9 @@ export type BackupInfo = z.infer<typeof BackupInfo>;
 /**
  * One backup file in `backups/` under the data path: a consistent copy of the whole SQLite database, users' password
  * hashes and sessions included, made while the server runs or uploaded by an admin. Admin only. What making one does is
- * on `Api.createBackup`, an upload on `Api.uploadBackup`. A restore is `Api.restoreBackup`; by hand, copying the file
- * over `taskwe.db` with the service stopped, only when the app cannot start. A backup carries the schema of the binary
- * that made it, so after a migration edit it restores only with that binary.
+ * on `AccessGate.createBackup`, an upload on `AccessGate.uploadBackup`. A restore is `AccessGate.restoreBackup`; by hand,
+ * copying the file over `taskwe.db` with the service stopped, only when the app cannot start. A backup carries the schema
+ * of the binary that made it, so after a migration edit it restores only with that binary.
  */
 export const Backup = z.object({
 	name: stored(BackupName),
@@ -55,10 +55,10 @@ export const Backup = z.object({
 });
 export type Backup = z.infer<typeof Backup>;
 
-/** The name an uploaded file is saved under, the multipart field `name` of `Api.uploadBackup`. Admin only; must be free. */
+/** The name an uploaded file is saved under, the field `name` of `AccessGate.uploadBackup`. Admin only; must be free. */
 export const BackupUpload = z.object({ name: BackupName });
 export type BackupUpload = z.infer<typeof BackupUpload>;
 
-/** The body that renames a backup. Admin only; the new name must be free, see `Api.renameBackup`. */
+/** The body that renames a backup. Admin only; the new name must be free, see `AccessGate.renameBackup`. */
 export const BackupRename = z.object({ name: BackupName });
 export type BackupRename = z.infer<typeof BackupRename>;

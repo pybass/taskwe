@@ -1,8 +1,8 @@
 import { z } from "zod";
 import type { ActivityEntry } from "#shared/models/event.ts";
 import type { Core } from "../../core.ts";
-import { ACTIVITY_COLUMNS, ActivityRow } from "../event/models.ts";
-import { READABLE_TASKS } from "../task/models.ts";
+import { ACTIVITY_COLUMNS, ActivityRow } from "../event/rows.ts";
+import { READABLE_TASKS } from "../task/rows.ts";
 
 /** The unread rows of `$username` with their event and task `t`, over the tasks the user is a member of now. */
 const UNREAD_FROM = `FROM notifications n JOIN events ON events.id = n.event_id JOIN tasks t ON t.id = events.task_id

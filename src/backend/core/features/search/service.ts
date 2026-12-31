@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { SearchFound, SearchPage, SearchQuery, SnippetPart } from "#shared/models/search.ts";
 import { TASK_PAGE_SIZE } from "#shared/models/task.ts";
 import type { Core } from "../../core.ts";
-import { READABLE_TASKS, TAGGED_TASKS, TASK_COLUMNS, TaskRow } from "../task/models.ts";
+import { READABLE_TASKS, TAGGED_TASKS, TASK_COLUMNS, TaskRow } from "../task/rows.ts";
 
 // A word as the unicode61 tokenizer sees one: a run of letters and digits. Marks too, so an accent stays in its word.
 const WORD = /[\p{L}\p{N}\p{M}\p{Co}]+/gu;

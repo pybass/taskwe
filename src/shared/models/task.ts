@@ -117,7 +117,7 @@ export type Task = z.infer<typeof Task>;
 
 /**
  * Whether the user's role in the task is `minRole` or higher; false for a non-member, the admin flag giving no role.
- * The one access rule both sides share: `Api` checks a method's lowest role with it, and a page hides what the role
+ * The one access rule both sides share: `AccessGate` checks a method's lowest role with it, and a page hides what the role
  * cannot do with the same call. The page never decides; a hidden button is a 403 saved.
  */
 export function hasTaskRole(user: User, task: Pick<Task, "members">, minRole: TaskRole): boolean {
@@ -146,7 +146,7 @@ export function sameMembers(a: TaskMember[], b: TaskMember[]): boolean {
 
 /**
  * The task behind a mention, `#42` or a `/t/42` URL in a body or a comment: what the link a page renders shows.
- * Read through `Api.getTaskMention`, which answers only for a task the caller may read.
+ * Read through `AccessGate.getTaskMention`, which answers only for a task the caller may read.
  */
 export const TaskMention = Task.pick({ id: true, title: true, closedAt: true });
 export type TaskMention = z.infer<typeof TaskMention>;
@@ -198,7 +198,7 @@ export type NewTask = z.infer<typeof NewTask>;
  * The one write of a task after its creation, the update form: every change goes through it, so one press of the user
  * is one patch, one event, and one notify list, with no exception. Only the given fields change; works on a closed
  * task too. A new assignee follows the rule of `NewTask`. A patch that changes nothing and adds no comment is
- * rejected. The rest of the contract is on `Api.updateTask`.
+ * rejected. The rest of the contract is on `AccessGate.updateTask`.
  */
 export const TaskPatch = z
 	.object({

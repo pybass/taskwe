@@ -10,8 +10,8 @@ const COLUMNS = "username, is_admin AS isAdmin, created_at AS createdAt";
 const UserRow = User.extend({ isAdmin: z.literal([0, 1]).transform((flag) => flag === 1) });
 
 /**
- * Owner of the `users` table, except `draft_cycle_position`, which only the draft service reads and writes. Every write
- * here records its event, by the actor given.
+ * Owner of the `users` table. Every write here records its event, by the actor given. The draft service writes the column
+ * `draft_cycle_position` too, and alone reads it: it numbers the drafts of the user and says nothing about the user.
  */
 export class UserService {
 	constructor(private readonly core: Core) {}
@@ -101,7 +101,7 @@ export class UserService {
 			this.core.db.query("UPDATE users SET password_hash = $hash WHERE username = $username").run({ hash, username });
 			// When an admin sets another user's password, the admin's own token is not among that user's sessions,
 			// so every session of that user ends.
-			this.core.services.session.deleteOtherSessions(username, currentToken);
+			this.core.services.auth.deleteOtherSessions(username, currentToken);
 			this.core.services.event.recordEvent({
 				kind: "user.passwordChanged",
 				taskId: null,

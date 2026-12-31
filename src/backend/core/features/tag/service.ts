@@ -25,8 +25,9 @@ function sortByPosition<T extends { name: string; position: number }>(items: T[]
 }
 
 /**
- * Owner of the `tags` and `tag_groups` tables and of the names in `task_tags`: a rename of a tag rewrites them. Every write
- * but a change of order records its event, by the actor given.
+ * Owner of the `tags` and `tag_groups` tables. Every write but a change of order records its event, by the actor given.
+ * Writes `task_tags` of the task service too: a rename of a tag changes its name on every task in one update, which is no
+ * change of a task.
  */
 export class TagService {
 	constructor(private readonly core: Core) {}

@@ -1,4 +1,5 @@
-import { Credentials, PasswordChange, Setup, SetupState, User } from "#shared/models/user.ts";
+import { Credentials, PasswordChange, Setup, SetupState } from "#shared/models/auth.ts";
+import { User } from "#shared/models/user.ts";
 import { operations } from "#shared/operation.ts";
 
 /**

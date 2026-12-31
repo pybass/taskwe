@@ -1,12 +1,12 @@
 import { ops } from "#shared/api/index.ts";
-import type { Api } from "../../core/api.ts";
+import type { AccessGate } from "../../core/accessGate.ts";
 import { serve } from "../http.ts";
 
 /** The routes of Web Push on the caller's device. */
-export function createPushRoutes(api: Api) {
+export function createPushRoutes(gate: AccessGate) {
 	return serve(ops.push, {
-		getPushConfig: (token) => api.getPushConfig(token),
-		setPushSubscription: (token, { body }) => api.setPushSubscription(token, body),
-		removePushSubscription: (token) => api.removePushSubscription(token),
+		getPushConfig: (token) => gate.getPushConfig(token),
+		setPushSubscription: (token, { body }) => gate.setPushSubscription(token, body),
+		removePushSubscription: (token) => gate.removePushSubscription(token),
 	});
 }

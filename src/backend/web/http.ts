@@ -45,7 +45,7 @@ export function handle(handler: (req: BunRequest) => Response | Promise<Response
 	};
 }
 
-/** The session token of the request, or "" without the cookie: a missing one and a dead one are the same `unauthorized` from Api. */
+/** The session token of the request, or "" without the cookie: a missing and a dead one get the same `unauthorized`. */
 export function sessionToken(req: BunRequest): string {
 	return req.cookies.get(SESSION_COOKIE) ?? "";
 }

@@ -621,7 +621,7 @@ function pickBody(theme: Theme, taskCount: number): string {
 // Database: the cast is written first, so the timeline finds every user and tag in place.
 
 clock = start;
-const core = new Core(DATA_PATH);
+const core = new Core({ dataPath: DATA_PATH, siteUrl: "https://localhost", aiwe: null, voxo: null });
 
 // A new database has no user and no tag: the admin is made here, as /setup would.
 core.services.user.createUser("admin", { username: "admin", password: "admin", isAdmin: true });
@@ -705,7 +705,7 @@ function planComment(ref: Ref, at: number, body?: string): void {
 
 function planCommentEdit(ref: Ref, at: number): void {
 	planUpdate(ref, at, (task) => {
-		// The rule of Api.updateTask's `editComment`: the author, while still an editor of the task.
+		// The rule of AccessGate.updateTask's `editComment`: the author, while still an editor of the task.
 		const writers = writersOf(task.members);
 		const added = core.services.event
 			.listTaskEvents(ref.taskId)

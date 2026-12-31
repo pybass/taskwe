@@ -2,7 +2,7 @@ import { Button, Group, Paper, PasswordInput, Stack } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { notifications } from "@mantine/notifications";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { PasswordChange } from "#shared/models/user.ts";
+import { PasswordChange } from "#shared/models/auth.ts";
 import { api } from "@/api/index.ts";
 import { ErrorMessage } from "@/components/ErrorMessage.tsx";
 import { PageHeader } from "@/components/PageHeader.tsx";

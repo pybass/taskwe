@@ -1,8 +1,8 @@
 import { ops } from "#shared/api/index.ts";
-import type { Api } from "../../core/api.ts";
+import type { AccessGate } from "../../core/accessGate.ts";
 import { serve } from "../http.ts";
 
 /** The route of the text search. */
-export function createSearchRoutes(api: Api) {
-	return serve(ops.search, { searchTasks: (token, { query }) => api.searchTasks(token, query) });
+export function createSearchRoutes(gate: AccessGate) {
+	return serve(ops.search, { searchTasks: (token, { query }) => gate.searchTasks(token, query) });
 }

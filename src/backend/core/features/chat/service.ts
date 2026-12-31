@@ -10,9 +10,6 @@ const KEPT_MESSAGES = 50;
 /** The earlier messages each prompt carries, so a short correction is understood. */
 const PROMPT_MESSAGES = 6;
 
-/** Where aiwe is and the token the two apps share, from `AIWE_URL` and `AIWE_TOKEN`. */
-export type AiweConfig = { url: string; token: string };
-
 const MESSAGE_COLUMNS = `id, text, created_at AS createdAt,
 	CASE WHEN answer IS NOT NULL THEN 'done' WHEN error IS NOT NULL THEN 'failed' ELSE 'writing' END AS status,
 	answer, error`;
@@ -279,7 +276,7 @@ export class ChatService {
 	 * within the 10 s Bun gives a request: every call of this API returns at once.
 	 */
 	private async callAiwe(username: string, method: string, path: string, body?: unknown): Promise<Response> {
-		const aiwe = this.core.aiwe;
+		const { aiwe } = this.core.config;
 		if (aiwe === null) {
 			throw new AppError("invalid_request", "The chat is not set up: the admin has not connected aiwe to taskwe.");
 		}

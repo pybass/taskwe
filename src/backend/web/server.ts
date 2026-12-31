@@ -5,7 +5,7 @@ import icon512 from "../../frontend/icon-512.png" with { type: "file" };
 import iconDictate from "../../frontend/icon-dictate-192.png" with { type: "file" };
 import index from "../../frontend/index.html";
 import sw from "../../frontend/sw.js" with { type: "file" };
-import type { Api } from "../core/api.ts";
+import type { AccessGate } from "../core/accessGate.ts";
 import { AppError } from "../core/errors.ts";
 import { handle, mergeRoutes, type RouteTable } from "./http.ts";
 import { createAuthRoutes } from "./routes/auth.ts";
@@ -26,21 +26,21 @@ import { createUserRoutes } from "./routes/user.ts";
  * `hostname` is the address to listen on: loopback when the reverse proxy is on the same host, `0.0.0.0` in a
  * container. `secureCookie`: whether the site is served over HTTPS, so the session cookie gets `Secure`.
  */
-export function createServer(api: Api, hostname: string, secureCookie: boolean): Server<undefined> {
+export function createServer(gate: AccessGate, hostname: string, secureCookie: boolean): Server<undefined> {
 	// By the names of `ops`, so the type check fails when a group is not served.
 	const tables: Record<keyof typeof ops, RouteTable> = {
-		auth: createAuthRoutes(api, secureCookie),
-		backup: createBackupRoutes(api),
-		chat: createChatRoutes(api),
-		dictation: createDictationRoutes(api),
-		draft: createDraftRoutes(api),
-		event: createEventRoutes(api),
-		notification: createNotificationRoutes(api),
-		push: createPushRoutes(api),
-		search: createSearchRoutes(api),
-		tag: createTagRoutes(api),
-		task: createTaskRoutes(api),
-		user: createUserRoutes(api),
+		auth: createAuthRoutes(gate, secureCookie),
+		backup: createBackupRoutes(gate),
+		chat: createChatRoutes(gate),
+		dictation: createDictationRoutes(gate),
+		draft: createDraftRoutes(gate),
+		event: createEventRoutes(gate),
+		notification: createNotificationRoutes(gate),
+		push: createPushRoutes(gate),
+		search: createSearchRoutes(gate),
+		tag: createTagRoutes(gate),
+		task: createTaskRoutes(gate),
+		user: createUserRoutes(gate),
 	};
 	return Bun.serve({
 		// PORT comes from the environment, read by Bun.serve itself.
@@ -48,7 +48,7 @@ export function createServer(api: Api, hostname: string, secureCookie: boolean):
 		// No `development`: Bun serves a production bundle, and a development one with hot reload under `bun --watch`,
 		// which only scripts/dev.ts uses.
 		routes: {
-			...mergeRoutes(...Object.values(tables), createMcpRoutes(api)),
+			...mergeRoutes(...Object.values(tables), createMcpRoutes(gate)),
 			// Keeps an unknown API path from falling through to the SPA with a 200.
 			"/api/*": handle(() => {
 				throw new AppError("not_found", "Not found.");

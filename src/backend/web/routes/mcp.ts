@@ -13,7 +13,7 @@ import {
 } from "#shared/models/agent.ts";
 import { DraftNumber } from "#shared/models/task.ts";
 import pkg from "../../../../package.json";
-import type { Api } from "../../core/api.ts";
+import type { AccessGate } from "../../core/accessGate.ts";
 import { AppError } from "../../core/errors.ts";
 import { handle, type RouteTable } from "../http.ts";
 
@@ -60,20 +60,20 @@ function tool<T>(name: string, description: string, input: z.ZodType<T>, call: (
 const NoArguments = z.object({});
 const DraftKey = z.object({ draftNumber: DraftNumber });
 
-/** Every tool of the agent: each one Api method of the agent, which checks the token. */
-function createTools(api: Api): Tool[] {
+/** Every tool of the agent: each calls one method of the agent in AccessGate, which checks the token. */
+function createTools(gate: AccessGate): Tool[] {
 	return [
 		tool(
 			"list_users",
 			"The usernames of every user of taskwe: the people a task or a draft may name.",
 			NoArguments,
-			(agentToken) => api.agentListUsers(agentToken),
+			(agentToken) => gate.agentListUsers(agentToken),
 		),
 		tool(
 			"list_tags",
 			"The names of every tag, in the order of the tag list. A draft may carry only these tags.",
 			NoArguments,
-			(agentToken) => api.agentListTags(agentToken),
+			(agentToken) => gate.agentListTags(agentToken),
 		),
 		tool(
 			"list_tasks",
@@ -82,14 +82,14 @@ function createTools(api: Api): Tool[] {
 				"dueTo are days, both included; dueTo alone includes the late tasks. sort is updated or created, newest first, or " +
 				"due, soonest first; order turns it around.",
 			AgentTaskListQuery,
-			(agentToken, query) => api.agentListTasks(agentToken, query),
+			(agentToken, query) => gate.agentListTasks(agentToken, query),
 		),
 		tool(
 			"search_tasks",
 			"The tasks the user sees whose title, body, or comments hold every word of words, each as the start of a word, best " +
 				"match first, as short rows with an excerpt of the place found, 20 a page. One or two short word stems find the most.",
 			AgentTaskSearch,
-			(agentToken, search) => api.agentSearchTasks(agentToken, search),
+			(agentToken, search) => gate.agentSearchTasks(agentToken, search),
 		),
 		tool(
 			"get_task",
@@ -97,7 +97,7 @@ function createTools(api: Api): Tool[] {
 				"many are left out, and commentsBefore, the number of the oldest comment you have, reads the ones before it. " +
 				"repeatDones holds the latest 20 dones of doneCount.",
 			AgentTaskQuery,
-			(agentToken, query) => api.agentGetTask(agentToken, query),
+			(agentToken, query) => gate.agentGetTask(agentToken, query),
 		),
 		tool(
 			"get_task_history",
@@ -106,10 +106,10 @@ function createTools(api: Api): Tool[] {
 				"entries: olderEntries says how many are left out, and eventsBefore, the eventId of the oldest entry you have, " +
 				"reads the ones before it.",
 			AgentHistoryQuery,
-			(agentToken, query) => api.agentGetTaskHistory(agentToken, query),
+			(agentToken, query) => gate.agentGetTaskHistory(agentToken, query),
 		),
 		tool("list_drafts", "The drafts of the user, last written first, each with its number.", NoArguments, (agentToken) =>
-			api.agentListDrafts(agentToken),
+			gate.agentListDrafts(agentToken),
 		),
 		tool(
 			"create_draft",
@@ -117,21 +117,21 @@ function createTools(api: Api): Tool[] {
 				"nobody. An unknown user, an assignee who is not the user or a member with the role editor or manager, a tag not " +
 				"in list_tags, or two tags of a group that allows one per task is an error.",
 			AgentNewDraft,
-			(agentToken, fields) => api.agentCreateDraft(agentToken, fields),
+			(agentToken, fields) => gate.agentCreateDraft(agentToken, fields),
 		),
 		tool(
 			"update_draft",
 			"Change the given fields of the draft draftNumber and return it whole. A field left out stays as it is; null, or an empty " +
 				"text or list, clears it. A list replaces the whole list. Checked as create_draft.",
 			AgentDraftPatch.extend(DraftKey.shape),
-			(agentToken, { draftNumber, ...patch }) => api.agentUpdateDraft(agentToken, draftNumber, patch),
+			(agentToken, { draftNumber, ...patch }) => gate.agentUpdateDraft(agentToken, draftNumber, patch),
 		),
 		tool(
 			"delete_draft",
 			"Delete the draft draftNumber, when the user no longer wants it.",
 			DraftKey,
 			(agentToken, { draftNumber }) => {
-				api.agentDeleteDraft(agentToken, draftNumber);
+				gate.agentDeleteDraft(agentToken, draftNumber);
 				return "Deleted.";
 			},
 		),
@@ -149,8 +149,8 @@ function rpcError(id: string | number | null, code: number, message: string): Re
 }
 
 /** The one route of the MCP server, with the tools of the agent. */
-export function createMcpRoutes(api: Api): RouteTable {
-	const tools = createTools(api);
+export function createMcpRoutes(gate: AccessGate): RouteTable {
+	const tools = createTools(gate);
 	return {
 		"/mcp": {
 			// No stream from the server: every answer comes with its request.
@@ -158,7 +158,7 @@ export function createMcpRoutes(api: Api): RouteTable {
 			// A token that ended is a 401 from `handle`, before any method runs.
 			POST: handle(async (req) => {
 				const agentToken = req.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1] ?? "";
-				api.getAgentUser(agentToken);
+				gate.getAgentUser(agentToken);
 				const body: unknown = await req.json().catch(() => undefined);
 				const message = RpcMessage.safeParse(body);
 				if (!message.success) return rpcError(null, body === undefined ? -32700 : -32600, "Not a JSON-RPC request");

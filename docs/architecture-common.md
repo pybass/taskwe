@@ -81,10 +81,10 @@ src/
     models/            the models, one file per feature
     api/               the operations of the API, one file per feature
   backend/
-    main.ts            reads the settings, starts the app
+    main.ts            reads and checks the settings, starts the app
     core/              the whole app, without HTTP
-      core.ts          Core
-      api.ts           Api
+      core.ts          Core, Config
+      accessGate.ts    AccessGate
       errors.ts        AppError
       db/              the connection, schema.sql, the migrations
       features/        one folder per feature
@@ -101,7 +101,7 @@ scripts/               development and deploy
 The calls go one way:
 
 ```
-web client → web/ → Api → service → SQLite
+web client → web/ → AccessGate → service → SQLite
 ```
 
 - `core/` never imports `web/`, `shared/api/`, or `shared/operation.ts`: it knows no paths and no methods of HTTP.
@@ -114,10 +114,8 @@ web client → web/ → Api → service → SQLite
 
 - `base.ts`: the basic types, such as an id, a time, and a day.
 - `error.ts`: the error answer of the API.
-- `operation.ts`: how an operation is described.
-
-A new app copies them from an existing one, with the two functions that use the descriptions: `serve` in
-`src/backend/web/http.ts` and `call` in `src/frontend/api/httpClient.ts`.
+- `operation.ts`: how an operation is described. Two functions use the descriptions: `serve` in
+  `src/backend/web/http.ts` and `call` in `src/frontend/api/httpClient.ts`.
 
 **Models.** Every model of the app is in `models/`, also one that only the server uses now. It is a zod schema, or a plain
 type when nothing parses it.
@@ -133,12 +131,16 @@ type when nothing parses it.
 **Operations.** An operation of the API is described once, in `api/`: the method, the path, and the models that go in
 and out. The server and every client use this description, so the type check finds a call that does not match the
 server. The server checks what comes in, and the client checks the answer. The name of an operation is the name of its
-method in `Api`. Files, and protocols that are not ours, have routes of their own without a description.
+method in `AccessGate`. Files, and protocols that are not ours, have routes of their own without a description.
 
 ## Backend
 
 **Core.** `core/` is the whole app. It knows nothing of its clients or of the requests they send. The class `Core` opens
 the database, creates one service per feature, and runs the migrations. The services are listed there by hand.
+
+**Settings.** `main.ts` reads the environment variables, checks them, and gives `Core` all it needs as one object:
+`new Core(config)`. The type `Config` is in `core.ts`, with a comment on every setting. A service reads a setting from
+`this.core.config`, never from the environment. What only the HTTP server needs, such as its address, goes to `web/`.
 
 **Services.** The code of a feature is in the folder `core/features/<feature>/`. Its service, `service.ts`, holds its SQL
 and its rules.
@@ -146,21 +148,24 @@ and its rules.
 - A service gets `Core` in its constructor and reaches everything through it: `this.core.db` for the database,
   `this.core.services.<other>` for another feature. There is no other wiring.
 - A service trusts its caller and does not check who acts. A user comes in as data.
-- How the rows of the database become models is in the service, or in `models.ts` beside it.
+- One service writes to a table, and the comment on the service names its tables. Any service may read any table in its
+  SQL. Several services write to one table only when there is a strong need, and the comment on each of them says why.
+- How the rows of the database become models is in the service, or in `rows.ts` beside it. Another service that reads
+  the same rows imports it.
 - A write that changes several rows is one transaction.
 - When the app calls another app, one service does it. The address and the token of that app never reach a client.
 
-**Api.** The class `Api` is the only door into the app for a client. A client gets `Api` and never `Core`, so it cannot
-skip an access check.
+**AccessGate.** The class `AccessGate` is the only way into the app for a client. A client gets `AccessGate` and never
+`Core`, so it cannot skip an access check.
 
 - A method takes the session token, finds the user, checks that the user may do this, and calls the services.
 - Only what comes before the login, such as the login itself, takes no token. An app may add methods with a token of
   another kind, such as that of an AI agent.
 - All the access rules are here and nowhere else.
 
-**Web.** `web/` turns HTTP into calls of `Api`. It checks the input with the shared schemas, calls one method, and sends
-the answer. It holds no rules of the app. It also serves the web client, for every path that is not of the API. The web
-client keeps the session token in a cookie that its scripts cannot read.
+**Web.** `web/` turns HTTP into calls of `AccessGate`. It checks the input with the shared schemas, calls one method, and
+sends the answer. It holds no rules of the app. It also serves the web client, for every path that is not of the API.
+The web client keeps the session token in a cookie that its scripts cannot read.
 
 ## Database
 
@@ -173,7 +178,6 @@ client keeps the session token in a cookie that its scripts cannot read.
 - Each migration runs in one transaction. Foreign keys are off while it runs and are checked before it is saved.
 - The app does not open a database that a newer version has migrated.
 - `db/db.ts` opens the database, the same way in every app: foreign keys are on, and a missing query parameter is an error.
-  A new app copies this file.
 - Columns are `snake_case` in the database and `camelCase` in the code.
 
 How a record is named:
@@ -241,14 +245,32 @@ The full contract of the code is in its comments, not in the docs. A file that h
 
 | File                             | Holds                                                                                        |
 | -------------------------------- | -------------------------------------------------------------------------------------------- |
-| `src/backend/core/api.ts`        | Every operation: who may call it, what it does, its side effects, its errors.                |
+| `src/backend/core/accessGate.ts` | Every operation: who may call it, what it does, its side effects, its errors.                |
 | `src/backend/core/db/schema.sql` | The SQLite schema: what the database enforces, the cascades, the indexes.                    |
 | `src/shared/base.ts`             | The basic types: ids, times, days, and the conventions of every field.                       |
 | `src/shared/error.ts`            | The error answer of the API: its body, each code with its status, and when to add a new one. |
 | `src/shared/models/*.ts`         | The models of each feature. The app lists them in its own architecture file.                 |
 
 A rule is stated in full once, in its reference file. Other places say it in one line at most and
-name the symbol, such as `Api.updateNote`, not the file.
+name the symbol, such as `AccessGate.updateNote`, not the file.
+
+## What a new app copies
+
+These files know nothing of the features. A new app copies them from an existing one:
+
+| File                                                | Holds                                                                    |
+| --------------------------------------------------- | ------------------------------------------------------------------------ |
+| `src/shared/base.ts`, `error.ts`, `operation.ts`    | the basic types, the error answer, how an operation is described         |
+| `src/backend/core/errors.ts`                        | `AppError`                                                               |
+| `src/backend/core/db/db.ts`                         | opens and migrates the database; one error text in it has the app's name |
+| `src/backend/core/db/json.ts`, `sql.d.ts`           | reads a JSON column; the type of an imported `.sql` file                 |
+| `src/backend/core/db/structure.ts`                  | compares the structure of two databases                                  |
+| `tests/core.test.ts`, the test of the two schemas   | checks that `schema.sql` and the migrations give the same structure      |
+| `src/backend/web/http.ts`, `build.ts`               | `serve`, the error answers, and the name of the build                    |
+| `src/frontend/api/httpClient.ts`, `call` and errors | calls an operation from the web client                                   |
+
+`main.ts`, `core.ts`, `accessGate.ts`, and `web/server.ts` name the features, so a new app writes its own after the same
+model.
 
 ## How to add a feature
 
@@ -257,7 +279,7 @@ For the feature `note`:
 1. `src/shared/models/note.ts`: its models.
 2. `src/backend/core/db/`: its tables, in `schema.sql` and in a new migration.
 3. `src/backend/core/features/note/service.ts`: `NoteService`, added to the list in `Core`.
-4. `src/backend/core/api.ts`: its methods, with the access checks.
+4. `src/backend/core/accessGate.ts`: its methods, with the access checks.
 5. `src/shared/api/note.ts`: its operations, added to `index.ts` there.
 6. `src/backend/web/routes/note.ts`: its routes, added to `web/server.ts`.
 7. `src/frontend/api/`: its queries and mutations.

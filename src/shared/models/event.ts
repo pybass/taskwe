@@ -11,7 +11,7 @@ import { Username } from "#shared/models/user.ts";
 /** The value before and after, in full, null included: the events are the edit history. */
 const Change = <T extends z.ZodType>(value: T) => z.object({ from: value, to: value });
 
-/** `Api.createTask`: the task as written, the author among the members, the checklist's items in order, all unchecked. */
+/** `AccessGate.createTask`: the task as written, the author among the members, the checklist's items in order, all unchecked. */
 export const TaskCreatedData = z.object({
 	title: stored(TaskTitle),
 	body: stored(TaskBody),
@@ -27,7 +27,7 @@ export const TaskCreatedData = z.object({
 const Some = <T extends z.ZodType>(item: T) => z.array(item).min(1).optional();
 
 /**
- * `Api.updateTask`: the keys of the parts of the patch that differ from the task, in the order they apply. At least
+ * `AccessGate.updateTask`: the keys of the parts of the patch that differ from the task, in the order they apply. At least
  * one key: a patch that changes nothing is rejected before the write. A done writes `dueDate` only when the day
  * differs; the event's id is the done's `eventId` in `repeatDones`. A member list that clears the assignee writes
  * `assignee` too.
@@ -104,7 +104,7 @@ export type TaskEvent = z.infer<typeof TaskEvent>;
 export const AdminEvent = z.discriminatedUnion("kind", [
 	// `position` in an event of a tag or a group: only in one written while an admin typed the positions. The order
 	// writes no event now.
-	// `Api.createTag`.
+	// `AccessGate.createTag`.
 	// The group is null in an event written before there were groups.
 	adminEvent(
 		"tag.created",
@@ -113,7 +113,7 @@ export const AdminEvent = z.discriminatedUnion("kind", [
 			position: Tag.shape.position.optional(),
 		}),
 	),
-	// `Api.updateTag`, and `Api.orderTags` for a tag it moves into another group: `name` is the name before the write,
+	// `AccessGate.updateTag`, and `AccessGate.orderTags` for a tag it moves into another group: `name` is the name before the write,
 	// then the fields that differ, at least one. A rename also renames the tag on every task and draft that carries it,
 	// under this event alone: the tasks get no event and keep their `updatedAt`.
 	adminEvent(
@@ -126,10 +126,10 @@ export const AdminEvent = z.discriminatedUnion("kind", [
 			position: Change(Tag.shape.position).optional(),
 		}),
 	),
-	// `Api.deleteTag`: the tasks keep the name.
+	// `AccessGate.deleteTag`: the tasks keep the name.
 	adminEvent("tag.deleted", z.object({ name: stored(TagName) })),
 	// The icon in the events of a group is its name alone, which the library may have dropped since.
-	// `Api.createTagGroup`. The rules are off in an event written before there were rules.
+	// `AccessGate.createTagGroup`. The rules are off in an event written before there were rules.
 	adminEvent(
 		"tagGroup.created",
 		TagGroup.pick({ name: true, icon: true }).extend({
@@ -138,7 +138,7 @@ export const AdminEvent = z.discriminatedUnion("kind", [
 			clearOnClose: TagGroup.shape.clearOnClose.default(false),
 		}),
 	),
-	// `Api.updateTagGroup`: `name` is the name before the write, then the fields that differ, at least one. A rename also
+	// `AccessGate.updateTagGroup`: `name` is the name before the write, then the fields that differ, at least one. A rename also
 	// renames the group in its tags, under this event alone. A changed rule changes no task.
 	adminEvent(
 		"tagGroup.updated",
@@ -151,15 +151,15 @@ export const AdminEvent = z.discriminatedUnion("kind", [
 			clearOnClose: Change(TagGroup.shape.clearOnClose).optional(),
 		}),
 	),
-	// `Api.deleteTagGroup`: its tags are left with no group, under this event alone.
+	// `AccessGate.deleteTagGroup`: its tags are left with no group, under this event alone.
 	adminEvent("tagGroup.deleted", z.object({ name: stored(TagGroupName) })),
-	// `Api.createUser`, and the first admin at `Api.setup`, who is the actor of their own creation.
+	// `AccessGate.createUser`, and the first admin at `AccessGate.setup`, who is the actor of their own creation.
 	adminEvent("user.created", z.object({ username: stored(Username), isAdmin: z.boolean() })),
-	// `Api.setAdmin`.
+	// `AccessGate.setAdmin`.
 	adminEvent("user.updated", z.object({ username: stored(Username), isAdmin: Change(z.boolean()) })),
-	// `Api.changePassword` when the actor is the user, `Api.setPassword` otherwise. A fact: no password and no hash.
+	// `AccessGate.changePassword` when the actor is the user, `AccessGate.setPassword` otherwise. A fact: no password and no hash.
 	adminEvent("user.passwordChanged", z.object({ username: stored(Username) })),
-	// `Api.restoreBackup`: the name of the file restored. Written into the restored database right after the swap.
+	// `AccessGate.restoreBackup`: the name of the file restored. Written into the restored database right after the swap.
 	adminEvent("backup.restored", z.object({ name: stored(BackupName) })),
 ]);
 export type AdminEvent = z.infer<typeof AdminEvent>;

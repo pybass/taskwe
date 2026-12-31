@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { type ActivityEntry, AdminEvent, type Event, TaskEvent } from "#shared/models/event.ts";
 import type { Core } from "../../core.ts";
-import { READABLE_TASKS } from "../task/models.ts";
-import { ACTIVITY_COLUMNS, ActivityRow, AdminEventRow, EVENT_COLUMNS, TaskEventRow } from "./models.ts";
+import { READABLE_TASKS } from "../task/rows.ts";
+import { ACTIVITY_COLUMNS, ActivityRow, AdminEventRow, EVENT_COLUMNS, TaskEventRow } from "./rows.ts";
 
 /** `Omit` applied to each member of a union, so the result stays a union that narrows on `kind`. */
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;

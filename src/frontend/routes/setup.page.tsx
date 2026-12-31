@@ -1,7 +1,7 @@
 import { Button, Center, Paper, PasswordInput, Stack, Text, TextInput, Title } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { Setup } from "#shared/models/user.ts";
+import { Setup } from "#shared/models/auth.ts";
 import { api } from "../api/index.ts";
 import { ErrorMessage } from "../components/ErrorMessage.tsx";
 import { zodResolver } from "../utils/form.ts";
