@@ -1,11 +1,12 @@
 import { z } from "zod";
+import { IntParam } from "#shared/base.ts";
 import { MarkTaskRead } from "#shared/models/notification.ts";
 import { NewTask, Task, TaskCounts, TaskListQuery, TaskMention, TaskPage, TaskPatch } from "#shared/models/task.ts";
-import { IntParam, operations } from "#shared/operation.ts";
+import { operations } from "#shared/operation.ts";
 
 /** The tasks the caller reads, and the two writes of a task. */
 export const taskApi = operations({
-	listTasks: { method: "GET", path: "/api/tasks", query: TaskListQuery, lists: ["tag"], answer: TaskPage },
+	listTasks: { method: "GET", path: "/api/tasks", query: TaskListQuery, answer: TaskPage },
 	createTask: { method: "POST", path: "/api/tasks", body: NewTask, answer: Task },
 	countOpenTasks: { method: "GET", path: "/api/tasks/counts", answer: TaskCounts },
 	listMyTasks: { method: "GET", path: "/api/tasks/mine", answer: z.array(Task) },

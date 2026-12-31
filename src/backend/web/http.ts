@@ -1,21 +1,11 @@
 import type { BunRequest, Server } from "bun";
 import { z } from "zod";
-import type { ErrorBody, ErrorCode } from "#shared/error.ts";
+import { ERROR_STATUS, type ErrorBody, type ErrorCode } from "#shared/error.ts";
 import type { Operation, OperationAnswer, OperationInput } from "#shared/operation.ts";
 import { AppError } from "../core/errors.ts";
 import { BUILD } from "./build.ts";
 
 export const SESSION_COOKIE = "session";
-
-/** The HTTP status each error code is answered with; `ErrorCode` tells the clients the same. */
-const ERROR_STATUS: Record<ErrorCode, number> = {
-	unauthorized: 401,
-	forbidden: 403,
-	not_found: 404,
-	invalid_request: 400,
-	external_service: 502,
-	internal: 500,
-};
 
 /** The answer to a failed request: the code and the message as `ErrorBody`, with the status of the code. */
 function errorResponse(code: ErrorCode, message: string): Response {
@@ -112,7 +102,7 @@ export function mergeRoutes(...tables: RouteTable[]): RouteTable {
 
 /** The params, the query, and the body of a request, each checked by its schema in `operation`; a failure is an `invalid_request`. */
 async function readInput(operation: Operation, req: BunRequest) {
-	const { params = {}, query, lists = [], body } = operation;
+	const { params = {}, query, body } = operation;
 	const values: Record<string, string | undefined> = req.params;
 	const search = new URL(req.url).searchParams;
 	return {
@@ -125,10 +115,16 @@ async function readInput(operation: Operation, req: BunRequest) {
 		),
 		query:
 			query &&
-			check(query, {
-				...Object.fromEntries(search),
-				...Object.fromEntries(lists.map((name) => [name, search.getAll(name)])),
-			}),
+			check(
+				query,
+				// A param given several times is an array, as `ListParam` takes it.
+				Object.fromEntries(
+					[...new Set(search.keys())].map((name) => {
+						const all = search.getAll(name);
+						return [name, all.length === 1 ? all[0] : all];
+					}),
+				),
+			),
 		body: body && check(body, await readJson(req)),
 	};
 }

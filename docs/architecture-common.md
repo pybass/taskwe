@@ -115,8 +115,8 @@ web client → web/ → AccessGate → service → SQLite
 
 `api/` imports `models/`, and both import the files in the root. The root has only general files, the same in every app:
 
-- `base.ts`: the basic types, such as an id, a time, and a day.
-- `error.ts`: the error answer of the API.
+- `base.ts`: the basic types, such as an id, a time, and a day, and the values that arrive in a URL as strings.
+- `error.ts`: the error answer of the API, and the HTTP status of each code.
 - `operation.ts`: how an operation is described. Two functions use the descriptions: `serve` in
   `src/backend/web/http.ts` and `call` in `src/frontend/api/httpClient.ts`.
 
@@ -130,6 +130,10 @@ type when nothing parses it.
   days, and fixed lists of values are types here: they are checked in full.
 - What a user sends to name an existing record, such as a username in a path, is `stored` too: core looks it up.
 - A form that sends only the changed fields does not check the others.
+- The usual models have the same names in every feature: `Note` is the record, `NewNote` creates one, `NotePatch` changes
+  only the given fields, `NoteListQuery` holds the search params of a list, and `NotePage` is one page of it.
+- A function or a constant that both the server and a client use is beside its model, such as `defaultNoteOrder` or
+  `NOTE_PAGE_SIZE`.
 
 **Operations.** An operation of the API is described once, in `api/`: the method, the path, and the models that go in
 and out. The server and every client use this description, so the type check finds a call that does not match the

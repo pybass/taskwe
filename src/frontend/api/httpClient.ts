@@ -1,4 +1,4 @@
-import { ErrorBody, ErrorCode } from "#shared/error.ts";
+import { ERROR_STATUS, ErrorBody, ErrorCode } from "#shared/error.ts";
 import { type Operation, type OperationAnswer, type OperationInput, operationPath } from "#shared/operation.ts";
 import { checkBuild } from "./build.ts";
 import { setOffline } from "./connection.ts";
@@ -20,13 +20,8 @@ export class ApiError extends Error {
 	static fromAnswer(status: number, body: unknown): ApiError {
 		const parsed = ErrorBody.safeParse(body);
 		const known = ErrorCode.safeParse(parsed.data?.code);
-		const byStatus = new Map<number, ErrorCode>([
-			[401, "unauthorized"],
-			[403, "forbidden"],
-			[404, "not_found"],
-			[502, "external_service"],
-		]);
-		const code = known.success ? known.data : (byStatus.get(status) ?? (status >= 500 ? "internal" : "invalid_request"));
+		const byStatus = ErrorCode.options.find((code) => ERROR_STATUS[code] === status);
+		const code = known.success ? known.data : (byStatus ?? (status >= 500 ? "internal" : "invalid_request"));
 		return new ApiError(code, parsed.data?.message ?? `HTTP ${status}`);
 	}
 }

@@ -2,7 +2,7 @@
 // queries of the task routes.
 
 import { z } from "zod";
-import { Day, Id, stored, Timestamp } from "#shared/base.ts";
+import { Day, Id, ListParam, stored, Timestamp } from "#shared/base.ts";
 import { CommentBody, CommentNumber } from "#shared/models/comment.ts";
 import { TagName } from "#shared/models/tag.ts";
 import { type User, Username } from "#shared/models/user.ts";
@@ -304,10 +304,7 @@ export const TaskListQuery = z.object({
 	assignee: z.coerce.string().optional(), // a username, or `none` for unassigned, a name no user can have
 	// Only the tasks that carry every one of these names; sent as `tag=music&tag=buy`. Any name goes, one the list
 	// does not have included; a name no task carries matches nothing.
-	tag: z.preprocess(
-		(value) => (value === undefined || Array.isArray(value) ? value : [value]),
-		z.array(stored(TagName)).default([]),
-	),
+	tag: ListParam(stored(TagName)),
 	sort: TaskSort.default("updated"),
 	order: z.enum(["asc", "desc"]).optional(), // absent means `defaultTaskOrder(sort)`
 });

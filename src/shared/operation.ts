@@ -1,7 +1,7 @@
 // How an operation of the API is described: once, for the server that serves it and for every client that calls it.
 // Nothing here depends on the browser, so a native app uses the same descriptions.
 
-import { z } from "zod";
+import type { z } from "zod";
 
 /**
  * One operation. Each `:name` of `path` has its schema in `params`. A part left out does not exist: no `answer` means
@@ -12,18 +12,13 @@ export type Operation = {
 	path: string;
 	/** The values arrive in the path as strings, so a schema of a number coerces, as `IntParam`. */
 	params?: Readonly<Record<string, z.ZodType>>;
-	/** The search params; the values arrive as strings, so a schema of a number coerces. */
+	/** The search params; the values arrive as strings, so a schema of a number coerces, and a list is a `ListParam`. */
 	query?: z.ZodObject;
-	/** The search params that are lists, sent as `color=red&color=blue`. The server reads only the last value of any other. */
-	lists?: readonly string[];
 	/** Sent as JSON. */
 	body?: z.ZodType;
 	/** Sent as JSON. */
 	answer?: z.ZodType;
 };
-
-/** An integer in a path, such as an id. */
-export const IntParam = z.coerce.number().int();
 
 /** The names of the params in a path: `"userId"` for `/api/users/:userId/name`. */
 type ParamName<Path extends string> = Path extends `${string}:${infer Name}/${infer Rest}`

@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { IntParam } from "#shared/base.ts";
 import { Draft, DraftDelete, DraftFields, DraftUpdate } from "#shared/models/draft.ts";
-import { IntParam, operations } from "#shared/operation.ts";
+import { operations } from "#shared/operation.ts";
 
 /** The caller's drafts of new tasks. */
 export const draftApi = operations({

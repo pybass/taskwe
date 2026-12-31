@@ -29,5 +29,16 @@ export const Id = z.int();
 /** ISO 8601 in UTC, set by the server. */
 export const Timestamp = z.iso.datetime();
 
-/** A calendar day, "YYYY-MM-DD", with no time zone: the same day for every viewer. Chosen by the user, never computed by the server. */
+/** A calendar day, "YYYY-MM-DD", with no time zone: the same day for every viewer. */
 export const Day = z.iso.date();
+
+/** An integer in a URL, such as an id in a path, where every value arrives as a string. */
+export const IntParam = z.coerce.number().int();
+
+/**
+ * A list in the search params of a URL, each value checked by `item`: sent as `color=red&color=blue`, and empty when the
+ * param is absent. One value arrives as a string and several as an array, so a plain `z.array` would refuse a single one.
+ */
+export function ListParam<T extends z.ZodType>(item: T) {
+	return z.preprocess((value) => (value === undefined || Array.isArray(value) ? value : [value]), z.array(item).default([]));
+}
