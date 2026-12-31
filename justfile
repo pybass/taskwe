@@ -1,7 +1,10 @@
 set default-list := true
 
+# The name of the app: the executable has it.
+name := `bun -p 'require("./package.json").name'`
+
 # The declared version: the footer shows it, and `release` tags it.
-version := `jq -r .version package.json`
+version := `bun -p 'require("./package.json").version'`
 
 # Install/update dependencies (writes bun.lock).
 [group('env')]
@@ -47,18 +50,18 @@ dev port="3000": env
     PORT={{port}} bun scripts/dev.ts
 
 # size: small (500 tasks over 30 days) or full (50k tasks over 2 years). Pass --force to replace an existing file.
-# Replace data/taskwe.db with a seeded development database; stop the dev server first.
+# Replace the development database in data/ with a seeded one; stop the dev server first.
 [group('run')]
 seed size="small" *flags: env
     bun scripts/seed.ts {{size}} {{flags}}
 
-# Compile the server and the web app into one executable, dist/taskwe, for the given Bun target. See docs/deployment.md.
+# Compile the server and the web app into one executable, dist/<name>, for the given Bun target. See docs/deployment.md.
 [group('release')]
 build target="bun-linux-x64": env
     bunx --bun tsr generate
-    bun build --compile --minify --trim --target={{target}} src/backend/main.ts --outfile dist/taskwe
+    bun build --compile --minify --trim --target={{target}} src/backend/main.ts --outfile dist/{{name}}
 
-# Build, install Caddy, create the user taskwe, write the unit and the vhost, upload the binary to its home, swap it under the service.
+# Build, install Caddy, create the user of the app, write the unit and the vhost, upload the binary to its home, swap it under the service.
 # Asks for domain and port only on a fresh host. See docs/deployment.md.
 # Deploy to a Debian/Ubuntu host over SSH, fresh or running.
 [group('release')]

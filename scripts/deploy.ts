@@ -1,6 +1,6 @@
 // Deploy to a Debian or Ubuntu host over SSH, fresh or already running: docs/deployment.md. Every host step is a
 // no-op when already done, so the same run serves the first deploy and an update. The firewall stays with the host
-// owner. The service runs as the user `taskwe`, whose closed home holds the binary and the data.
+// owner. The service runs as a user of its own, whose closed home holds the binary and the data.
 //
 //   bun scripts/deploy.ts <ssh-host> [bun-target]     e.g. bun scripts/deploy.ts root@tasks.example.com bun-linux-arm64
 //
@@ -12,13 +12,15 @@
 // only when missing or still the package default; a file edited by hand that lacks the import stops the deploy, so
 // another app on the same host keeps working.
 import { join } from "node:path";
+import pkg from "../package.json";
 
-const SERVICE_USER = "taskwe";
-const HOME_DIR = `/home/${SERVICE_USER}`;
+/** The name of the app. The user, the data folder, the unit, the vhost, and the binary have it too. */
+const APP = pkg.name;
+const HOME_DIR = `/home/${APP}`;
 const BIN_DIR = `${HOME_DIR}/.local/bin`;
-const DATA_DIR = `${HOME_DIR}/taskwe`;
-const UNIT_PATH = "/etc/systemd/system/taskwe.service";
-const VHOST_PATH = "/etc/caddy/sites/taskwe.caddy";
+const DATA_DIR = `${HOME_DIR}/${APP}`;
+const UNIT_PATH = `/etc/systemd/system/${APP}.service`;
+const VHOST_PATH = `/etc/caddy/sites/${APP}.caddy`;
 const IMPORT_LINE = "import /etc/caddy/sites/*.caddy";
 const CADDY_REPO = "https://dl.cloudsmith.io/public/caddy/stable";
 const CADDY_KEY_PATH = "/usr/share/keyrings/caddy-stable-archive-keyring.gpg";
@@ -71,7 +73,7 @@ run(`install caddy on ${host}`, [
 run(`create the service user on ${host}`, [
 	"ssh",
 	host,
-	`(id -u ${SERVICE_USER} >/dev/null 2>&1 || useradd -m -s /bin/bash ${SERVICE_USER}) && chmod 700 ${HOME_DIR} && mkdir -p ${BIN_DIR} ${DATA_DIR} && chown -R ${SERVICE_USER}:${SERVICE_USER} ${HOME_DIR}/.local ${DATA_DIR}`,
+	`(id -u ${APP} >/dev/null 2>&1 || useradd -m -s /bin/bash ${APP}) && chmod 700 ${HOME_DIR} && mkdir -p ${BIN_DIR} ${DATA_DIR} && chown -R ${APP}:${APP} ${HOME_DIR}/.local ${DATA_DIR}`,
 ]);
 
 const globalCaddyfile = readHostFile(host, "/etc/caddy/Caddyfile");
@@ -101,16 +103,16 @@ run(
 	"write the service unit",
 	["ssh", host, `cat > ${UNIT_PATH}`],
 	`[Unit]
-Description=taskwe
+Description=${APP}
 After=network.target
 
 [Service]
-User=${SERVICE_USER}
+User=${APP}
 Environment=DATA_PATH=${DATA_DIR}
 Environment=PORT=${port}
 Environment=SITE_URL=https://${domain}
-EnvironmentFile=-${HOME_DIR}/taskwe.env
-ExecStart=${BIN_DIR}/taskwe
+EnvironmentFile=-${HOME_DIR}/${APP}.env
+ExecStart=${BIN_DIR}/${APP}
 Restart=on-failure
 
 [Install]
@@ -125,12 +127,12 @@ run(
 run("enable the service and reload caddy", [
 	"ssh",
 	host,
-	"systemctl daemon-reload && systemctl enable taskwe && systemctl reload caddy",
+	`systemctl daemon-reload && systemctl enable ${APP} && systemctl reload caddy`,
 ]);
-run(`upload to ${host}:${BIN_DIR}/taskwe.new`, ["scp", "dist/taskwe", `${host}:${BIN_DIR}/taskwe.new`]);
+run(`upload to ${host}:${BIN_DIR}/${APP}.new`, ["scp", `dist/${APP}`, `${host}:${BIN_DIR}/${APP}.new`]);
 // Before the swap, not after: a new binary that does not start ends the script there, and that is when it is needed.
 console.log(`==> rollback, if needed after the swap:
-    ssh ${host} 'cd ${BIN_DIR} && mv taskwe.prev taskwe && systemctl restart taskwe'
+    ssh ${host} 'cd ${BIN_DIR} && mv ${APP}.prev ${APP} && systemctl restart ${APP}'
     If this deploy migrated the database, ${DATA_DIR}/backups/ has a new file *-before-v*.db, and the previous binary
     does not start on the migrated database. After the command above, restore that file by hand: docs/deployment.md,
     "Backup and restore". The restore loses everything written since the deploy.`);
@@ -139,6 +141,6 @@ console.log(`==> rollback, if needed after the swap:
 run("swap and restart", [
 	"ssh",
 	host,
-	`cd ${BIN_DIR} && chown ${SERVICE_USER}:${SERVICE_USER} taskwe.new && ([ ! -e taskwe ] || mv -f taskwe taskwe.prev) && mv taskwe.new taskwe && systemctl restart taskwe && sleep 1 && systemctl is-active taskwe`,
+	`cd ${BIN_DIR} && chown ${APP}:${APP} ${APP}.new && ([ ! -e ${APP} ] || mv -f ${APP} ${APP}.prev) && mv ${APP}.new ${APP} && systemctl restart ${APP} && sleep 1 && systemctl is-active ${APP}`,
 ]);
 console.log(`==> done: https://${domain}`);

@@ -52,6 +52,9 @@ There is no web framework on the backend and no ORM. The versions of the librari
 `just build` makes one executable file with the server and the web client in it. One process serves both. All the data is
 in one folder, with the SQLite file in it. The settings are environment variables.
 
+The name of the app is the `name` in `package.json`. The executable, and on a server the user, the service, and the site
+file, are named after it. So a new app copies `justfile` and `scripts/deploy.ts` and changes only what is special in it.
+
 The commands have the same names in every app:
 
 | Command        | Does                                                 |
