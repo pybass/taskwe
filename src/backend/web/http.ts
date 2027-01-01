@@ -2,10 +2,15 @@ import type { BunRequest, Server } from "bun";
 import { z } from "zod";
 import { ERROR_STATUS, type ErrorBody, type ErrorCode } from "#shared/error.ts";
 import type { Operation, OperationAnswer, OperationInput } from "#shared/operation.ts";
+import pkg from "../../../package.json";
 import { AppError } from "../core/errors.ts";
 import { BUILD } from "./build.ts";
 
-export const SESSION_COOKIE = "session";
+/**
+ * Named after the app: a browser sends a cookie to every port of a host, so with one name two apps on localhost would
+ * end each other's sessions.
+ */
+export const SESSION_COOKIE = `${pkg.name}_session`;
 
 /** The answer to a failed request: the code and the message as `ErrorBody`, with the status of the code. */
 function errorResponse(code: ErrorCode, message: string): Response {
