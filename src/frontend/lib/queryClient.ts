@@ -46,6 +46,9 @@ export const queryClient = new QueryClient({
 	defaultOptions: { queries: { retry: false, networkMode: "always", gcTime: WEEK }, mutations: { networkMode: "always" } },
 });
 
+/** Writes the copy of the cache, at most once a second: what changed in the last second may not be in it yet. */
+const persister = createAsyncStoragePersister({ storage: localStorage, key: "query-cache", retry: removeOldestQuery });
+
 /**
  * Keeps a copy of the cache in localStorage, so the app opens with what it showed last, with no network too.
  * Resolves once the last copy is back in the cache; the app renders after it, so the loaders find it. It never rejects:
@@ -54,17 +57,20 @@ export const queryClient = new QueryClient({
  * shapes the code no longer reads. The build is known by the hashed URL of the page's one script, not by
  * `import.meta.url`, which never changes in development. Past localStorage's quota, the oldest queries are left out of
  * the copy until it fits.
- * A query whose last refetch failed is still copied with the data it has, as after a start without a network. The exception
- * is a record the server no longer gives the user, `forbidden` or `not_found`.
+ * A query whose last refetch failed is still copied with the data it has, as after a start without a network. Two
+ * exceptions: a record the server no longer gives the user, `forbidden` or `not_found`, and the null of no current user,
+ * since a page loaded right after a login would find it and ask for the login again.
  */
 export const cacheRestored = persistQueryClient({
 	queryClient,
-	persister: createAsyncStoragePersister({ storage: localStorage, key: "query-cache", retry: removeOldestQuery }),
+	persister,
 	maxAge: WEEK,
 	buster: document.scripts[0]?.src,
 	dehydrateOptions: {
-		shouldDehydrateQuery: ({ state: { data, error } }) =>
-			data !== undefined && !(error instanceof ApiError && (error.code === "forbidden" || error.code === "not_found")),
+		shouldDehydrateQuery: ({ queryKey, state: { data, error } }) =>
+			data !== undefined &&
+			!(data === null && queryKey[0] === CURRENT_USER_KEY[0]) &&
+			!(error instanceof ApiError && (error.code === "forbidden" || error.code === "not_found")),
 	},
 })[1].catch((error: unknown) => console.error("The saved copy of the query cache cannot be read", error));
 
@@ -79,7 +85,12 @@ export function load<TQueryFnData, TError = DefaultError, TData = TQueryFnData, 
 	return queryClient.query({ ...options, staleTime: "static" });
 }
 
-/** Forgets every record but the current user, and so the persisted copy: nothing of a session stays on the device after it. */
+/**
+ * Forgets every record but the current user, and deletes the copy in localStorage: nothing of a session stays on the
+ * device after it. The copy goes at once, with any write of it still waiting, since the user may close the page right after
+ * a logout.
+ */
 export function forgetSession(): void {
 	queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== CURRENT_USER_KEY[0] });
+	persister.removeClient();
 }
