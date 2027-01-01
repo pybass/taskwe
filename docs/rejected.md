@@ -23,6 +23,6 @@ Ideas we decided against, each with its reason. Do not propose one again unless 
   stands for a person, in a list, a header, or anywhere else. People would be told apart by a letter and a color, and
   two users share a letter, such as anna and admin. A person always shows as the user icon and the name.
 - **The task list grouped by date.** The idea was to split the list into sections by the due day, such as "Late",
-  "Today", "This week", and "Later", or one heading per day. Rejected: a family or a small team has few tasks, so most
+  "Today", "This week", and "Later", or one heading per day. Rejected: a family or a small group has few tasks, so most
   sections would hold one task each, and the headings would take more room than the tasks. The list stays flat; the
   day's color marks a late task and one due today.

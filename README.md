@@ -1,6 +1,6 @@
 # taskwe
 
-A simple task management system for families and small teams. One binary, one SQLite file, your own server.
+Self-hosted task manager for yourself, your family, or a small group. One binary, one SQLite file.
 
 taskwe is built for a close integration with aiwe, up to merging the two projects into one: the same person has the
 same username in both.

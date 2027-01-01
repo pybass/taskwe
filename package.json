@@ -1,7 +1,7 @@
 {
 	"name": "taskwe",
 	"version": "0.7.2",
-	"description": "A simple task management system for families and small teams.",
+	"description": "Self-hosted task manager for yourself, your family, or a small group.",
 	"license": "MIT",
 	"repository": {
 		"type": "git",
