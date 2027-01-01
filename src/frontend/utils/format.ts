@@ -76,10 +76,11 @@ export function formatRepeat(days: number): string {
 	return days === 1 ? "every day" : `every ${days} days`;
 }
 
-/** An ISO timestamp at list size: "13:42" today, "4 Sep" this year, "4 Sep 2025" before. */
+/** A past ISO timestamp at list size: "13:42" today, "4 Sep" before, with the year when more than 12 months ago. */
 export function formatShortDate(iso: string): string {
 	const d = new Date(iso);
 	const now = new Date();
 	if (d.toDateString() === now.toDateString()) return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-	return d.getFullYear() === now.getFullYear() ? dayMonth(d) : `${dayMonth(d)} ${d.getFullYear()}`;
+	// The same day a year ago; as text, since the format sorts as text.
+	return toDay(d) < `${now.getFullYear() - 1}${toDay(now).slice(4)}` ? `${dayMonth(d)} ${d.getFullYear()}` : dayMonth(d);
 }

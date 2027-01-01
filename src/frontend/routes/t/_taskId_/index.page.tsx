@@ -86,8 +86,9 @@ function TaskPage() {
 			</Title>
 			<Grid gap="xl">
 				{/* On a phone the properties come first, so they stay in reach; wider, they sit right of the body, which
-				    stops at a reading width so the spare room goes to the right end. */}
-				<Grid.Col span={{ base: 12, sm: "auto" }} order={{ base: 2, sm: 1 }} maw={760}>
+				    stops at a reading width so the spare room goes to the right end. `maw` replaces the column's own limit, so
+				    on a phone it keeps the column within the screen. */}
+				<Grid.Col span={{ base: 12, sm: "auto" }} order={{ base: 2, sm: 1 }} maw={{ base: "100%", sm: 760 }}>
 					<Stack gap="xl" inert={updating} className="task-page-content">
 						{/* The description is the task's own text, not a message: no author, and nothing when empty. The title and
 						    the description are edited through the form's "Change" menu; its versions open from the change line. */}

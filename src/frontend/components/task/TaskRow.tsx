@@ -18,8 +18,8 @@ import "./task-row.css";
  * plain icon, nothing when nobody holds the task, the user too by name; under it the due day, after the repeat icon
  * for a repeating task. The due day of an open task is red when past and orange today, as everywhere, in the text color
  * within the week, and dimmed after; a closed task's is dimmed. `day` is today. On a phone the number and the title wrap
- * as one text over the whole width, and under them one grey line that never wraps: the assignee, the due day in its
- * color, the counts, and the tags, cut at the edge.
+ * as one text over the whole width, and under them in grey the assignee, the due day in its color, the counts, and the
+ * tags, which wrap to the next line when they do not fit.
  *
  * `lateRow`, for Mine, makes a late row a red block; a list of everyone's tasks keeps the red day alone, since it
  * would be patched with red blocks. `children` is a line under all that, such as a search snippet, and `hash` points

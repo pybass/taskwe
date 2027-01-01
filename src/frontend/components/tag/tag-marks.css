@@ -2,13 +2,17 @@
    side space, about 0.15em, so the two read as one mark, not two words. */
 .tag-mark {
 	display: inline-flex;
-	align-items: center;
+	/* Not `center`: the mark would then stand on the line of text by the bottom of its icon, higher than the words around. */
+	align-items: baseline;
 	gap: 0.1em;
 	color: var(--mantine-color-gray-8);
 	white-space: nowrap;
 }
 .tag-mark-icon {
 	flex: none;
+	/* Down from the baseline to the text's center. */
+	position: relative;
+	top: 0.125em;
 	color: var(--mantine-color-gray-4);
 }
 .tag-mark[data-colored] {

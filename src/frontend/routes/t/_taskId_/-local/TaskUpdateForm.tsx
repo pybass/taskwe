@@ -634,7 +634,7 @@ export function TaskUpdateForm({
 						<Group gap={4} miw={0} wrap="nowrap">
 							<Menu position="top-start">
 								<Menu.Target>
-									<Button variant="subtle" color="gray" rightSection={<IconChevronDown size={14} />}>
+									<Button variant="subtle" color="gray" px="xs" rightSection={<IconChevronDown size={14} />}>
 										Change
 									</Button>
 								</Menu.Target>

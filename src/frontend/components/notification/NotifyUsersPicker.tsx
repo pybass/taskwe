@@ -31,7 +31,7 @@ export function NotifyUsersPicker({ members, value, onChange, disabled }: Props)
 	return (
 		<Popover position="top-start" shadow="md" disabled={disabled}>
 			<Popover.Target>
-				<Button variant="subtle" color="gray" leftSection={<IconBell size={16} />} className="notify-users-picker">
+				<Button variant="subtle" color="gray" px="xs" leftSection={<IconBell size={16} />} className="notify-users-picker">
 					<span className="notify-users-picker-names">
 						{picked.length === 0 ? "Notify" : picked.map((user) => user.username).join(", ")}
 					</span>

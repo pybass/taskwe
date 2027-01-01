@@ -95,8 +95,8 @@
 	grid-area: extra;
 }
 /* Below Mantine's `sm` columns would squeeze the title. The number and the title run as one text over the whole width,
-   wrapped lines from the left edge; the rest is one line that never wraps, in the markup's order of importance:
-   the assignee, the day, the counts, the tags, which are cut at the edge. A missing assignee, day, or counts takes no gap. */
+   wrapped lines from the left edge; the rest follows in the markup's order: the assignee, the day, the counts, and the
+   tags, each tag wrapping like a word, so none is ever cut. A missing assignee, day, or counts takes no gap. */
 @media (max-width: 47.99em) {
 	.task-row {
 		display: flex;
@@ -113,8 +113,14 @@
 	.task-row-title-text {
 		white-space: normal;
 	}
+	/* The title keeps room for the icon after its last word, and the icon is pulled into it: a browser may wrap before an
+	   icon, but never between a word and its padding, so the icon is never alone on a line. Its width is the `size` in
+	   TaskRow.tsx. */
+	.task-row-title-text:has(+ .task-row-body) {
+		padding-right: calc(0.4em + 0.85em);
+	}
 	.task-row-body {
-		margin-left: 0.4em;
+		margin-left: -0.85em;
 		vertical-align: -0.1em;
 	}
 	.task-row-people {
@@ -129,12 +135,9 @@
 	.task-row-counts:empty {
 		display: none;
 	}
+	/* No box of its own: each tag is an item of the row, so the tags start on the facts' line and go on under it. */
 	.task-row-tags {
-		flex: 1 1 0;
-		flex-wrap: nowrap;
-		min-width: 0;
-		overflow: hidden;
-		white-space: nowrap;
+		display: contents;
 	}
 	.task-row-extra {
 		flex-basis: 100%;

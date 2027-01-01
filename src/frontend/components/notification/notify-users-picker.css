@@ -4,6 +4,8 @@
 }
 
 .notify-users-picker-names {
+	/* The button's line is as tall as the letters' size, so the cut would take the tail of a "y" too. */
+	line-height: var(--mantine-line-height);
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
